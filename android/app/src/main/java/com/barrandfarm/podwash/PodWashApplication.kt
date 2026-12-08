@@ -3,12 +3,16 @@ package com.barrandfarm.podwash
 import android.app.Application
 import android.app.PendingIntent
 import androidx.work.Configuration
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import com.barrandfarm.podwash.app.AppGraph
 import com.barrandfarm.podwash.app.WorkerFactories
 import com.barrandfarm.podwash.cloud.CloudAdDetection
 import com.barrandfarm.podwash.data.PodWashData
 import com.barrandfarm.podwash.di.AppStartup
 import com.barrandfarm.podwash.playback.PlaybackDependencies
+import com.barrandfarm.podwash.ui.components.ArtworkImageLoader
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -23,7 +27,8 @@ import javax.inject.Inject
 class PodWashApplication :
     Application(),
     Configuration.Provider,
-    PlaybackDependencies.Provider {
+    PlaybackDependencies.Provider,
+    SingletonImageLoader.Factory {
 
     @Inject lateinit var data: Lazy<PodWashData>
 
@@ -45,6 +50,9 @@ class PodWashApplication :
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
         )
+
+    /** Artwork loader for every `AsyncImage` (disk-cached; see [ArtworkImageLoader]). */
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ArtworkImageLoader.create(context)
 
     override fun onCreate() {
         super.onCreate()

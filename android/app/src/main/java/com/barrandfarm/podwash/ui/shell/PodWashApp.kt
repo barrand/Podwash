@@ -33,6 +33,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -132,12 +133,15 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
             if (result == SnackbarResult.ActionPerformed) shell.undo()
         }
 
+        // Only the playing episode's key, so position ticks don't recompose every row.
+        val playingKey by remember { derivedStateOf { nowPlaying?.takeIf { it.isPlaying }?.key } }
         val rowCallbacks = remember(shell, navController) {
             EpisodeRowCallbacks(
                 onPrimary = shell::onPrimary,
                 onMenu = { episode, action ->
                     if (shell.onMenu(episode, action)) navController.navigate(Routes.transcript(episode.key))
-                }
+                },
+                playingEpisode = { playingKey }
             )
         }
 

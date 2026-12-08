@@ -141,14 +141,14 @@
         <error line="115" column="124" source="standard:argument-list-wrapping" />
     </file>
     <file name="app/src/main/java/com/barrandfarm/podwash/ui/components/EpisodeRow.kt">
-        <error line="86" column="121" source="standard:max-line-length" />
-        <error line="209" column="121" source="standard:max-line-length" />
+        <error line="96" column="121" source="standard:max-line-length" />
+        <error line="220" column="121" source="standard:max-line-length" />
     </file>
     <file name="app/src/main/java/com/barrandfarm/podwash/ui/settings/CloudConsentDialog.kt">
         <error line="36" column="121" source="standard:max-line-length" />
     </file>
     <file name="app/src/main/java/com/barrandfarm/podwash/ui/settings/SettingsScreen.kt">
-        <error line="70" column="121" source="standard:max-line-length" />
+        <error line="78" column="121" source="standard:max-line-length" />
     </file>
     <file name="core/src/main/kotlin/com/barrandfarm/podwash/core/adspans/AdSpanApi.kt">
         <error line="56" column="54" source="standard:trailing-comma-on-declaration-site" />

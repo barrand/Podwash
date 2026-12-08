@@ -162,26 +162,83 @@ Ran with the real NPR *Up First* feed over Wi-Fi, on USB power.
   - Whether the mute is audible: the phone volume was at zero. That is part
     of the listening sign-off.
 - **Bugs found.**
-  1. The full player doesn't fit a 1080×2400 screen. The play button is cut
+  1. (Fixed.) The full player doesn't fit a 1080×2400 screen. The play button is cut
      off at the bottom, and every control below it (speed, skip, transcript)
      is unreachable, because the screen doesn't scroll.
-  2. Show and episode artwork never loads; a placeholder icon shows
+     *Fix:* the column already scrolled, so the likely cause was that the swipe
+     never reached it; the artwork now sizes itself to what is left after the
+     controls (`artworkSize` in `PlayerScreen.kt`: up to 320dp, smaller at large
+     fonts, hidden below 96dp) and the speed/sleep/next row wraps. The column
+     still scrolls. `PlayerFitsPhoneTest` (411×914dp, and a 411×780dp box for the
+     system bars and app bar) asserts every control is on screen with no
+     scrolling at 1.0× and reachable at 2.0×; `PlayerFitsShortWindowTest`
+     (480dp tall) scrolls each one into view.
+  2. (Fixed.) Show and episode artwork never loads; a placeholder icon shows
      everywhere, including the mini player and Now Playing.
-  3. On the episode row, the Play button doesn't switch to Pause while that
+     *Cause:* no image loader was in the build, and every screen drew a fixed
+     placeholder icon; the URLs were already stored (iTunes 600px artwork on
+     subscribe, then the feed's `itunes:image`) and mapped to the UI models. The
+     INTERNET permission was there. *Fix:* Coil 3 (`coil-compose` +
+     `coil-network-okhttp`), an `Artwork` component that draws the placeholder
+     under the image, used in the Library rows, Discover, the show header, the
+     mini player and Now Playing. `PodWashApplication` supplies the loader:
+     100 MB disk cache in `cache/artwork`. The notification and Media3 metadata
+     already carried `artworkUri` (episode image, else the show's) and Media3
+     loads http(s) artwork itself, so they are unchanged. Cleartext `http://`
+     artwork still fails (the network config allows only `127.0.0.1`), so those
+     shows keep the placeholder.
+  3. (Fixed.) On the episode row, the Play button doesn't switch to Pause while that
      episode is playing.
-  4. Dragging the mini player's position bar doesn't seek. It may be
+     *Fix:* `EpisodeRowCallbacks.playingEpisode` (the playing key, derived so
+     position ticks don't recompose rows) turns the row's Play into Pause
+     (`PrimaryAction.Pause`, which pauses only if playing).
+  4. (Fixed.) Dragging the mini player's position bar doesn't seek. It may be
      display-only by design, in which case it shouldn't look draggable.
-  5. In Settings, the Custom word field is hidden behind the keyboard and
+     *Fix:* iOS seeks from the mini bar (`MiniPlayerSeekBar`, interactive once
+     ready), so Android does too. `SuperSeekBar` had separate tap and drag
+     detectors keyed on the duration, so a recomposition mid-drag could restart
+     them; it now uses one gesture keyed on `Unit` with updated state: the
+     playhead follows the finger from touch-down across the whole 48dp-tall
+     box, and the seek lands on release.
+  5. (Fixed.) In Settings, the Custom word field is hidden behind the keyboard and
      isn't scrolled into view. With keyboard autocorrect, a previously typed
      word was added as part of the phrase "memphis trump".
-  6. Each custom-word edit commits a new analysis generation (`gen-4` after
+     *Fix:* the Settings list takes `imePadding()` (edge-to-edge, so
+     `adjustResize` doesn't shrink the window), and focusing the field brings
+     the field and Add button into view once the keyboard has settled.
+     `NoSuggestionsTextInput` rewrites the field's `EditorInfo` with
+     `TYPE_TEXT_FLAG_NO_SUGGESTIONS`, no auto-correct or auto-complete, and
+     `IME_FLAG_NO_PERSONALIZED_LEARNING` (`KeyboardOptions` can only drop
+     auto-correct, which Gboard ignored).
+  6. (Fixed.) Each custom-word edit commits a new analysis generation (`gen-4` after
      three edits). That's harmless, but it is several rewrites in a row.
+     *Fix:* `PreparationCoordinator` re-prepares 2 s
+     (`WORD_LIST_DEBOUNCE_MS`) after the last word-list edit, and not at all
+     if the list ends where it started.
   7. (Fixed.) `last-run.json` reported `decode_streamed: true` for an intervals-only
      re-preparation that decoded nothing.
   8. `trimmed_priming_frames` is 0 for NPR's MP3s. Either the files declare
      no encoder delay or the extractor doesn't report it. The mute-alignment
      listening check still applies.
   9. (Fixed.) An empty `decoded/` folder was left in each job directory after commit.
+
+- **Re-check on the phone** (after the fixes for bugs 1–6, on a build with the cloud,
+  Android Auto and housekeeping merges):
+  1. Open Now Playing at the default font: artwork, the play button, speed, sleep timer,
+     Next and View transcript are all on screen without scrolling, with the ad and mute
+     bands on the bar. Set Display size and Font size to the largest: everything is
+     reachable by scrolling.
+  2. Artwork shows in Library, Discover, the show page, the mini player, Now Playing, the
+     media notification and the Bluetooth/lock-screen metadata. Relaunch in airplane mode:
+     artwork seen before still shows (disk cache).
+  3. Play an episode from its row: the row's button becomes Pause; tap it to pause, and it
+     goes back to Play.
+  4. Drag the mini player's bar: the playhead follows the finger and playback jumps there on
+     release. A tap seeks too.
+  5. Settings → Custom word: tapping the field scrolls it and Add above the keyboard; the
+     keyboard shows no suggestion strip; typing two words in a row adds each on its own.
+  6. Add three words quickly: `last-run.json` shows one new generation about 2 s after the
+     last edit, not three.
 
 Original checklist:
 
@@ -212,9 +269,9 @@ Original checklist:
 14. Upgrade over a build with database v1 holding a download in progress: the app opens and
     the download continues (migration 1→2).
 
-9. Two ready episodes in Up Next: let the first end. The second starts with no gap, its
-   censoring is in force from its first word, the first is in History, and Up Next drops
-   the second.
+15. Two ready episodes in Up Next: let the first end. The second starts with no gap, its
+    censoring is in force from its first word, the first is in History, and Up Next drops
+    the second.
 10. Press Next on the notification, a Bluetooth headset and in Auto: each moves to the
     same episode the app's Next would pick; the outgoing episode keeps its position and
     stays unplayed.

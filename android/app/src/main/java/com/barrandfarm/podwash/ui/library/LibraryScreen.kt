@@ -1,7 +1,6 @@
 package com.barrandfarm.podwash.ui.library
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -45,6 +43,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.barrandfarm.podwash.ui.components.Artwork
 import com.barrandfarm.podwash.ui.components.EmptyState
 import com.barrandfarm.podwash.ui.data.Show
 
@@ -139,13 +138,7 @@ private fun SubscriptionRow(show: Show, selected: Boolean, onClick: () -> Unit, 
             null
         },
         leadingContent = {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Mic, contentDescription = null) }
-            }
+            Artwork(show.artworkUrl, Modifier.size(48.dp))
         },
         trailingContent = {
             Box {

@@ -22,6 +22,7 @@ import com.barrandfarm.podwash.data.settings.SettingsRepository
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,7 +53,9 @@ import kotlinx.coroutines.sync.withLock
  *   active word list (`CleaningSettings.activeNormalizedTargetSet`). The gateway's status is
  *   mirrored into `EpisodeState.preparation`, so readiness, queue handoffs and the UI follow.
  * - A changed word list re-runs analysis of prepared downloads; the committed transcript is
- *   reused, so only intervals are rebuilt.
+ *   reused, so only intervals are rebuilt. Edits are debounced ([WORD_LIST_DEBOUNCE_MS] after
+ *   the last one), so typing several words commits one analysis generation, and a list that
+ *   ends where it started re-runs nothing.
  *
  * - After local analysis commits, the timed transcript goes to cloud ad detection ([CloudAds])
  *   when Skip Ads is on and the listener consented. The check's status is mirrored as
@@ -94,6 +99,7 @@ class PreparationCoordinator(
     val analysisProgress: StateFlow<Map<EpisodeKey, Int?>> = mutableProgress.asStateFlow()
 
     /** Starts the observers. Call once, after session restore. */
+    @OptIn(FlowPreview::class)
     fun start() {
         scope.launch {
             // Re-attach to work that was queued or running before process death.
@@ -116,10 +122,17 @@ class PreparationCoordinator(
                 .collectLatest { replan(it) }
         }
         scope.launch {
+            // The first value is the list analysis already used; later edits wait for a pause.
+            var applied: Set<String>? = null
             settings.settings.map { it.toCleaning().activeNormalizedTargetSet() }
                 .distinctUntilChanged()
-                .drop(1)
-                .collect { reanalyzePrepared() }
+                .withIndex()
+                .debounce { if (it.index == 0) 0L else WORD_LIST_DEBOUNCE_MS }
+                .collect { (index, words) ->
+                    val previous = applied
+                    applied = words
+                    if (index > 0 && words != previous) reanalyzePrepared()
+                }
         }
         scope.launch {
             combine(cloud.consent.map { it.canUpload }, settings.settings.map { it.unrelatedContentEnabled }) { a, b ->
@@ -448,3 +461,6 @@ internal suspend fun <T> orNull(block: suspend () -> T): T? = try {
 } catch (_: Exception) {
     null
 }
+
+/** Quiet time after the last word-list edit before prepared episodes re-run (on-device run, December 8). */
+const val WORD_LIST_DEBOUNCE_MS = 2_000L

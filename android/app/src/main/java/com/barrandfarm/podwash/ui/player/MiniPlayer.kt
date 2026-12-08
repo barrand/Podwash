@@ -1,13 +1,11 @@
 package com.barrandfarm.podwash.ui.player
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
@@ -28,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.barrandfarm.podwash.ui.components.Artwork
 import com.barrandfarm.podwash.ui.components.SuperSeekBar
 import com.barrandfarm.podwash.ui.data.AnalysisChrome
 import com.barrandfarm.podwash.ui.data.NowPlaying
@@ -61,15 +60,12 @@ fun MiniPlayer(
                     ).padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.MusicNote, contentDescription = null)
-                        }
-                    }
+                    Artwork(
+                        nowPlaying.artworkUrl,
+                        Modifier.size(44.dp),
+                        placeholder = Icons.Filled.MusicNote,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
                     Column(Modifier.padding(start = 12.dp)) {
                         Text(
                             nowPlaying.title.ifBlank {

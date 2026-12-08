@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
@@ -41,14 +42,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.barrandfarm.podwash.ui.data.Episode
+import com.barrandfarm.podwash.ui.data.EpisodeKey
 import com.barrandfarm.podwash.ui.theme.TimelineColors
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val dateFormat = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
-/** Row-level callbacks. The row body itself never starts playback or preparation. */
-class EpisodeRowCallbacks(val onPrimary: (Episode, PrimaryAction) -> Unit, val onMenu: (Episode, MenuAction) -> Unit)
+/**
+ * Row-level callbacks. The row body itself never starts playback or preparation.
+ * [playingEpisode] is the episode playing right now (not paused); its row shows Pause. It is
+ * read during composition, so a snapshot-backed lambda recomposes the rows when it changes.
+ */
+class EpisodeRowCallbacks(
+    val onPrimary: (Episode, PrimaryAction) -> Unit,
+    val onMenu: (Episode, MenuAction) -> Unit,
+    val playingEpisode: () -> EpisodeKey? = { null }
+)
 
 /**
  * The one shared episode row for Library, Queue and History
@@ -64,7 +74,7 @@ fun EpisodeRow(
     isNowPlaying: Boolean = false,
     showControls: Boolean = true
 ) {
-    val presentation = presentReadiness(episode.readiness)
+    val presentation = presentReadiness(episode.readiness).forPlayback(callbacks.playingEpisode() == episode.key)
     val metadata = when (context) {
         RowContext.Library -> listOfNotNull(
             episode.publishedOn?.format(dateFormat),
@@ -165,6 +175,7 @@ private fun PrimarySlotControl(presentation: ReadinessPresentation, onAction: (P
                 PrimaryAction.Download -> Icons.Filled.Download to "Download"
                 PrimaryAction.Prepare -> Icons.Outlined.GraphicEq to "Prepare"
                 PrimaryAction.Play -> Icons.Filled.PlayArrow to "Play"
+                PrimaryAction.Pause -> Icons.Filled.Pause to "Pause"
                 PrimaryAction.Retry -> Icons.Filled.Refresh to "Retry"
             }
             FilledTonalIconButton(
