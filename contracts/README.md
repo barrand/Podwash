@@ -25,6 +25,36 @@ test references. The initial parity baseline is `82f2da5`.
   `Retry-After` header, so the client honors one if present and otherwise waits
   30 s and then 120 s.
 
+## Cleaning domain (`cleaning/`)
+
+The Android port lives in `android/core` under
+`com.barrandfarm.podwash.core.cleaning` and `.transcript`. Its JVM tests read
+these files and the iOS unit-test fixtures in `PodWash/PodWashTests/Fixtures/`
+(`transcripts/spec-section8.*`, `transcripts/clamp-expansion.*` and
+`cleaning/cleaning-summary-pinned.intervals.json`). The goldens were computed by
+hand from the specs and ADRs, not by either implementation. The Swift tests do
+not read the `cleaning/` files yet.
+
+- [`cleaning/word-categories.v1.json`](cleaning/word-categories.v1.json) holds the
+  category IDs, default profile, titles and seed lists, extracted verbatim from
+  `WordCategories.swift`. A Kotlin test also checks the Swift source. When you
+  add a word, change iOS, this file and the Kotlin list together.
+- [`cleaning/matching.v1.json`](cleaning/matching.v1.json) covers
+  normalization, exact matching, padding with the t=0 quirk, merging, and
+  building intervals with an action ([matching spec](../docs/specs/matching-spec.md)).
+- [`cleaning/cache-invalidation.v1.json`](cleaning/cache-invalidation.v1.json)
+  defines the interval cache key material, file names and episode stems. It
+  records, for each configuration change, whether the cached intervals, the
+  transcript for reuse and the transcript for display still apply. It also
+  pins the decoding of interval and transcript records. Android adds an audio
+  revision token that iOS does not have.
+- [`cleaning/transcript-display.v1.json`](cleaning/transcript-display.v1.json)
+  covers listened, skipped-ad and muted classification and the scroll anchor
+  (ADR-022). It also covers the active word (ADR-028), paragraphs, render
+  blocks and timestamps.
+- [`cleaning/cleaning-summary.v1.json`](cleaning/cleaning-summary.v1.json)
+  covers summary counts, durations, rounding and labels (ADR-025).
+
 The short test episode is the [existing synthetic pangram](../PodWash/PodWashTests/Fixtures/asr/asr-README.md).
 `brown` is a test-only custom match word. The annotated transcript is the
 independent timing reference. The [offline device run](../android/README.md#benchmark-device)
