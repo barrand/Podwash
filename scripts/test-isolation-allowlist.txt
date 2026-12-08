@@ -1,0 +1,7 @@
+# Commits that predate Android test-isolation enforcement (Phase 2 foundation).
+# They changed Android main and test sources together before the rule covered
+# android/. Full SHA, then a note. Do not add new commits here.
+4d621e1aedf77d11a768e3644aa39f0bc3ca1641 Add Android ad-spans client with contract tests
+3f2e733643475a3cb40f6b43aee4935d8edb63a9 Add streaming 16 kHz resampler and MediaCodec decode path
+f757112f1a63b2bc8b8eda1e3445ce9693e699a5 Add Android episode analysis worker with resumable, crash-safe artifacts
+f4d58fd6f3ede9404d8dc4f66821fbe4f54d93d7 Add empty data and playback Android modules

@@ -12,9 +12,17 @@
 #   scripts/check-test-isolation.sh <sha>         # check one commit
 #   scripts/check-test-isolation.sh <base>..<tip> # check every commit in range (CI)
 #
-# Neutral paths (docs, scripts, xcodeproj, rules) may appear with either side.
-# Only PodWash/PodWash/ vs PodWash/{PodWashTests,PodWashUITests,PodWashSlowTests}/
-# are mutually exclusive within one commit / change set.
+# Neutral paths (docs, scripts, xcodeproj, Gradle build files, proguard rules,
+# manifests outside src/) may appear with either side. App and test classes are
+# mutually exclusive within one commit / change set, across both platforms:
+#   app:  PodWash/PodWash/
+#         android/<module>/src/{main,debug,internal,release}/
+#   test: PodWash/{PodWashTests,PodWashUITests,PodWashSlowTests}/
+#         android/<module>/src/{test,androidTest}*/  (incl. testDebug, androidTestDebug…)
+#
+# Commits that predate enforcement can be listed by full SHA in
+# scripts/test-isolation-allowlist.txt (one per line; text after the SHA and
+# lines starting with # are ignored). Never add new commits there.
 
 set -eu
 
@@ -29,6 +37,7 @@ cd "$REPO_ROOT"
 is_app() {
     case "$1" in
         PodWash/PodWash/*) return 0 ;;
+        android/*/src/main/*|android/*/src/debug/*|android/*/src/internal/*|android/*/src/release/*) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -36,8 +45,38 @@ is_app() {
 is_test() {
     case "$1" in
         PodWash/PodWashTests/*|PodWash/PodWashUITests/*|PodWash/PodWashSlowTests/*) return 0 ;;
+        android/*/src/test/*|android/*/src/test[A-Z]*/*) return 0 ;;
+        android/*/src/androidTest/*|android/*/src/androidTest[A-Z]*/*) return 0 ;;
         *) return 1 ;;
     esac
+}
+
+ALLOWLIST="scripts/test-isolation-allowlist.txt"
+
+is_allowlisted() {
+    [ -f "$ALLOWLIST" ] || return 1
+    full=$(git rev-parse --verify "$1^{commit}" 2>/dev/null) || return 1
+    # First field of each non-comment line is a full commit SHA.
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            ''|'#'*) continue ;;
+        esac
+        set -- $line
+        [ "$1" = "$full" ] && return 0
+    done < "$ALLOWLIST"
+    return 1
+}
+
+check_commit() {
+    sha=$1
+    SHORT=$(git rev-parse --short "$sha")
+    SUBJ=$(git log -1 --format=%s "$sha")
+    if is_allowlisted "$sha"; then
+        echo "check-test-isolation: OK — commit $SHORT ($SUBJ) allowlisted (pre-enforcement)"
+        return 0
+    fi
+    PATHS=$(git diff-tree --no-commit-id --name-only -r "$sha")
+    check_paths "commit $SHORT ($SUBJ)" "$PATHS"
 }
 
 fail_mixed() {
@@ -100,20 +139,14 @@ case "$MODE" in
         fi
         # No pipe: a failing check_paths must exit this script (set -e).
         for sha in $COMMITS; do
-            PATHS=$(git diff-tree --no-commit-id --name-only -r "$sha")
-            SHORT=$(git rev-parse --short "$sha")
-            SUBJ=$(git log -1 --format=%s "$sha")
-            check_paths "commit $SHORT ($SUBJ)" "$PATHS"
+            check_commit "$sha"
         done
         ;;
     *)
         # Single ref (default HEAD) or explicit SHA
         REF=$MODE
         if [ "$REF" = "HEAD" ] || git rev-parse --verify "$REF" >/dev/null 2>&1; then
-            PATHS=$(git diff-tree --no-commit-id --name-only -r "$REF")
-            SHORT=$(git rev-parse --short "$REF")
-            SUBJ=$(git log -1 --format=%s "$REF")
-            check_paths "commit $SHORT ($SUBJ)" "$PATHS"
+            check_commit "$REF"
         else
             echo "check-test-isolation: unknown mode or ref: $MODE" >&2
             echo "Usage: $0 [--staged|--working|HEAD|<sha>|<base>..<tip>]" >&2
