@@ -9,7 +9,7 @@ enum class CensorAction {
     MUTE,
 
     /** The playhead jumps to the span's end when playback reaches it. */
-    SKIP,
+    SKIP
 }
 
 /**
@@ -27,7 +27,7 @@ data class CensorSpan(
     val startUs: Long,
     val endUs: Long,
     val action: CensorAction = CensorAction.MUTE,
-    val source: String = SOURCE_PROFANITY,
+    val source: String = SOURCE_PROFANITY
 ) {
     val durationUs: Long get() = endUs - startUs
 
@@ -48,8 +48,7 @@ data class SpanKey(val startUs: Long, val endUs: Long, val action: CensorAction)
 
 /** Adapters from `:core` interval types. Add `CensorInterval` here when it lands. */
 object CensorSpans {
-    fun fromMuteIntervals(intervals: List<MuteInterval>): List<CensorSpan> =
-        intervals.mapNotNull { it.toCensorSpan() }
+    fun fromMuteIntervals(intervals: List<MuteInterval>): List<CensorSpan> = intervals.mapNotNull { it.toCensorSpan() }
 
     fun secondsToUs(seconds: Double): Long = (seconds * 1_000_000.0).roundToLong()
 }
@@ -61,6 +60,6 @@ fun MuteInterval.toCensorSpan(): CensorSpan? {
         startUs = CensorSpans.secondsToUs(start),
         endUs = CensorSpans.secondsToUs(end),
         action = CensorAction.MUTE,
-        source = CensorSpan.SOURCE_PROFANITY,
+        source = CensorSpan.SOURCE_PROFANITY
     )
 }

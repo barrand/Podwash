@@ -10,11 +10,11 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import okio.FileSystem
 import okio.Path.Companion.toPath
@@ -66,7 +66,7 @@ class SettingsRepositoryTest {
                 autoDownloadEnabled = false,
                 autoDownloadRequiresWifi = false,
                 skipPreset = SkipPreset.Most,
-                unrelatedContentEnabled = true,
+                unrelatedContentEnabled = true
             )
         }
         scopes.forEach { it.cancel() }
@@ -100,7 +100,7 @@ class SettingsRepositoryTest {
         assertEquals(2.0f, repo.update { it.copy(defaultPlaybackSpeed = 1.9f) }.defaultPlaybackSpeed)
         assertEquals(
             setOf("sWord"),
-            repo.update { it.copy(enabledWordCategories = setOf("sWord", "bogus")) }.enabledWordCategories,
+            repo.update { it.copy(enabledWordCategories = setOf("sWord", "bogus")) }.enabledWordCategories
         )
     }
 
@@ -108,7 +108,11 @@ class SettingsRepositoryTest {
     fun `cloud processing needs both the toggle and explicit consent`() = runBlocking {
         val repo = repository()
         assertFalse(repo.update { it.copy(cloudProcessingEnabled = true) }.canUseCloudProcessing)
-        assertTrue(repo.update { it.copy(cloudConsentPrompted = true, cloudConsentGranted = true) }.canUseCloudProcessing)
+        assertTrue(
+            repo.update {
+                it.copy(cloudConsentPrompted = true, cloudConsentGranted = true)
+            }.canUseCloudProcessing
+        )
     }
 
     @Test
@@ -116,7 +120,7 @@ class SettingsRepositoryTest {
         val scope = newScope()
         val raw = DataStoreFactory.create(
             storage = OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) { file().absolutePath.toPath() },
-            scope = scope,
+            scope = scope
         )
         raw.edit {
             it[stringPreferencesKey("cleaningAction")] = "Bleep"

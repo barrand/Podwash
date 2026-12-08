@@ -20,13 +20,15 @@ data class DownloadRequest(
     val fileStem: String,
     val url: String,
     /** Lowercase hex SHA-256 the finished file must match, when the caller knows it. */
-    val expectedSha256: String? = null,
+    val expectedSha256: String? = null
 )
 
 sealed interface DownloadResult {
     data class Completed(val file: File, val bytes: Long, val sha256: String) : DownloadResult
+
     /** Try again later; any partial file is kept for a ranged resume. */
     data class Retryable(val reason: String) : DownloadResult
+
     /** Retrying the same request will not help. */
     data class Failed(val reason: String) : DownloadResult
 }
@@ -50,7 +52,7 @@ class EpisodeDownloader(
     private val directory: File,
     private val freeBytes: (File) -> Long = { it.usableSpace },
     private val reserveBytes: Long = 50L shl 20,
-    private val progressEveryBytes: Long = 256L shl 10,
+    private val progressEveryBytes: Long = 256L shl 10
 ) {
     fun finalFile(request: DownloadRequest) = File(directory, DownloadPaths.fileName(request.fileStem, request.url))
 
@@ -64,7 +66,7 @@ class EpisodeDownloader(
 
     suspend fun download(
         request: DownloadRequest,
-        onProgress: suspend (bytes: Long, total: Long?) -> Unit = { _, _ -> },
+        onProgress: suspend (bytes: Long, total: Long?) -> Unit = { _, _ -> }
     ): DownloadResult = withContext(Dispatchers.IO) {
         directory.mkdirs()
         val name = DownloadPaths.fileName(request.fileStem, request.url)

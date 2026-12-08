@@ -20,7 +20,7 @@ data class CensorPlan(
      * encoder priming while ExoPlayer trims it, so a device measurement may call for a
      * small offset here (see the playback backlog note).
      */
-    val alignmentOffsetUs: Long = 0,
+    val alignmentOffsetUs: Long = 0
 ) {
     companion object {
         val NONE = CensorPlan(MuteEnvelope.EMPTY)
@@ -48,7 +48,7 @@ object CensorPcm {
         sampleRate: Int,
         anchorUs: Long,
         firstFrame: Long,
-        plan: CensorPlan,
+        plan: CensorPlan
     ): Int {
         input.order(ByteOrder.LITTLE_ENDIAN)
         output.order(ByteOrder.LITTLE_ENDIAN)
@@ -83,7 +83,9 @@ object CensorPcm {
                     PcmEncoding.PCM_16 -> {
                         val x = input.short.toDouble()
                         val y = x * gain + overlay * Short.MAX_VALUE
-                        output.putShort(y.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                        output.putShort(
+                            y.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                        )
                     }
                     PcmEncoding.FLOAT -> {
                         val x = input.float.toDouble()

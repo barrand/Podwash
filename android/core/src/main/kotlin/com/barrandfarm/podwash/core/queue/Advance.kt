@@ -8,10 +8,12 @@ import com.barrandfarm.podwash.core.model.QueueIntent
 enum class CandidateStatus {
     /** Can start without waiting (ready offline, or a cleaning-off channel). */
     READY,
+
     /** Download or preparation still in progress or not started; worth waiting for. */
     PENDING,
+
     /** Terminal failure or unresolvable source; stays visible for recovery but is never waited on. */
-    UNAVAILABLE,
+    UNAVAILABLE
 }
 
 /** What should happen after an episode ends or the listener presses Next. */
@@ -22,11 +24,7 @@ sealed interface AdvanceDecision {
      *
      * @param manualEntry the exact Up Next entry this consumes, or null for an autoplay pick.
      */
-    data class Play(
-        val key: EpisodeKey,
-        val intent: QueueIntent,
-        val manualEntry: QueueEntry?,
-    ) : AdvanceDecision {
+    data class Play(val key: EpisodeKey, val intent: QueueIntent, val manualEntry: QueueEntry?) : AdvanceDecision {
         val startsFromBeginning: Boolean get() = intent == QueueIntent.REPLAY
     }
 
@@ -57,7 +55,7 @@ object AdvancePolicy {
     fun resolve(
         manual: List<QueueEntry>,
         plan: PlaybackPlan,
-        status: (EpisodeKey, QueueIntent) -> CandidateStatus,
+        status: (EpisodeKey, QueueIntent) -> CandidateStatus
     ): AdvanceDecision {
         val planned = plan.manual.toSet()
         val manualCandidates = ManualQueue.normalized(manual).filter { it.key in planned }

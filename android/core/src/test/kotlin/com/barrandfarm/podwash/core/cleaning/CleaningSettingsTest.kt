@@ -30,7 +30,10 @@ class CleaningSettingsTest {
         val sOnly = WordMatcher.normalizedTargetSet(WordCategories.words(WordCategories.S_WORD)) -
             off.activeNormalizedTargetSet()
         assertEquals(on.activeNormalizedTargetSet().size - off.activeNormalizedTargetSet().size, sOnly.size)
-        assertTrue(off.withCategoryEnabled(WordCategories.S_WORD, true).activeNormalizedTargetSet() == on.activeNormalizedTargetSet())
+        assertTrue(
+            off.withCategoryEnabled(WordCategories.S_WORD, true).activeNormalizedTargetSet() ==
+                on.activeNormalizedTargetSet()
+        )
     }
 
     @Test fun disablingSlursRemovesOnlyThatCategory() {
@@ -74,7 +77,7 @@ class CleaningSettingsTest {
         val dirty = CleaningSettings(
             enabledCategoryIds = setOf("fWord", "retired"),
             customWords = listOf("Xyzzy!", "xyzzy", "$$"),
-            defaultPlaybackRate = 1.1f,
+            defaultPlaybackRate = 1.1f
         )
         val clean = dirty.sanitized()
         assertEquals(setOf("fWord"), clean.enabledCategoryIds)

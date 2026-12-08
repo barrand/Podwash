@@ -31,9 +31,9 @@ internal object MediaItems {
                             MediaMetadata.MEDIA_TYPE_PODCAST
                         } else {
                             MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
-                        },
+                        }
                     )
-                    .build(),
+                    .build()
             )
             .build()
     }
@@ -63,7 +63,7 @@ internal object MediaItems {
             podcastTitle = metadata.artist?.toString(),
             mediaUri = item.localConfiguration?.uri?.toString().orEmpty(),
             artworkUri = metadata.artworkUri?.toString(),
-            durationMs = metadata.durationMs,
+            durationMs = metadata.durationMs
         )
     }
 

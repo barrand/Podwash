@@ -48,7 +48,7 @@ class CleaningSummaryModelTest {
                     assertEquals(
                         "$locale ${case.getDouble("seconds")}",
                         case.getString("text"),
-                        CleaningSummaryModel.formattedAdMinutes(case.getDouble("seconds")),
+                        CleaningSummaryModel.formattedAdMinutes(case.getDouble("seconds"))
                     )
                 }
             }

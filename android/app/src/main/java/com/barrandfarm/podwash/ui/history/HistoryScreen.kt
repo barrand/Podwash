@@ -23,14 +23,19 @@ import com.barrandfarm.podwash.ui.components.RowContext
 import com.barrandfarm.podwash.ui.data.EpisodeKey
 
 @Composable
-fun HistoryScreen(state: HistoryUiState, callbacks: EpisodeRowCallbacks, modifier: Modifier = Modifier, nowPlaying: EpisodeKey? = null) {
+fun HistoryScreen(
+    state: HistoryUiState,
+    callbacks: EpisodeRowCallbacks,
+    modifier: Modifier = Modifier,
+    nowPlaying: EpisodeKey? = null
+) {
     when {
         state.isLoading -> LoadingState("Loading history", modifier)
         state.isEmpty -> EmptyState(
             "No listening history",
             "Episodes you finish will appear here.",
             icon = Icons.Filled.History,
-            modifier = modifier.testTag("historyEmptyState"),
+            modifier = modifier.testTag("historyEmptyState")
         )
         else -> LazyColumn(modifier.fillMaxSize().testTag("historyList")) {
             state.sections.forEach { section ->
@@ -39,7 +44,7 @@ fun HistoryScreen(state: HistoryUiState, callbacks: EpisodeRowCallbacks, modifie
                         section.title,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() }
                     )
                 }
                 items(section.episodes, key = { "e_" + it.key.feedUrl + it.key.episodeId }) { episode ->

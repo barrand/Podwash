@@ -37,7 +37,7 @@ data class PlaybackState(
     /** Episode ids queued after the current one in the player. */
     val upNext: List<String> = emptyList(),
     /** Human-readable last playback error, cleared when playback recovers. */
-    val error: String? = null,
+    val error: String? = null
 )
 
 /**

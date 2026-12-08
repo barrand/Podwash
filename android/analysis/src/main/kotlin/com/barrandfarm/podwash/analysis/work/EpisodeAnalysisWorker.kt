@@ -96,7 +96,13 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
             throw error
         } catch (error: IOException) {
             diagnostics.write("decode_io_error", started)
-            return if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.failure(reason("retries_exhausted"))
+            return if (runAttemptCount + 1 <
+                MAX_ATTEMPTS
+            ) {
+                Result.retry()
+            } else {
+                Result.failure(reason("retries_exhausted"))
+            }
         }
         diagnostics.decodeNanos = prepared.decodeNanos
         diagnostics.decodeReused = prepared.reused
@@ -114,18 +120,23 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         // CPU running under Doze while decoding. The timeout is a backstop in case release is missed.
         val wakeLock = applicationContext.getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PodWash:episode-analysis")
-            .apply { setReferenceCounted(false); acquire(WAKE_LOCK_TIMEOUT_MS) }
+            .apply {
+                setReferenceCounted(false)
+                acquire(WAKE_LOCK_TIMEOUT_MS)
+            }
         try {
-            VoskRecognizerEngine(File(applicationContext.filesDir, VoskRecognizerEngine.MODEL_DIRECTORY)).use { engine ->
+            VoskRecognizerEngine(
+                File(applicationContext.filesDir, VoskRecognizerEngine.MODEL_DIRECTORY)
+            ).use { engine ->
                 val job = AnalysisJob(
                     store = store,
                     engine = engine,
                     storage = StorageProbe.UsableSpace,
-                    progress = progressReporter(),
+                    progress = progressReporter()
                 )
                 val outcome = job.run(
                     AnalysisRequest(episodeId, source, words),
-                    discardPartialsOnCancel = { stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP },
+                    discardPartialsOnCancel = { stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP }
                 )
                 diagnostics.write(outcome, started)
                 if (outcome is AnalysisOutcome.Completed && prepared.decoded) decodeCache.discard()
@@ -133,16 +144,22 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                     is AnalysisOutcome.Completed -> Result.success(
                         workDataOf(
                             KEY_WORD_COUNT to outcome.artifacts.words.size,
-                            KEY_INTERVAL_COUNT to outcome.artifacts.intervals.size,
-                        ),
+                            KEY_INTERVAL_COUNT to outcome.artifacts.intervals.size
+                        )
                     )
                     is AnalysisOutcome.RetryableFailure ->
-                        if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.failure(reason("retries_exhausted"))
+                        if (runAttemptCount + 1 <
+                            MAX_ATTEMPTS
+                        ) {
+                            Result.retry()
+                        } else {
+                            Result.failure(reason("retries_exhausted"))
+                        }
                     is AnalysisOutcome.PermanentFailure -> Result.failure(reason("permanent"))
                     // Retrying cannot free space; the app surfaces this and re-enqueues once the
                     // user has. The storage-not-low constraint also holds back the next attempt.
                     is AnalysisOutcome.InsufficientStorage -> Result.failure(
-                        workDataOf(KEY_FAILURE to "low_storage", KEY_REQUIRED_BYTES to outcome.required),
+                        workDataOf(KEY_FAILURE to "low_storage", KEY_REQUIRED_BYTES to outcome.required)
                     )
                 }
             }
@@ -168,7 +185,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
     private fun foregroundInfo(percent: Int?): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Episode cleaning", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_ID, "Episode cleaning", NotificationManager.IMPORTANCE_LOW)
         )
         val notification = Notification.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
@@ -201,10 +218,14 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                 is AnalysisOutcome.InsufficientStorage -> "low_storage:${outcome.stage}"
             },
             started,
-            (outcome as? AnalysisOutcome.Completed)?.artifacts,
+            (outcome as? AnalysisOutcome.Completed)?.artifacts
         )
 
-        fun write(outcome: String, started: Long, artifacts: com.barrandfarm.podwash.analysis.CommittedArtifacts? = null) {
+        fun write(
+            outcome: String,
+            started: Long,
+            artifacts: com.barrandfarm.podwash.analysis.CommittedArtifacts? = null
+        ) {
             val elapsed = SystemClock.elapsedRealtimeNanos() - started
             val json = buildJsonObject {
                 put("episode_id", episodeId)
@@ -225,7 +246,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
             try {
                 AnalysisArtifactStore.writeAtomically(
                     File(store.jobDirectory(episodeId), "last-run.json"),
-                    json.toString().toByteArray(),
+                    json.toString().toByteArray()
                 )
             } catch (error: IOException) {
                 // Diagnostics are best-effort.
@@ -256,8 +277,8 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                     workDataOf(
                         KEY_EPISODE_ID to episodeId,
                         KEY_AUDIO_PATH to audio.absolutePath,
-                        KEY_WORDS to words.toTypedArray(),
-                    ),
+                        KEY_WORDS to words.toTypedArray()
+                    )
                 )
                 .setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)

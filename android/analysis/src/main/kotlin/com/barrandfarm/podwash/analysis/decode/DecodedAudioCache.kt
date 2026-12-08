@@ -26,7 +26,7 @@ import java.nio.ByteOrder
 class DecodedAudioCache(
     private val directory: File,
     private val decoder: PodcastPcmDecoder = PodcastPcmDecoder(),
-    private val headroomBytes: Long = 32L shl 20,
+    private val headroomBytes: Long = 32L shl 20
 ) {
     data class Prepared(
         val wav: File,
@@ -34,7 +34,7 @@ class DecodedAudioCache(
         val reused: Boolean,
         val decodeNanos: Long,
         /** Part of [decodeNanos] spent resampling and writing, from [DecodeResult.resampleNanos]. */
-        val resampleNanos: Long = 0,
+        val resampleNanos: Long = 0
     )
 
     class InsufficientSpaceException(val required: Long, val available: Long) :
@@ -84,8 +84,11 @@ class DecodedAudioCache(
         check(partial.renameTo(wav)) { "Cannot move the decoded audio into place" }
         AnalysisArtifactStore.writeAtomically(stamp, expectedStamp.toByteArray())
         return Prepared(
-            wav, decoded = true, reused = false, decodeNanos = System.nanoTime() - started,
-            resampleNanos = result?.resampleNanos ?: 0,
+            wav,
+            decoded = true,
+            reused = false,
+            decodeNanos = System.nanoTime() - started,
+            resampleNanos = result?.resampleNanos ?: 0
         )
     }
 
@@ -111,7 +114,13 @@ class DecodedAudioCache(
                 .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
                 ?.takeIf { it.containsKey(MediaFormat.KEY_DURATION) }
                 ?.getLong(MediaFormat.KEY_DURATION)
-            if (durationUs != null && durationUs > 0) durationUs * 32_000 / 1_000_000 + HeaderBytes else source.length() * 8
+            if (durationUs != null &&
+                durationUs > 0
+            ) {
+                durationUs * 32_000 / 1_000_000 + HeaderBytes
+            } else {
+                source.length() * 8
+            }
         } catch (error: Exception) {
             source.length() * 8
         } finally {

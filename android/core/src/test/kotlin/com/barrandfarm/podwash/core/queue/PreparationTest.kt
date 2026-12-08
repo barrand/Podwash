@@ -28,7 +28,7 @@ class PreparationTest {
         network: NetworkConditions = NetworkConditions.WIFI,
         enabled: Boolean = true,
         replay: EpisodeKey? = null,
-        preds: List<ComingUpItem> = predictions,
+        preds: List<ComingUpItem> = predictions
     ) = PreparationPlanner.plan(cur, manual, preds, enabled, states, network, replay)
 
     @Test fun automaticSelectionsOnlyFillTheFirstTwoChoices() {
@@ -37,7 +37,7 @@ class PreparationTest {
         assertEquals(listOf(m1, m2), plan(listOf(m1, m2, m3)).keys)
         assertEquals(
             listOf(PreparationOrigin.MANUAL_WINDOW, PreparationOrigin.AUTOMATIC),
-            plan(listOf(m1)).requests.map { it.origin },
+            plan(listOf(m1)).requests.map { it.origin }
         )
     }
 
@@ -71,16 +71,29 @@ class PreparationTest {
 
     @Test fun localAnalysisRunsOffline() {
         val states = mapOf(m1 to stateOf(m1).copy(download = DownloadState.Downloaded))
-        assertEquals(PreparationAction.ANALYZE, plan(listOf(m1), states, NetworkConditions.OFFLINE).requests.first().action)
+        assertEquals(
+            PreparationAction.ANALYZE,
+            plan(listOf(m1), states, NetworkConditions.OFFLINE).requests.first().action
+        )
     }
 
     @Test fun readyInFlightAndFailedActions() {
         val states = mapOf(
             m1 to ready(m1),
             m2 to stateOf(m2).copy(download = DownloadState.Downloading(0.2)),
-            p1 to stateOf(p1).copy(preparation = PreparationState.NeedsAttention(PreparationFailureReason.LocalPreparationFailed)),
+            p1 to
+                stateOf(
+                    p1
+                ).copy(preparation = PreparationState.NeedsAttention(PreparationFailureReason.LocalPreparationFailed))
         )
-        val actions = PreparationPlanner.plan(null, listOf(m1, m2), predictions, true, states, NetworkConditions.WIFI).requests
+        val actions = PreparationPlanner.plan(
+            null,
+            listOf(m1, m2),
+            predictions,
+            true,
+            states,
+            NetworkConditions.WIFI
+        ).requests
             .associate { it.key to it.action }
         assertEquals(PreparationAction.NONE, actions[m1])
         assertEquals(PreparationAction.IN_PROGRESS, actions[m2])
@@ -90,7 +103,10 @@ class PreparationTest {
 
     @Test fun replayAlwaysReanalysesEvenWhenReady() {
         val result = plan(emptyList(), mapOf(m1 to ready(m1)), replay = m1)
-        assertEquals(PreparationRequest(m1, PreparationOrigin.REPLAY, PreparationAction.ANALYZE), result.requests.first())
+        assertEquals(
+            PreparationRequest(m1, PreparationOrigin.REPLAY, PreparationAction.ANALYZE),
+            result.requests.first()
+        )
     }
 
     @Test fun reorderingReplansAndDiffCancelsDroppedWork() {
@@ -113,45 +129,69 @@ class PreparationTest {
     @Test fun recoveryMappingMatchesTheSpecTable() {
         val p = PreparationRecoveryPolicy
         p.recovery(PreparationFailureReason.NoDownloadableAudio, true).run {
-            assertEquals("PW-PREP-NO-AUDIO", diagnosticCode); assertFalse(allowsRetry); assertFalse(allowsOriginalPlayback)
+            assertEquals("PW-PREP-NO-AUDIO", diagnosticCode)
+            assertFalse(allowsRetry)
+            assertFalse(allowsOriginalPlayback)
         }
         p.recovery(PreparationFailureReason.DownloadFailed, true).run {
-            assertEquals("PW-PREP-DOWNLOAD", diagnosticCode); assertTrue(allowsRetry); assertFalse(allowsOriginalPlayback)
+            assertEquals("PW-PREP-DOWNLOAD", diagnosticCode)
+            assertTrue(allowsRetry)
+            assertFalse(allowsOriginalPlayback)
         }
         p.recovery(PreparationFailureReason.LocalPreparationFailed, false).run {
-            assertEquals("PW-PREP-LOCAL", diagnosticCode); assertTrue(allowsRetry); assertFalse(allowsOriginalPlayback)
+            assertEquals("PW-PREP-LOCAL", diagnosticCode)
+            assertTrue(allowsRetry)
+            assertFalse(allowsOriginalPlayback)
         }
         assertTrue(p.recovery(PreparationFailureReason.LocalPreparationFailed, true).allowsOriginalPlayback)
         p.recovery(PreparationFailureReason.Cloud(CloudFailureCategory.INVALID_RESPONSE), true).run {
             assertEquals("PW-PREP-CLOUD-INVALID-RESPONSE", diagnosticCode)
             assertEquals("Ad check failed", shortStatus)
-            assertTrue(allowsRetry); assertTrue(allowsOriginalPlayback); assertTrue(allowsDismiss)
+            assertTrue(allowsRetry)
+            assertTrue(allowsOriginalPlayback)
+            assertTrue(allowsDismiss)
         }
         assertEquals("FIREBASE-AUTH", p.diagnosticComponent(CloudFailureCategory.FIREBASE_AUTH))
     }
 
     @Test fun retryRequeuesKeepsAudioAndRefusesNonRetryable() {
-        val local = stateOf(m1).copy(download = DownloadState.Downloaded,
-            preparation = PreparationState.NeedsAttention(PreparationFailureReason.LocalPreparationFailed))
+        val local = stateOf(m1).copy(
+            download = DownloadState.Downloaded,
+            preparation = PreparationState.NeedsAttention(PreparationFailureReason.LocalPreparationFailed)
+        )
         val retried = PreparationRecoveryPolicy.retry(local)!!
         assertEquals(PreparationState.Queued, retried.preparation)
         assertEquals(DownloadState.Downloaded, retried.download)
-        val dl = stateOf(m1).copy(download = DownloadState.Failed("x"),
-            preparation = PreparationState.NeedsAttention(PreparationFailureReason.DownloadFailed))
+        val dl = stateOf(m1).copy(
+            download = DownloadState.Failed("x"),
+            preparation = PreparationState.NeedsAttention(PreparationFailureReason.DownloadFailed)
+        )
         assertEquals(DownloadState.NotDownloaded, PreparationRecoveryPolicy.retry(dl)!!.download)
-        assertNull(PreparationRecoveryPolicy.retry(stateOf(m1).copy(
-            preparation = PreparationState.NeedsAttention(PreparationFailureReason.NoDownloadableAudio))))
+        assertNull(
+            PreparationRecoveryPolicy.retry(
+                stateOf(
+                    m1
+                ).copy(preparation = PreparationState.NeedsAttention(PreparationFailureReason.NoDownloadableAudio))
+            )
+        )
         assertNull(PreparationRecoveryPolicy.retry(ready(m1)))
     }
 
     @Test fun transientCloudFailuresBackOffAndTerminalOnesNeedAttention() {
-        assertTrue(PreparationRecoveryPolicy.cloudFailureState(CloudFailureCategory.TIMEOUT, null) is PreparationState.AdCheckDelayed)
+        assertTrue(
+            PreparationRecoveryPolicy.cloudFailureState(
+                CloudFailureCategory.TIMEOUT,
+                null
+            ) is PreparationState.AdCheckDelayed
+        )
         assertEquals(
             PreparationState.NeedsAttention(PreparationFailureReason.Cloud(CloudFailureCategory.UNAUTHORIZED)),
-            PreparationRecoveryPolicy.cloudFailureState(CloudFailureCategory.UNAUTHORIZED, null),
+            PreparationRecoveryPolicy.cloudFailureState(CloudFailureCategory.UNAUTHORIZED, null)
         )
-        assertEquals(listOf(30L, 30L, 120L, 600L, 3600L, 3600L),
-            (0..5).map { PreparationRecoveryPolicy.automaticRetryDelay(it).seconds })
+        assertEquals(
+            listOf(30L, 30L, 120L, 600L, 3600L, 3600L),
+            (0..5).map { PreparationRecoveryPolicy.automaticRetryDelay(it).seconds }
+        )
         assertEquals(Duration.ofHours(1), PreparationRecoveryPolicy.automaticRetryDelay(9))
     }
 }

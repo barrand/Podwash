@@ -41,7 +41,7 @@ class PodWashData(
     /** Set by the app to show a notification for long downloads. */
     var downloadForegroundInfo: DownloadForegroundInfo? = null,
     /** Set by the app (queue/preparation rules) to act on newly published episodes. */
-    var newEpisodesHandler: NewEpisodesHandler = NewEpisodesHandler { },
+    var newEpisodesHandler: NewEpisodesHandler = NewEpisodesHandler { }
 ) {
     private val appContext = context.applicationContext
     val downloadsDirectory = DownloadPaths.directory(appContext.filesDir)
@@ -54,7 +54,14 @@ class PodWashData(
 
     val iTunes: ITunesClient by lazy { ITunesClient(http) }
     val downloads: DownloadRepository by lazy {
-        WorkManagerDownloadRepository(database, workManagerProvider(), downloader, downloadsDirectory, listening.states, clock)
+        WorkManagerDownloadRepository(
+            database,
+            workManagerProvider(),
+            downloader,
+            downloadsDirectory,
+            listening.states,
+            clock
+        )
     }
     val feeds: FeedRepository by lazy {
         RoomFeedRepository(database, OkHttpFeedFetcher(http), clock = clock, removalListener = downloads)
@@ -65,10 +72,16 @@ class PodWashData(
         override fun createWorker(
             appContext: Context,
             workerClassName: String,
-            workerParameters: WorkerParameters,
+            workerParameters: WorkerParameters
         ): ListenableWorker? = when (workerClassName) {
             EpisodeDownloadWorker::class.java.name -> EpisodeDownloadWorker(
-                appContext, workerParameters, database, downloader, listening.states, clock, downloadForegroundInfo,
+                appContext,
+                workerParameters,
+                database,
+                downloader,
+                listening.states,
+                clock,
+                downloadForegroundInfo
             )
             FeedRefreshWorker::class.java.name ->
                 FeedRefreshWorker(appContext, workerParameters, feeds) { newEpisodesHandler.onNewEpisodes(it) }

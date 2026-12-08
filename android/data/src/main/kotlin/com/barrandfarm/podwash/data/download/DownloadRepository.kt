@@ -37,7 +37,7 @@ interface DownloadRepository : FeedRemovalListener {
         key: EpisodeKey,
         automatic: Boolean = false,
         requireUnmeteredForAutomatic: Boolean = true,
-        expectedSha256: String? = null,
+        expectedSha256: String? = null
     ): DownloadEntity
 
     /** Stops a download and discards its partial file. A completed download is kept. */
@@ -65,7 +65,7 @@ class WorkManagerDownloadRepository(
     private val downloader: EpisodeDownloader,
     private val directory: File,
     private val states: EpisodeStateRepository,
-    private val clock: Clock = Clock.System,
+    private val clock: Clock = Clock.System
 ) : DownloadRepository {
     private val dao = db.downloads()
 
@@ -76,7 +76,7 @@ class WorkManagerDownloadRepository(
         key: EpisodeKey,
         automatic: Boolean,
         requireUnmeteredForAutomatic: Boolean,
-        expectedSha256: String?,
+        expectedSha256: String?
     ): DownloadEntity {
         val record = db.withTransaction {
             val episode = db.episodes().get(key.feedUrl, key.episodeId)
@@ -97,7 +97,7 @@ class WorkManagerDownloadRepository(
                 requireUnmetered = automatic && requireUnmeteredForAutomatic,
                 attempts = existing?.attempts ?: 0,
                 createdAt = existing?.createdAt ?: now,
-                updatedAt = now,
+                updatedAt = now
             ).also {
                 dao.upsert(it)
                 states.update(key) { s -> s.copy(download = DownloadState.Downloading(null)) }
@@ -169,14 +169,16 @@ class WorkManagerDownloadRepository(
             .setInputData(
                 workDataOf(
                     EpisodeDownloadWorker.KEY_FEED_URL to record.feedUrl,
-                    EpisodeDownloadWorker.KEY_EPISODE_ID to record.episodeId,
-                ),
+                    EpisodeDownloadWorker.KEY_EPISODE_ID to record.episodeId
+                )
             )
             .setConstraints(
                 Constraints.Builder()
-                    .setRequiredNetworkType(if (record.requireUnmetered) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                    .setRequiredNetworkType(
+                        if (record.requireUnmetered) NetworkType.UNMETERED else NetworkType.CONNECTED
+                    )
                     .setRequiresStorageNotLow(true)
-                    .build(),
+                    .build()
             )
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .addTag(TAG)

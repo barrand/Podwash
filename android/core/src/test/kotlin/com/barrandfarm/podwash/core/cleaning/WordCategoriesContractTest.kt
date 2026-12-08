@@ -29,7 +29,9 @@ class WordCategoriesContractTest {
     /** The contract was extracted from iOS; this catches an iOS edit that skipped the fixture. */
     @Test fun everyIosSeedWordIsInTheContract() {
         val swift = SharedFixtures.repoFile("PodWash/PodWash/WordCategories.swift")
-        val quoted = Regex("""^\s+"([^"]*)",\r?$""", RegexOption.MULTILINE).findAll(swift).map { it.groupValues[1] }.toList()
+        val quoted = Regex("""^\s+"([^"]*)",\r?$""", RegexOption.MULTILINE).findAll(swift).map {
+            it.groupValues[1]
+        }.toList()
         val all = WordCategories.allIds.flatMap(WordCategories::words)
         assertEquals(quoted.size, all.size)
         assertEquals(quoted.toSet(), all.toSet())

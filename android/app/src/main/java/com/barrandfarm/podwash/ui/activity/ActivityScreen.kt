@@ -1,6 +1,5 @@
 package com.barrandfarm.podwash.ui.activity
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -49,26 +49,49 @@ import com.barrandfarm.podwash.ui.shell.ActivitySummary
 import com.barrandfarm.podwash.ui.shell.failureExplanation
 import com.barrandfarm.podwash.ui.shell.failureShortStatus
 
-class ActivityCallbacks(val onRetry: (String) -> Unit, val onDismiss: (String) -> Unit, val onPlayOriginal: (String) -> Unit)
+class ActivityCallbacks(
+    val onRetry: (String) -> Unit,
+    val onDismiss: (String) -> Unit,
+    val onPlayOriginal: (String) -> Unit
+)
 
 /** Compact one-line strip above the mini player while work is active or a failure needs review. */
 @Composable
 fun ActivityStrip(summary: ActivitySummary, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val headline = summary.headline ?: return
     val failing = summary.failures.isNotEmpty()
-    val extra = if (summary.extraCount > 0) ", ${summary.extraCount} more ${if (summary.extraCount == 1) "activity" else "activities"}" else ""
+    val extra = if (summary.extraCount >
+        0
+    ) {
+        ", ${summary.extraCount} more ${if (summary.extraCount == 1) "activity" else "activities"}"
+    } else {
+        ""
+    }
     Surface(
         color = if (failing) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier.fillMaxWidth().testTag("activityStrip"),
+        modifier = modifier.fillMaxWidth().testTag("activityStrip")
     ) {
         Row(
-            Modifier.clickable(onClickLabel = "Show background activity", onClick = onOpen).heightIn(min = 48.dp).padding(horizontal = 16.dp)
+            Modifier.clickable(
+                onClickLabel = "Show background activity",
+                onClick = onOpen
+            ).heightIn(min = 48.dp).padding(horizontal = 16.dp)
                 .semantics(mergeDescendants = true) { contentDescription = headline + extra },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(if (failing) Icons.Filled.ErrorOutline else Icons.Outlined.GraphicEq, contentDescription = null, modifier = Modifier.padding(vertical = 4.dp))
-            Text(headline, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            Icon(
+                if (failing) Icons.Filled.ErrorOutline else Icons.Outlined.GraphicEq,
+                contentDescription = null,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+            Text(
+                headline,
+                Modifier.weight(1f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium
+            )
             if (summary.extraCount > 0) Text("+${summary.extraCount}", style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -78,7 +101,12 @@ fun ActivityStrip(summary: ActivitySummary, onOpen: () -> Unit, modifier: Modifi
 fun ActivityScreen(summary: ActivitySummary, callbacks: ActivityCallbacks, modifier: Modifier = Modifier) {
     var issue by remember { mutableStateOf<PreparationFailure?>(null) }
     if (!summary.isVisible) {
-        EmptyState("All caught up", "No downloads or preparation are running.", icon = Icons.Filled.CheckCircle, modifier = modifier.testTag("activityEmpty"))
+        EmptyState(
+            "All caught up",
+            "No downloads or preparation are running.",
+            icon = Icons.Filled.CheckCircle,
+            modifier = modifier.testTag("activityEmpty")
+        )
         return
     }
     LazyColumn(modifier.fillMaxSize().testTag("activityList")) {
@@ -88,13 +116,29 @@ fun ActivityScreen(summary: ActivitySummary, callbacks: ActivityCallbacks, modif
                 ListItem(
                     headlineContent = { Text(failure.title) },
                     supportingContent = { Text(failureShortStatus(failure), color = MaterialTheme.colorScheme.error) },
-                    leadingContent = { Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    leadingContent = {
+                        Icon(
+                            Icons.Filled.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    },
                     trailingContent = {
-                        IconButton(onClick = { callbacks.onDismiss(failure.id) }, modifier = Modifier.size(48.dp).semantics { contentDescription = "Dismiss activity issue" }) {
+                        IconButton(
+                            onClick = {
+                                callbacks.onDismiss(failure.id)
+                            },
+                            modifier = Modifier.size(48.dp).semantics {
+                                contentDescription =
+                                    "Dismiss activity issue"
+                            }
+                        ) {
                             Icon(Icons.Filled.Close, contentDescription = null)
                         }
                     },
-                    modifier = Modifier.clickable(onClickLabel = "Show recovery options") { issue = failure }.testTag("failure_${failure.id}"),
+                    modifier = Modifier.clickable(onClickLabel = "Show recovery options") {
+                        issue = failure
+                    }.testTag("failure_${failure.id}")
                 )
                 HorizontalDivider()
             }
@@ -108,11 +152,18 @@ fun ActivityScreen(summary: ActivitySummary, callbacks: ActivityCallbacks, modif
                         Column {
                             Text(item.detail)
                             val p = normalizedProgress(item.progress)
-                            if (p != null) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
-                            else LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+                            if (p !=
+                                null
+                            ) {
+                                LinearProgressIndicator(progress = {
+                                    p
+                                }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                            } else {
+                                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+                            }
                         }
                     },
-                    leadingContent = { Icon(Icons.Outlined.GraphicEq, contentDescription = null) },
+                    leadingContent = { Icon(Icons.Outlined.GraphicEq, contentDescription = null) }
                 )
             }
         }
@@ -120,9 +171,15 @@ fun ActivityScreen(summary: ActivitySummary, callbacks: ActivityCallbacks, modif
     issue?.let { failure ->
         PreparationIssueDialog(
             failure,
-            onRetry = { issue = null; callbacks.onRetry(failure.id) },
-            onPlayOriginal = { issue = null; callbacks.onPlayOriginal(failure.id) },
-            onDone = { issue = null },
+            onRetry = {
+                issue = null
+                callbacks.onRetry(failure.id)
+            },
+            onPlayOriginal = {
+                issue = null
+                callbacks.onPlayOriginal(failure.id)
+            },
+            onDone = { issue = null }
         )
     }
 }
@@ -133,12 +190,17 @@ private fun SectionTitle(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() }
     )
 }
 
 @Composable
-fun PreparationIssueDialog(failure: PreparationFailure, onRetry: () -> Unit, onPlayOriginal: () -> Unit, onDone: () -> Unit) {
+fun PreparationIssueDialog(
+    failure: PreparationFailure,
+    onRetry: () -> Unit,
+    onPlayOriginal: () -> Unit,
+    onDone: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDone,
         modifier = Modifier.testTag("preparationIssue"),
@@ -157,6 +219,6 @@ fun PreparationIssueDialog(failure: PreparationFailure, onRetry: () -> Unit, onP
                 if (failure.canPlayOriginal) OutlinedButton(onClick = onPlayOriginal) { Text("Play Original Audio") }
             }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text("Done") } },
+        dismissButton = { TextButton(onClick = onDone) { Text("Done") } }
     )
 }

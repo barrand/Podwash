@@ -16,7 +16,7 @@ data class QueueUiState(
     val upNext: List<Episode> = emptyList(),
     val forecast: List<Episode> = emptyList(),
     val smartAutoplay: Boolean = true,
-    val isReordering: Boolean = false,
+    val isReordering: Boolean = false
 ) {
     val canReorder: Boolean get() = upNext.size > 1
 }
@@ -24,7 +24,12 @@ data class QueueUiState(
 class QueueViewModel(private val queue: QueueSource, settings: SettingsSource) : ViewModel() {
     private val reordering = MutableStateFlow(false)
 
-    val state: StateFlow<QueueUiState> = combine(queue.upNext, queue.forecast, settings.settings, reordering) { upNext, forecast, s, editing ->
+    val state: StateFlow<QueueUiState> = combine(queue.upNext, queue.forecast, settings.settings, reordering) {
+            upNext,
+            forecast,
+            s,
+            editing
+        ->
         QueueUiState(false, upNext, forecast.take(2), s.smartAutoplay, editing && upNext.size > 1)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QueueUiState())
 

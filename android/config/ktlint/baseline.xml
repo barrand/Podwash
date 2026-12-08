@@ -50,6 +50,9 @@
         <error line="70" column="59" source="standard:function-signature" />
         <error line="94" column="68" source="standard:trailing-comma-on-call-site" />
     </file>
+    <file name="analysis/src/main/kotlin/com/barrandfarm/podwash/analysis/decode/DecodedAudioCache.kt">
+        <error line="139" column="19" source="standard:property-naming" />
+    </file>
     <file name="analysis/src/main/kotlin/com/barrandfarm/podwash/analysis/vosk/VoskRecognizerEngine.kt">
         <error line="26" column="64" source="standard:class-signature" />
         <error line="26" column="88" source="standard:class-signature" />
@@ -57,31 +60,6 @@
     </file>
     <file name="analysis/src/main/kotlin/com/barrandfarm/podwash/analysis/work/EpisodeAnalysisWorker.kt">
         <error line="3" column="1" source="standard:import-ordering" />
-        <error line="81" column="22" source="standard:statement-wrapping" />
-        <error line="81" column="49" source="standard:statement-wrapping" />
-        <error line="81" column="80" source="standard:statement-wrapping" />
-        <error line="83" column="34" source="standard:argument-list-wrapping" />
-        <error line="83" column="39" source="standard:argument-list-wrapping" />
-        <error line="83" column="68" source="standard:argument-list-wrapping" />
-        <error line="83" column="104" source="standard:argument-list-wrapping" />
-        <error line="83" column="105" source="standard:argument-list-wrapping" />
-        <error line="83" column="113" source="standard:function-literal" />
-        <error line="83" column="120" source="standard:function-literal" />
-        <error line="83" column="121" source="standard:max-line-length" />
-        <error line="88" column="50" source="standard:trailing-comma-on-call-site" />
-        <error line="92" column="102" source="standard:trailing-comma-on-call-site" />
-        <error line="98" column="83" source="standard:trailing-comma-on-call-site" />
-        <error line="99" column="26" source="standard:trailing-comma-on-call-site" />
-        <error line="102" column="50" source="standard:binary-expression-wrapping" />
-        <error line="102" column="100" source="standard:argument-list-wrapping" />
-        <error line="102" column="107" source="standard:argument-list-wrapping" />
-        <error line="102" column="121" source="standard:max-line-length" />
-        <error line="102" column="126" source="standard:argument-list-wrapping" />
-        <error line="102" column="127" source="standard:argument-list-wrapping" />
-        <error line="107" column="105" source="standard:trailing-comma-on-call-site" />
-        <error line="133" column="100" source="standard:trailing-comma-on-call-site" />
-        <error line="171" column="58" source="standard:trailing-comma-on-call-site" />
-        <error line="172" column="22" source="standard:trailing-comma-on-call-site" />
     </file>
     <file name="analysis/src/test/kotlin/com/barrandfarm/podwash/analysis/AnalysisArtifactStoreTest.kt">
         <error line="21" column="27" source="standard:statement-wrapping" />
@@ -115,39 +93,16 @@
         <error line="49" column="87" source="standard:trailing-comma-on-call-site" />
         <error line="63" column="66" source="standard:trailing-comma-on-call-site" />
     </file>
-    <file name="app/src/androidTest/java/com/barrandfarm/podwash/decode/PodcastPcmDecoderTest.kt">
-        <error line="55" column="83" source="standard:statement-wrapping" />
-        <error line="55" column="103" source="standard:statement-wrapping" />
-        <error line="55" column="113" source="standard:statement-wrapping" />
-        <error line="139" column="32" source="standard:statement-wrapping" />
-        <error line="182" column="66" source="standard:argument-list-wrapping" />
-        <error line="182" column="98" source="standard:argument-list-wrapping" />
-        <error line="182" column="121" source="standard:max-line-length" />
-    </file>
     <file name="app/src/debug/java/com/barrandfarm/podwash/AsrBenchmark.kt">
-        <error line="34" column="19" source="standard:property-naming" />
         <error line="35" column="19" source="standard:property-naming" />
         <error line="36" column="19" source="standard:property-naming" />
         <error line="37" column="19" source="standard:property-naming" />
         <error line="38" column="19" source="standard:property-naming" />
         <error line="39" column="19" source="standard:property-naming" />
-        <error line="114" column="102" source="standard:trailing-comma-on-call-site" />
-        <error line="136" column="18" source="standard:wrapping" />
-        <error line="136" column="27" source="standard:wrapping" />
-        <error line="138" column="78" source="standard:wrapping" />
-        <error line="186" column="29" source="standard:wrapping" />
-        <error line="186" column="61" source="standard:wrapping" />
-        <error line="186" column="72" source="standard:wrapping" />
-        <error line="188" column="13" source="standard:wrapping" />
-        <error line="188" column="25" source="standard:wrapping" />
-        <error line="189" column="29" source="standard:wrapping" />
-        <error line="189" column="60" source="standard:wrapping" />
-        <error line="189" column="71" source="standard:wrapping" />
-        <error line="191" column="13" source="standard:wrapping" />
-        <error line="191" column="25" source="standard:wrapping" />
-        <error line="253" column="1" source="standard:spacing-between-declarations-with-annotations" />
-        <error line="295" column="30" source="standard:wrapping" />
-        <error line="298" column="91" source="standard:wrapping" />
+        <error line="40" column="19" source="standard:property-naming" />
+        <error line="41" column="19" source="standard:property-naming" />
+        <error line="42" column="19" source="standard:property-naming" />
+        <error line="43" column="19" source="standard:property-naming" />
     </file>
     <file name="app/src/debug/java/com/barrandfarm/podwash/FixturePreparation.kt">
         <error line="25" column="23" source="standard:property-naming" />
@@ -185,22 +140,15 @@
         <error line="115" column="121" source="standard:max-line-length" />
         <error line="115" column="124" source="standard:argument-list-wrapping" />
     </file>
-    <file name="app/src/main/java/com/barrandfarm/podwash/decode/PodcastPcmDecoder.kt">
-        <error line="28" column="28" source="standard:trailing-comma-on-declaration-site" />
-        <error line="50" column="41" source="standard:trailing-comma-on-declaration-site" />
-        <error line="55" column="16" source="standard:function-signature" />
-        <error line="55" column="36" source="standard:function-signature" />
-        <error line="55" column="50" source="standard:function-signature" />
-        <error line="55" column="64" source="standard:function-signature" />
-        <error line="55" column="81" source="standard:function-signature" />
-        <error line="55" column="110" source="standard:function-literal" />
-        <error line="55" column="111" source="standard:wrapping" />
-        <error line="55" column="118" source="standard:function-literal" />
-        <error line="55" column="119" source="standard:function-signature" />
-        <error line="55" column="120" source="standard:max-line-length" />
-        <error line="55" column="136" source="standard:function-signature" />
-        <error line="87" column="58" source="standard:trailing-comma-on-call-site" />
-        <error line="100" column="47" source="standard:trailing-comma-on-declaration-site" />
+    <file name="app/src/main/java/com/barrandfarm/podwash/ui/components/EpisodeRow.kt">
+        <error line="86" column="121" source="standard:max-line-length" />
+        <error line="209" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="app/src/main/java/com/barrandfarm/podwash/ui/settings/CloudConsentDialog.kt">
+        <error line="36" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="app/src/main/java/com/barrandfarm/podwash/ui/settings/SettingsScreen.kt">
+        <error line="70" column="121" source="standard:max-line-length" />
     </file>
     <file name="core/src/main/kotlin/com/barrandfarm/podwash/core/adspans/AdSpanApi.kt">
         <error line="56" column="54" source="standard:trailing-comma-on-declaration-site" />
@@ -271,6 +219,12 @@
         <error line="321" column="19" source="standard:property-naming" />
         <error line="324" column="19" source="standard:property-naming" />
         <error line="326" column="27" source="standard:property-naming" />
+    </file>
+    <file name="core/src/main/kotlin/com/barrandfarm/podwash/core/model/Readiness.kt">
+        <error line="48" column="121" source="standard:max-line-length" />
+    </file>
+    <file name="core/src/main/kotlin/com/barrandfarm/podwash/core/queue/Preparation.kt">
+        <error line="176" column="121" source="standard:max-line-length" />
     </file>
     <file name="core/src/test/kotlin/com/barrandfarm/podwash/core/Phase0ContractTest.kt">
         <error line="22" column="77" source="standard:trailing-comma-on-call-site" />

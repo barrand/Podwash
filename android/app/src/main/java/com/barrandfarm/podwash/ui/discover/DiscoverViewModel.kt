@@ -25,19 +25,22 @@ data class DiscoverUiState(
     val query: String = "",
     val content: DiscoverContent = DiscoverContent.Loading,
     val subscribed: Set<String> = emptySet(),
-    val subscribing: Set<String> = emptySet(),
+    val subscribing: Set<String> = emptySet()
 )
 
-class DiscoverViewModel(
-    private val source: DiscoverSource,
-    private val debounceMillis: Long = 300,
-) : ViewModel() {
+class DiscoverViewModel(private val source: DiscoverSource, private val debounceMillis: Long = 300) : ViewModel() {
     private val query = MutableStateFlow("")
     private val content = MutableStateFlow<DiscoverContent>(DiscoverContent.Loading)
     private val subscribing = MutableStateFlow<Set<String>>(emptySet())
     private var loadJob: Job? = null
 
-    val state: StateFlow<DiscoverUiState> = combine(query, content, source.subscribedFeedUrls, subscribing, ::DiscoverUiState)
+    val state: StateFlow<DiscoverUiState> = combine(
+        query,
+        content,
+        source.subscribedFeedUrls,
+        subscribing,
+        ::DiscoverUiState
+    )
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiscoverUiState())
 
     init {

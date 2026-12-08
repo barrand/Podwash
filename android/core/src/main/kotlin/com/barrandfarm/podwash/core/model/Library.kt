@@ -48,7 +48,7 @@ data class Podcast(
     /** Last time an episode of this show started playing; drives least-recently-heard rotation. */
     val lastHeardAt: Instant? = null,
     /** Channel cleaning switch. When off, an episode is playable without preparation. */
-    val cleaningEnabled: Boolean = true,
+    val cleaningEnabled: Boolean = true
 )
 
 /** Feed metadata for one episode. Listener state lives in [EpisodeState]. */
@@ -60,13 +60,12 @@ data class Episode(
     val artworkUrl: String? = null,
     val showNotes: String? = null,
     /** Enclosure length from the feed when known. The player's measured duration wins. */
-    val durationSeconds: Double? = null,
+    val durationSeconds: Double? = null
 ) {
     companion object {
         /** Newest first; equal dates keep their source order (iOS `Episode.newestFirst`). */
-        fun newestFirst(episodes: List<Episode>): List<Episode> =
-            episodes.withIndex()
-                .sortedWith(compareByDescending<IndexedValue<Episode>> { it.value.publishedAt }.thenBy { it.index })
-                .map { it.value }
+        fun newestFirst(episodes: List<Episode>): List<Episode> = episodes.withIndex()
+            .sortedWith(compareByDescending<IndexedValue<Episode>> { it.value.publishedAt }.thenBy { it.index })
+            .map { it.value }
     }
 }

@@ -15,16 +15,10 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /** A stored interval list. A partial (not completed) record must not be reused (Task 030). */
-data class IntervalCacheRecord(
-    val intervals: List<CensorInterval>,
-    val analysisCompleted: Boolean,
-)
+data class IntervalCacheRecord(val intervals: List<CensorInterval>, val analysisCompleted: Boolean)
 
 /** A stored transcript and what it was computed from. */
-data class TranscriptRecord(
-    val revision: TranscriptRevision,
-    val words: List<TimedWord>,
-)
+data class TranscriptRecord(val revision: TranscriptRevision, val words: List<TimedWord>)
 
 /**
  * JSON forms shared with iOS: `TimedWord` (`word`, `start`, `end`), `CensorInterval`
@@ -39,7 +33,7 @@ object CleaningJson {
         buildJsonObject {
             put("intervals", intervalsToJson(record.intervals))
             put("analysisCompleted", record.analysisCompleted)
-        },
+        }
     )
 
     /**
@@ -66,7 +60,7 @@ object CleaningJson {
             put("asrModel", record.revision.asrModelId)
             put("audioRevision", record.revision.audioRevision)
             put("words", wordsToJson(record.words))
-        },
+        }
     )
 
     /** A bare iOS-style word array has no revision and is rejected. */
@@ -101,7 +95,7 @@ object CleaningJson {
                     put("word", word.word)
                     put("start", word.start)
                     put("end", word.end)
-                },
+                }
             )
         }
     }
@@ -120,7 +114,7 @@ object CleaningJson {
                     put("end", interval.end)
                     put("action", interval.action.rawValue)
                     put("source", interval.source.rawValue)
-                },
+                }
             )
         }
     }
@@ -130,7 +124,8 @@ object CleaningJson {
         val action = item.string("action")?.let(CensorAction::fromRaw) ?: return null
         val source = when (val raw = item["source"]) {
             null, is JsonNull -> IntervalSource.PROFANITY
-            else -> (raw as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(IntervalSource::fromRaw) ?: return null
+            else -> (raw as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(IntervalSource::fromRaw)
+                ?: return null
         }
         CensorInterval(item.number("start") ?: return null, item.number("end") ?: return null, action, source)
     }
@@ -138,6 +133,5 @@ object CleaningJson {
     private fun JsonObject.number(key: String): Double? =
         (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
 
-    private fun JsonObject.string(key: String): String? =
-        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 }

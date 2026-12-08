@@ -40,21 +40,52 @@ fun MiniPlayer(
     onTogglePlayPause: () -> Unit,
     onNext: () -> Unit,
     onSeek: (Double) -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp, modifier = modifier.fillMaxWidth().testTag("miniPlayer")) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        modifier = modifier.fillMaxWidth().testTag("miniPlayer")
+    ) {
         Column {
-            Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(
-                    Modifier.weight(1f).clickable(onClickLabel = "Open full playback controls", onClick = onOpen).padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    Modifier.weight(
+                        1f
+                    ).clickable(
+                        onClickLabel = "Open full playback controls",
+                        onClick = onOpen
+                    ).padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(44.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.MusicNote, contentDescription = null) }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.MusicNote, contentDescription = null)
+                        }
                     }
                     Column(Modifier.padding(start = 12.dp)) {
-                        Text(nowPlaying.title.ifBlank { "Now playing" }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(nowPlaying.showTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            nowPlaying.title.ifBlank {
+                                "Now playing"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            nowPlaying.showTitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
                 IconButton(
@@ -62,15 +93,31 @@ fun MiniPlayer(
                     modifier = Modifier.size(48.dp).testTag("miniPlayerPlayPause").semantics {
                         contentDescription = if (nowPlaying.isPlaying) "Pause" else "Play"
                         stateDescription = if (nowPlaying.isPlaying) "Playing" else "Paused"
-                    },
-                ) { Icon(if (nowPlaying.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null) }
-                IconButton(onClick = onNext, enabled = nowPlaying.upNextCount > 0, modifier = Modifier.size(48.dp).semantics { contentDescription = "Next" }) {
+                    }
+                ) {
+                    Icon(
+                        if (nowPlaying.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = null
+                    )
+                }
+                IconButton(
+                    onClick = onNext,
+                    enabled = nowPlaying.upNextCount > 0,
+                    modifier = Modifier.size(48.dp).semantics {
+                        contentDescription =
+                            "Next"
+                    }
+                ) {
                     Icon(Icons.Filled.SkipNext, contentDescription = null)
                 }
             }
             val analysis = nowPlaying.analysis
             if (analysis is AnalysisChrome.InFlight) {
-                AnalysisProgress(analysis.progress, Modifier.padding(horizontal = 12.dp), testTag = "miniPlayer.analysisProgress")
+                AnalysisProgress(
+                    analysis.progress,
+                    Modifier.padding(horizontal = 12.dp),
+                    testTag = "miniPlayer.analysisProgress"
+                )
             }
             SuperSeekBar(
                 position = nowPlaying.positionSeconds,
@@ -81,7 +128,7 @@ fun MiniPlayer(
                 onSeek = onSeek,
                 barHeight = 4.dp,
                 testTag = "miniPlayer.superSeekBar",
-                modifier = Modifier.padding(horizontal = 12.dp),
+                modifier = Modifier.padding(horizontal = 12.dp)
             )
         }
     }
@@ -94,11 +141,14 @@ fun AnalysisProgress(progress: Double, modifier: Modifier = Modifier, testTag: S
         Text(
             "Cleaning · ${(fraction * 100).roundToInt()}% analyzed",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         LinearProgressIndicator(
             progress = { fraction },
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp).testTag(testTag).semantics { contentDescription = "Analysis progress" },
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp).testTag(testTag).semantics {
+                contentDescription =
+                    "Analysis progress"
+            }
         )
     }
 }

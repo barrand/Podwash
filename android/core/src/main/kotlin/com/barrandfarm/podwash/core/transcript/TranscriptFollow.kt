@@ -63,7 +63,10 @@ object TranscriptHighlights {
     /** Runs of consecutive words under an applied profanity mute. */
     fun profanityMutedRuns(words: List<TranscriptWordDisplay>): List<IntRange> = runs(words) { it.profanityMuted }
 
-    private inline fun runs(words: List<TranscriptWordDisplay>, marked: (TranscriptWordDisplay) -> Boolean): List<IntRange> {
+    private inline fun runs(
+        words: List<TranscriptWordDisplay>,
+        marked: (TranscriptWordDisplay) -> Boolean
+    ): List<IntRange> {
         val result = ArrayList<IntRange>()
         var start = -1
         words.forEachIndexed { i, word ->

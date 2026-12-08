@@ -3,13 +3,13 @@ package com.barrandfarm.podwash.data.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
-import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.MutablePreferences
-import androidx.datastore.preferences.core.PreferencesSerializer
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -34,6 +34,7 @@ import okio.Path.Companion.toPath
 interface SettingsRepository {
     val settings: Flow<AppSettings>
     suspend fun current(): AppSettings
+
     /** Atomic read-modify-write; values are normalized before they are stored. */
     suspend fun update(transform: (AppSettings) -> AppSettings): AppSettings
     suspend fun addCustomWord(word: String): AppSettings
@@ -59,8 +60,7 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         return result
     }
 
-    override suspend fun addCustomWord(word: String) =
-        update { it.copy(customWords = it.customWords + word) }
+    override suspend fun addCustomWord(word: String) = update { it.copy(customWords = it.customWords + word) }
 
     override suspend fun removeCustomWord(word: String): AppSettings {
         val target = normalizeWord(word)
@@ -85,8 +85,8 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
                 cloudProcessingEnabled = p[Keys.cloudEnabled] ?: d.cloudProcessingEnabled,
                 cloudConsentPrompted = p[Keys.cloudPrompted] ?: d.cloudConsentPrompted,
                 cloudConsentGranted = p[Keys.cloudGranted] ?: d.cloudConsentGranted,
-                automaticPreparationNoticeDismissed = p[Keys.noticeDismissed] ?: d.automaticPreparationNoticeDismissed,
-            ),
+                automaticPreparationNoticeDismissed = p[Keys.noticeDismissed] ?: d.automaticPreparationNoticeDismissed
+            )
         )
     }
 
@@ -111,15 +111,14 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
     private fun normalize(s: AppSettings) = s.copy(
         enabledWordCategories = s.enabledWordCategories.intersect(AppSettings.ALL_WORD_CATEGORIES),
         customWords = s.customWords.map(::normalizeWord).filter { it.isNotEmpty() }.distinct(),
-        defaultPlaybackSpeed = AppSettings.nearestSupportedSpeed(s.defaultPlaybackSpeed),
+        defaultPlaybackSpeed = AppSettings.nearestSupportedSpeed(s.defaultPlaybackSpeed)
     )
 
-    private fun decodeWords(raw: String): List<String>? =
-        try {
-            json.decodeFromString(wordsSerializer, raw)
-        } catch (_: Exception) {
-            null
-        }
+    private fun decodeWords(raw: String): List<String>? = try {
+        json.decodeFromString(wordsSerializer, raw)
+    } catch (_: Exception) {
+        null
+    }
 
     private inline fun <reified E : Enum<E>> enumOr(raw: String?, fallback: E): E =
         enumValues<E>().firstOrNull { it.name == raw } ?: fallback
@@ -150,10 +149,8 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         fun normalizeWord(word: String) = word.trim().lowercase()
 
         /** One instance per process: DataStore forbids two stores on one file. */
-        fun create(
-            context: Context,
-            scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-        ) = create(scope) { context.applicationContext.preferencesDataStoreFile(FILE_NAME) }
+        fun create(context: Context, scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())) =
+            create(scope) { context.applicationContext.preferencesDataStoreFile(FILE_NAME) }
 
         fun create(scope: CoroutineScope, file: () -> File) = DataStoreSettingsRepository(
             // Okio storage: its atomic replace also works on Windows test hosts,
@@ -161,8 +158,8 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
             DataStoreFactory.create(
                 storage = OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) { file().absolutePath.toPath() },
                 corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-                scope = scope,
-            ),
+                scope = scope
+            )
         )
     }
 }

@@ -22,7 +22,7 @@ class CleaningCacheKeysTest {
         val asrModel: String,
         val segmenter: String,
         val skipPreset: SkipPreset,
-        val defaultAction: CensorAction,
+        val defaultAction: CensorAction
     ) {
         val intervalKey get() = IntervalCacheKey(episodeId, audioRevision, targetWords, asrModel, segmenter, skipPreset)
         val transcriptRevision get() = TranscriptRevision(audioRevision, asrModel)
@@ -33,8 +33,22 @@ class CleaningCacheKeysTest {
             targetWords = change.optJSONArray("targetWords")?.let { strings(it).toSet() } ?: targetWords,
             asrModel = change.optString("asrModel", asrModel),
             segmenter = change.optString("segmenter", segmenter),
-            skipPreset = if (change.has("skipPreset")) SkipPreset.fromRaw(change.getString("skipPreset")) else skipPreset,
-            defaultAction = if (change.has("defaultAction")) CensorAction.fromRaw(change.getString("defaultAction"))!! else defaultAction,
+            skipPreset = if (change.has(
+                    "skipPreset"
+                )
+            ) {
+                SkipPreset.fromRaw(change.getString("skipPreset"))
+            } else {
+                skipPreset
+            },
+            defaultAction = if (change.has(
+                    "defaultAction"
+                )
+            ) {
+                CensorAction.fromRaw(change.getString("defaultAction"))!!
+            } else {
+                defaultAction
+            }
         )
     }
 
@@ -46,7 +60,7 @@ class CleaningCacheKeysTest {
             asrModel = it.getString("asrModel"),
             segmenter = it.getString("segmenter"),
             skipPreset = SkipPreset.fromRaw(it.getString("skipPreset")),
-            defaultAction = CensorAction.fromRaw(it.getString("defaultAction"))!!,
+            defaultAction = CensorAction.fromRaw(it.getString("defaultAction"))!!
         )
     }
 
@@ -59,16 +73,20 @@ class CleaningCacheKeysTest {
             val expect = rule.getJSONObject("expect")
             // A transcript is stored per episode, so another episode never sees it.
             val sameEpisode = changed.episodeId == base.episodeId
-            assertEquals("$id interval", expect.getString("interval"), hit(base.intervalKey.matches(changed.intervalKey)))
+            assertEquals(
+                "$id interval",
+                expect.getString("interval"),
+                hit(base.intervalKey.matches(changed.intervalKey))
+            )
             assertEquals(
                 "$id transcriptReuse",
                 expect.getString("transcriptReuse"),
-                hit(sameEpisode && base.transcriptRevision.isReusableFor(changed.transcriptRevision)),
+                hit(sameEpisode && base.transcriptRevision.isReusableFor(changed.transcriptRevision))
             )
             assertEquals(
                 "$id transcriptDisplay",
                 expect.getString("transcriptDisplay"),
-                hit(sameEpisode && base.transcriptRevision.isDisplayableFor(changed.transcriptRevision)),
+                hit(sameEpisode && base.transcriptRevision.isDisplayableFor(changed.transcriptRevision))
             )
             if (expect.getString("interval") == "miss" && sameEpisode) {
                 assertNotEquals("$id file name", base.intervalKey.fileName, changed.intervalKey.fileName)
@@ -124,9 +142,21 @@ class CleaningCacheKeysTest {
             val id = record.getString("id")
             val expect = record.getJSONObject("expect")
             val decoded = CleaningJson.decodeTranscriptRecord(record.getString("json"))
-            assertEquals(id, expect.getInt("wordCount"), decoded?.words?.size ?: CleaningJson.decodeWords(record.getString("json"))!!.size)
-            assertEquals(id, expect.getBoolean("reusable"), decoded?.revision?.isReusableFor(base.transcriptRevision) ?: false)
-            assertEquals(id, expect.getBoolean("displayable"), decoded?.revision?.isDisplayableFor(base.transcriptRevision) ?: false)
+            assertEquals(
+                id,
+                expect.getInt("wordCount"),
+                decoded?.words?.size ?: CleaningJson.decodeWords(record.getString("json"))!!.size
+            )
+            assertEquals(
+                id,
+                expect.getBoolean("reusable"),
+                decoded?.revision?.isReusableFor(base.transcriptRevision) ?: false
+            )
+            assertEquals(
+                id,
+                expect.getBoolean("displayable"),
+                decoded?.revision?.isDisplayableFor(base.transcriptRevision) ?: false
+            )
         }
     }
 
@@ -134,33 +164,53 @@ class CleaningCacheKeysTest {
         val record = IntervalCacheRecord(
             listOf(
                 CensorInterval(0.92, 1.87, CensorAction.MUTE, IntervalSource.PROFANITY),
-                CensorInterval(30.0, 90.0, CensorAction.SKIP, IntervalSource.UNRELATED_CONTENT),
+                CensorInterval(30.0, 90.0, CensorAction.SKIP, IntervalSource.UNRELATED_CONTENT)
             ),
-            analysisCompleted = true,
+            analysisCompleted = true
         )
         assertEquals(record, CleaningJson.decodeIntervalRecord(CleaningJson.encodeIntervalRecord(record)))
         assertEquals(
             IntervalCacheRecord(emptyList(), false),
-            CleaningJson.decodeIntervalRecord(CleaningJson.encodeIntervalRecord(IntervalCacheRecord(emptyList(), false))),
+            CleaningJson.decodeIntervalRecord(
+                CleaningJson.encodeIntervalRecord(IntervalCacheRecord(emptyList(), false))
+            )
         )
-        val transcript = TranscriptRecord(base.transcriptRevision, listOf(TimedWord("Shit!", 3.0, 3.2), TimedWord("é \"q\"", 0.0, 0.5)))
+        val transcript =
+            TranscriptRecord(
+                base.transcriptRevision,
+                listOf(TimedWord("Shit!", 3.0, 3.2), TimedWord("é \"q\"", 0.0, 0.5))
+            )
         assertEquals(transcript, CleaningJson.decodeTranscriptRecord(CleaningJson.encodeTranscriptRecord(transcript)))
         assertEquals(transcript.words, CleaningJson.decodeWords(CleaningJson.encodeWords(transcript.words)))
         assertEquals(record.intervals, CleaningJson.decodeIntervals(CleaningJson.encodeIntervals(record.intervals)))
     }
 
     @Test fun malformedJsonIsAMiss() {
-        for (bad in listOf("", "{", "null", "42", "{\"intervals\":[]}", "[{\"start\":1,\"end\":2,\"action\":\"loud\"}]",
-            "[{\"start\":1,\"end\":2,\"action\":\"mute\",\"source\":\"other\"}]", "[{\"start\":\"1\",\"end\":2,\"action\":\"mute\"}]")) {
+        for (bad in listOf(
+            "",
+            "{",
+            "null",
+            "42",
+            "{\"intervals\":[]}",
+            "[{\"start\":1,\"end\":2,\"action\":\"loud\"}]",
+            "[{\"start\":1,\"end\":2,\"action\":\"mute\",\"source\":\"other\"}]",
+            "[{\"start\":\"1\",\"end\":2,\"action\":\"mute\"}]"
+        )) {
             assertNull(bad, CleaningJson.decodeIntervalRecord(bad))
         }
-        assertNull(CleaningJson.decodeTranscriptRecord("{\"format\":1,\"asrModel\":\"m\",\"audioRevision\":\"a\",\"words\":[{\"word\":1,\"start\":0,\"end\":1}]}"))
+        assertNull(
+            CleaningJson.decodeTranscriptRecord(
+                "{\"format\":1,\"asrModel\":\"m\",\"audioRevision\":\"a\",\"words\":[{\"word\":1,\"start\":0,\"end\":1}]}"
+            )
+        )
         assertNull(CleaningJson.decodeWords("{}"))
     }
 
     /** The iOS pinned summary fixture uses the shared interval JSON form. */
     @Test fun iosIntervalFixtureDecodes() {
-        val intervals = CleaningJson.decodeIntervals(SharedFixtures.iosFixture("cleaning/cleaning-summary-pinned.intervals.json"))
+        val intervals = CleaningJson.decodeIntervals(
+            SharedFixtures.iosFixture("cleaning/cleaning-summary-pinned.intervals.json")
+        )
         assertEquals(4, intervals!!.size)
         assertEquals(IntervalSource.UNRELATED_CONTENT, intervals[2].source)
     }

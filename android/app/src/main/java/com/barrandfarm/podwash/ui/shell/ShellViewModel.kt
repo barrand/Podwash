@@ -23,7 +23,10 @@ import kotlinx.coroutines.launch
 
 data class UndoMessage(val id: Long, val text: String)
 
-data class ActivitySummary(val active: List<ActivityItem> = emptyList(), val failures: List<PreparationFailure> = emptyList()) {
+data class ActivitySummary(
+    val active: List<ActivityItem> = emptyList(),
+    val failures: List<PreparationFailure> = emptyList()
+) {
     val isVisible: Boolean get() = active.isNotEmpty() || failures.isNotEmpty()
 
     /** Failures first, then active work (iOS marquee priority). */
@@ -39,13 +42,15 @@ data class ActivitySummary(val active: List<ActivityItem> = emptyList(), val fai
  * five-second Undo for Up Next and played changes. Changes apply immediately;
  * Undo reverts them. Navigating between tabs keeps a pending Undo.
  */
-class ShellViewModel(
-    private val sources: UiSources,
-    private val undoTimeoutMillis: Long = UNDO_TIMEOUT_MILLIS,
-) : ViewModel() {
+class ShellViewModel(private val sources: UiSources, private val undoTimeoutMillis: Long = UNDO_TIMEOUT_MILLIS) :
+    ViewModel() {
     val nowPlaying: StateFlow<NowPlaying?> = sources.player.nowPlaying
 
-    val activity: StateFlow<ActivitySummary> = combine(sources.activity.active, sources.activity.failures, ::ActivitySummary)
+    val activity: StateFlow<ActivitySummary> = combine(
+        sources.activity.active,
+        sources.activity.failures,
+        ::ActivitySummary
+    )
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActivitySummary())
 
     private val _undo = MutableStateFlow<UndoMessage?>(null)

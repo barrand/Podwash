@@ -2,7 +2,6 @@ package com.barrandfarm.podwash.ui
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,13 +16,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.barrandfarm.podwash.ui.components.SeekBarMarkersKey
 import com.barrandfarm.podwash.ui.components.FollowModeKey
+import com.barrandfarm.podwash.ui.components.SeekBarMarkersKey
 import com.barrandfarm.podwash.ui.data.AnalysisChrome
 import com.barrandfarm.podwash.ui.data.HistoryEntry
 import com.barrandfarm.podwash.ui.data.TranscriptContent
@@ -33,7 +33,6 @@ import com.barrandfarm.podwash.ui.data.fake.PreviewData
 import com.barrandfarm.podwash.ui.shell.PodWashApp
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
-import org.robolectric.shadows.ShadowLooper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,6 +40,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h891dp")
@@ -76,7 +76,8 @@ class ScreensTest {
 
     @Test
     fun refreshFailureShowsRetryBanner() {
-        val fake = FakePodWash(shows = PreviewData.shows.map { it.copy(refreshFailed = it.feedUrl == PreviewData.FEED_B) })
+        val fake =
+            FakePodWash(shows = PreviewData.shows.map { it.copy(refreshFailed = it.feedUrl == PreviewData.FEED_B) })
         launch(fake)
         compose.onNodeWithText("Some shows couldn’t update").assertIsDisplayed()
         compose.onNodeWithText("Retry").performClick()
@@ -157,7 +158,9 @@ class ScreensTest {
         compose.onNodeWithContentDescription("More actions for Winter Pruning Basics").performClick()
         compose.onNodeWithText("Remove from Up Next").performClick()
         compose.onNodeWithText("Removed from Up Next").assertIsDisplayed()
-        compose.onNodeWithText("Your manual queue is empty. Autoplay will continue after the current episode.").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Your manual queue is empty. Autoplay will continue after the current episode."
+        ).assertIsDisplayed()
         assertTrue(fake.upNextState.value.isEmpty())
     }
 
@@ -165,7 +168,9 @@ class ScreensTest {
     fun queueAutoplayOffCopy() {
         launch(FakePodWash(settings = PreviewData.settings.copy(smartAutoplay = false)), "Queue")
         compose.onNodeWithText("Autoplay is off").assertIsDisplayed()
-        compose.onNodeWithText("Smart autoplay is off. Turn it on in Settings to continue automatically.").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Smart autoplay is off. Turn it on in Settings to continue automatically."
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -173,7 +178,7 @@ class ScreensTest {
         val fake = FakePodWash(nowPlaying = PreviewData.nowPlaying())
         launch(fake)
         compose.onNodeWithTag("miniPlayer.superSeekBar").assert(
-            SemanticsMatcher.expectValue(SeekBarMarkersKey, "adBands:2,0.0000-0.0125,0.6250-0.6500,muteMarkers:2"),
+            SemanticsMatcher.expectValue(SeekBarMarkersKey, "adBands:2,0.0000-0.0125,0.6250-0.6500,muteMarkers:2")
         )
         compose.onNodeWithText("Winter Pruning Basics").performClick()
         compose.onNodeWithContentDescription("Seek forward 15 seconds").performClick()
@@ -185,8 +190,14 @@ class ScreensTest {
         compose.onNodeWithText("30 minutes").performClick()
         compose.onNodeWithText("30m").assertIsDisplayed()
         assertEquals(
-            listOf("skipBy:15", "skipBy:-15", "togglePlayPause", "setSpeed:1.25", "setSleepTimer:Minutes(minutes=30, remainingSeconds=1800)"),
-            fake.calls,
+            listOf(
+                "skipBy:15",
+                "skipBy:-15",
+                "togglePlayPause",
+                "setSpeed:1.25",
+                "setSleepTimer:Minutes(minutes=30, remainingSeconds=1800)"
+            ),
+            fake.calls
         )
         compose.onNodeWithContentDescription("Pause").assertIsDisplayed()
         compose.onNodeWithContentDescription("Close player").performClick()
@@ -204,8 +215,12 @@ class ScreensTest {
     @Test
     fun seekBarSupportsAccessibilitySetProgress() {
         val fake = launch(FakePodWash(nowPlaying = PreviewData.nowPlaying()))
-        compose.onNodeWithTag("miniPlayer.superSeekBar").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
-        compose.onNodeWithTag("miniPlayer.superSeekBar").performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+        compose.onNodeWithTag(
+            "miniPlayer.superSeekBar"
+        ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+        compose.onNodeWithTag("miniPlayer.superSeekBar").performSemanticsAction(SemanticsActions.SetProgress) {
+            it(0.5f)
+        }
         assertTrue("seekTo:1200" in fake.calls)
     }
 

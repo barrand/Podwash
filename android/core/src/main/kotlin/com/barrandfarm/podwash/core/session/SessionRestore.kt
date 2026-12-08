@@ -14,6 +14,7 @@ import com.barrandfarm.podwash.core.repository.ListeningStores
 sealed interface RestoreSource {
     /** The verified local download. Works offline. */
     data object LocalFile : RestoreSource
+
     /** No local file: stream the enclosure (needs network once the listener presses Play). */
     data class Stream(val audioUrl: String) : RestoreSource
 }
@@ -42,15 +43,16 @@ sealed interface RestoreOutcome {
         val playbackRunId: String?,
         val isReplay: Boolean,
         val endedAwaitingAdvance: Boolean,
-        val upNext: List<QueueEntry>,
+        val upNext: List<QueueEntry>
     ) : RestoreOutcome
 }
 
 enum class ClearReason {
     /** The episode left the catalog and History cannot supply a subscribed source. */
     EPISODE_MISSING,
+
     /** No local file and no enclosure URL. */
-    NO_PLAYABLE_SOURCE,
+    NO_PLAYABLE_SOURCE
 }
 
 /**
@@ -65,12 +67,14 @@ object SessionRestore {
         catalogEpisode: Episode?,
         history: HistoryEntry?,
         state: EpisodeState?,
-        upNext: List<QueueEntry>,
+        upNext: List<QueueEntry>
     ): RestoreOutcome {
         session ?: return RestoreOutcome.NoSession
         // A History session may resolve through its stored source while the show is subscribed.
         val episode = catalogEpisode
-            ?: history?.takeIf { podcast != null }?.let { Episode(it.key, it.episodeTitle, it.publishedAt, it.audioUrl) }
+            ?: history?.takeIf {
+                podcast != null
+            }?.let { Episode(it.key, it.episodeTitle, it.publishedAt, it.audioUrl) }
         if (podcast == null || episode == null) return RestoreOutcome.Cleared(ClearReason.EPISODE_MISSING)
         val s = state ?: EpisodeState.initial(session.key)
         val source = when {
@@ -79,7 +83,10 @@ object SessionRestore {
             else -> return RestoreOutcome.Cleared(ClearReason.NO_PLAYABLE_SOURCE)
         }
         val duration = s.durationSeconds ?: episode.durationSeconds
-        val position = s.positionSeconds.coerceAtLeast(0.0).let { p -> duration?.takeIf { it > 0 }?.let { p.coerceAtMost(it) } ?: p }
+        val position = s.positionSeconds.coerceAtLeast(0.0).let { p ->
+            duration?.takeIf { it > 0 }?.let { p.coerceAtMost(it) }
+                ?: p
+        }
         return RestoreOutcome.Restore(
             episode = episode,
             podcastTitle = podcast.title,
@@ -88,8 +95,10 @@ object SessionRestore {
             playWhenReady = false,
             playbackRunId = session.playbackRunId,
             isReplay = session.isReplay,
-            endedAwaitingAdvance = s.isPlayed && (duration == null || duration <= 0 || position / duration >= EpisodeState.PLAYED_THRESHOLD),
-            upNext = upNext.filter { it.key != session.key },
+            endedAwaitingAdvance =
+            s.isPlayed &&
+                (duration == null || duration <= 0 || position / duration >= EpisodeState.PLAYED_THRESHOLD),
+            upNext = upNext.filter { it.key != session.key }
         )
     }
 
@@ -103,7 +112,7 @@ object SessionRestore {
             stores.podcasts.episode(key),
             stores.history.entry(key),
             stores.states.state(key),
-            stores.queue.entries(),
+            stores.queue.entries()
         )
         if (outcome is RestoreOutcome.Cleared) stores.session.set(null)
         return outcome

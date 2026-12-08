@@ -1,13 +1,13 @@
 package com.barrandfarm.podwash.ui.shell
 
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -27,10 +27,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,14 +104,20 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
         val undo by shell.undo.collectAsStateWithLifecycle()
         val backStack by navController.currentBackStackEntryAsState()
         val destination = backStack?.destination
-        val currentTab = Tab.entries.firstOrNull { tab -> destination?.hierarchy?.any { it.route == tab.graph } == true }
+        val currentTab = Tab.entries.firstOrNull { tab ->
+            destination?.hierarchy?.any { it.route == tab.graph } == true
+        }
         val onPlayer = destination?.route == Routes.PLAYER
         val snackbar = remember { SnackbarHostState() }
         val focus = LocalFocusManager.current
 
         LaunchedEffect(undo) {
             val message = undo ?: return@LaunchedEffect
-            val result = snackbar.showSnackbar(message.text, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
+            val result = snackbar.showSnackbar(
+                message.text,
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Indefinite
+            )
             if (result == SnackbarResult.ActionPerformed) shell.undo()
         }
 
@@ -120,7 +126,7 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                 onPrimary = shell::onPrimary,
                 onMenu = { episode, action ->
                     if (shell.onMenu(episode, action)) navController.navigate(Routes.transcript(episode.key))
-                },
+                }
             )
         }
 
@@ -151,10 +157,10 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                         },
                         icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
                         label = { Text(tab.label) },
-                        modifier = Modifier.testTag("tab${tab.name}"),
+                        modifier = Modifier.testTag("tab${tab.name}")
                     )
                 }
-            },
+            }
         ) {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbar) },
@@ -162,7 +168,12 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                     if (!onPlayer) {
                         Column {
                             if (destination?.route != Routes.ACTIVITY) {
-                                ActivityStrip(activity, onOpen = { navController.navigate(Routes.ACTIVITY) { launchSingleTop = true } })
+                                ActivityStrip(activity, onOpen = {
+                                    navController.navigate(Routes.ACTIVITY) {
+                                        launchSingleTop =
+                                            true
+                                    }
+                                })
                             }
                             nowPlaying?.let { np ->
                                 MiniPlayer(
@@ -170,17 +181,17 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                                     onOpen = { navController.navigate(Routes.PLAYER) { launchSingleTop = true } },
                                     onTogglePlayPause = player::togglePlayPause,
                                     onNext = player::next,
-                                    onSeek = player::seekTo,
+                                    onSeek = player::seekTo
                                 )
                             }
                         }
                     }
-                },
+                }
             ) { padding ->
                 NavHost(
                     navController = navController,
                     startDestination = Tab.Library.graph,
-                    modifier = Modifier.padding(padding).fillMaxSize(),
+                    modifier = Modifier.padding(padding).fillMaxSize()
                 ) {
                     navigation(startDestination = Routes.LIBRARY, route = Tab.Library.graph) {
                         composable(Routes.LIBRARY) {
@@ -194,7 +205,7 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                             RouteScaffold(
                                 title = state.show?.title ?: "Podcast",
                                 onBack = { navController.popBackStack() },
-                                actions = { ShowMenu(onUnsubscribe = { confirm = true }) },
+                                actions = { ShowMenu(onUnsubscribe = { confirm = true }) }
                             ) {
                                 ShowScreen(state, rowCallbacks, onRefresh = vm::refresh, nowPlaying = nowPlaying?.key)
                             }
@@ -206,7 +217,7 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                                         vm.unsubscribe()
                                         navController.popBackStack(Routes.LIBRARY, inclusive = false)
                                     },
-                                    onDismiss = { confirm = false },
+                                    onDismiss = { confirm = false }
                                 )
                             }
                         }
@@ -223,17 +234,25 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                             val vm = sourcesViewModel { QueueViewModel(sources.queue, sources.settings) }
                             val state by vm.state.collectAsStateWithLifecycle()
                             val callbacks = remember(vm, shell) {
-                                QueueCallbacks(rowCallbacks, shell::removeFromUpNext, shell::clearUpNext, vm::move, vm::moveToTop)
+                                QueueCallbacks(
+                                    rowCallbacks,
+                                    shell::removeFromUpNext,
+                                    shell::clearUpNext,
+                                    vm::move,
+                                    vm::moveToTop
+                                )
                             }
                             RouteScaffold(
                                 "Queue",
                                 actions = {
                                     if (state.canReorder) {
-                                        TextButton(onClick = { vm.setReordering(!state.isReordering) }, modifier = Modifier.testTag("reorderButton")) {
+                                        TextButton(onClick = {
+                                            vm.setReordering(!state.isReordering)
+                                        }, modifier = Modifier.testTag("reorderButton")) {
                                             Text(if (state.isReordering) "Done" else "Reorder")
                                         }
                                     }
-                                },
+                                }
                             ) { QueueScreen(state, callbacks, nowPlaying = nowPlaying?.key) }
                         }
                     }
@@ -241,7 +260,9 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                         composable(Routes.DISCOVER) {
                             val vm = sourcesViewModel { DiscoverViewModel(sources.discover) }
                             val state by vm.state.collectAsStateWithLifecycle()
-                            RouteScaffold("Discover") { DiscoverScreen(state, vm::onQueryChange, vm::retry, vm::subscribe) }
+                            RouteScaffold("Discover") {
+                                DiscoverScreen(state, vm::onQueryChange, vm::retry, vm::subscribe)
+                            }
                         }
                     }
                     navigation(startDestination = Routes.SETTINGS, route = Tab.Settings.graph) {
@@ -255,7 +276,7 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                         RouteScaffold(
                             "Now Playing",
                             onBack = { navController.popBackStack() },
-                            backIcon = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Close player") },
+                            backIcon = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Close player") }
                         ) {
                             PlayerScreen(
                                 nowPlaying,
@@ -267,14 +288,23 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                                     onNext = player::next,
                                     onCycleSpeed = player::cycleSpeed,
                                     onSleepTimer = player::setSleepTimer,
-                                    onOpenTranscript = { nowPlaying?.let { navController.navigate(Routes.transcript(it.key)) } },
-                                ),
+                                    onOpenTranscript = {
+                                        nowPlaying?.let { navController.navigate(Routes.transcript(it.key)) }
+                                    }
+                                )
                             )
                         }
                     }
                     composable(Routes.TRANSCRIPT) { entry ->
-                        val key = EpisodeKey(entry.arguments?.getString("feed").orEmpty(), entry.arguments?.getString("episode").orEmpty())
-                        val vm = sourcesViewModel("${key.feedUrl}|${key.episodeId}") { TranscriptViewModel(key, sources.transcripts, sources.player) }
+                        val key =
+                            EpisodeKey(
+                                entry.arguments?.getString("feed").orEmpty(),
+                                entry.arguments?.getString("episode").orEmpty()
+                            )
+                        val vm =
+                            sourcesViewModel("${key.feedUrl}|${key.episodeId}") {
+                                TranscriptViewModel(key, sources.transcripts, sources.player)
+                            }
                         val state by vm.state.collectAsStateWithLifecycle()
                         RouteScaffold("Transcript", onBack = { navController.popBackStack() }) {
                             TranscriptScreen(state, onUserScroll = vm::onUserScroll, onFollow = vm::followAgain)
@@ -282,7 +312,10 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                     }
                     composable(Routes.ACTIVITY) {
                         RouteScaffold("Activity", onBack = { navController.popBackStack() }) {
-                            ActivityScreen(activity, ActivityCallbacks(shell::retryFailure, shell::dismissFailure, shell::playOriginal))
+                            ActivityScreen(
+                                activity,
+                                ActivityCallbacks(shell::retryFailure, shell::dismissFailure, shell::playOriginal)
+                            )
                         }
                     }
                 }
@@ -292,7 +325,12 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
 }
 
 @Composable
-private fun LibraryRoute(sources: UiSources, rowCallbacks: EpisodeRowCallbacks, nowPlaying: EpisodeKey?, navController: NavHostController) {
+private fun LibraryRoute(
+    sources: UiSources,
+    rowCallbacks: EpisodeRowCallbacks,
+    nowPlaying: EpisodeKey?,
+    navController: NavHostController
+) {
     val vm = sourcesViewModel { LibraryViewModel(sources.library) }
     val state by vm.state.collectAsStateWithLifecycle()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -307,7 +345,9 @@ private fun LibraryRoute(sources: UiSources, rowCallbacks: EpisodeRowCallbacks, 
                 }
             }
             if (twoPane) {
-                val current = selected?.takeIf { feed -> state.shows.any { it.feedUrl == feed } } ?: state.shows.firstOrNull()?.feedUrl
+                val current =
+                    selected?.takeIf { feed -> state.shows.any { it.feedUrl == feed } }
+                        ?: state.shows.firstOrNull()?.feedUrl
                 Row(Modifier.fillMaxSize()) {
                     LibraryScreen(
                         state,
@@ -317,7 +357,7 @@ private fun LibraryRoute(sources: UiSources, rowCallbacks: EpisodeRowCallbacks, 
                         onRefresh = vm::refresh,
                         onUnsubscribe = { vm.unsubscribe(it.feedUrl) },
                         selectedFeedUrl = current,
-                        modifier = Modifier.weight(0.4f).fillMaxHeight(),
+                        modifier = Modifier.weight(0.4f).fillMaxHeight()
                     )
                     VerticalDivider()
                     Box(Modifier.weight(0.6f).fillMaxHeight().testTag("libraryDetailPane")) {
@@ -335,7 +375,7 @@ private fun LibraryRoute(sources: UiSources, rowCallbacks: EpisodeRowCallbacks, 
                     onOpenHistory = { navController.navigate(Routes.HISTORY) },
                     onDiscover = openDiscover,
                     onRefresh = vm::refresh,
-                    onUnsubscribe = { vm.unsubscribe(it.feedUrl) },
+                    onUnsubscribe = { vm.unsubscribe(it.feedUrl) }
                 )
             }
         }
@@ -346,11 +386,21 @@ private fun LibraryRoute(sources: UiSources, rowCallbacks: EpisodeRowCallbacks, 
 private fun ShowMenu(onUnsubscribe: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.size(48.dp).semantics { contentDescription = "Podcast actions" }) {
+        IconButton(
+            onClick = { open = true },
+            modifier = Modifier.size(48.dp).semantics {
+                contentDescription =
+                    "Podcast actions"
+            }
+        ) {
             Icon(Icons.Outlined.MoreVert, contentDescription = null)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Unsubscribe", color = MaterialTheme.colorScheme.error) }, onClick = { open = false; onUnsubscribe() })
+            DropdownMenuItem(text = { Text("Unsubscribe", color = MaterialTheme.colorScheme.error) }, onClick = {
+                open =
+                    false
+                onUnsubscribe()
+            })
         }
     }
 }
@@ -363,7 +413,7 @@ fun RouteScaffold(
     onBack: (() -> Unit)? = null,
     backIcon: @Composable () -> Unit = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") },
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
-    content: @Composable () -> Unit,
+    content: @Composable () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
@@ -373,14 +423,14 @@ fun RouteScaffold(
                         BrandColors.DISPLAY_NAME,
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.testTag("brandWordmark").semantics { heading() },
+                        modifier = Modifier.testTag("brandWordmark").semantics { heading() }
                     )
                 } else {
                     Text(title, maxLines = 1, modifier = Modifier.semantics { heading() })
                 }
             },
             navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { backIcon() } },
-            actions = actions,
+            actions = actions
         )
         Box(Modifier.weight(1f)) { content() }
     }

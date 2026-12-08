@@ -56,10 +56,7 @@ import kotlinx.coroutines.launch
  * playback.replayLastSkip()                      // "Play the skipped segment"
  * ```
  */
-class PlaybackController(
-    context: Context,
-    private val scope: CoroutineScope = MainScope(),
-) {
+class PlaybackController(context: Context, private val scope: CoroutineScope = MainScope()) {
     private val appContext = context.applicationContext
     private var controllerFuture: ListenableFuture<MediaController>? = null
 
@@ -95,7 +92,13 @@ class PlaybackController(
     /** Replaces the player's list with [episodeIds] and plays from [startIndex]. */
     fun playAll(episodeIds: List<String>, startIndex: Int = 0, startPositionMs: Long? = null) = withController {
         val items = episodeIds.map { id -> MediaItem.Builder().setMediaId(BrowseTree.mediaIdFor(id)).build() }
-        if (startPositionMs != null) it.setMediaItems(items, startIndex, startPositionMs) else it.setMediaItems(items, startIndex, C.TIME_UNSET)
+        if (startPositionMs !=
+            null
+        ) {
+            it.setMediaItems(items, startIndex, startPositionMs)
+        } else {
+            it.setMediaItems(items, startIndex, C.TIME_UNSET)
+        }
         it.prepare()
         it.play()
     }
@@ -184,7 +187,7 @@ class PlaybackController(
     private suspend fun connect(): MediaController? {
         val future = controllerFuture ?: MediaController.Builder(
             appContext,
-            SessionToken(appContext, ComponentName(appContext, PodWashPlaybackService::class.java)),
+            SessionToken(appContext, ComponentName(appContext, PodWashPlaybackService::class.java))
         ).buildAsync().also { controllerFuture = it }
         return try {
             future.await()

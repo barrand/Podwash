@@ -20,6 +20,6 @@ internal suspend fun Call.await(): Response = suspendCancellableCoroutine { cont
             override fun onFailure(call: Call, e: IOException) {
                 continuation.resumeWithException(e)
             }
-        },
+        }
     )
 }

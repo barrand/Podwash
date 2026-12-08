@@ -95,8 +95,15 @@ class ViewModelTest {
     fun activitySummaryPrioritizesFailures() {
         val failure = PreparationFailure("f1", a1, FailureReason.Download, "Ep", "PW-PREP-DOWNLOAD")
         val summary = ActivitySummary(
-            active = listOf(com.barrandfarm.podwash.ui.data.ActivityItem("x", com.barrandfarm.podwash.ui.data.ActivityKind.Download, "Other", "Downloading · 10%")),
-            failures = listOf(failure),
+            active = listOf(
+                com.barrandfarm.podwash.ui.data.ActivityItem(
+                    "x",
+                    com.barrandfarm.podwash.ui.data.ActivityKind.Download,
+                    "Other",
+                    "Downloading · 10%"
+                )
+            ),
+            failures = listOf(failure)
         )
         assertEquals("Download failed: Ep", summary.headline)
         assertEquals(1, summary.extraCount)
@@ -137,7 +144,12 @@ class ViewModelTest {
         vm.subscribe(PreviewData.catalog[0])
         vm.subscribe(PreviewData.catalog[2])
         runCurrent()
-        assertEquals(listOf("subscribe:https://example.com/science.xml"), fake.calls.filter { it.startsWith("subscribe") })
+        assertEquals(
+            listOf("subscribe:https://example.com/science.xml"),
+            fake.calls.filter {
+                it.startsWith("subscribe")
+            }
+        )
         assertEquals(3, fake.showsState.value.size)
     }
 

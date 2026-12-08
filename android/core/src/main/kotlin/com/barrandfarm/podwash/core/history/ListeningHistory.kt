@@ -17,7 +17,13 @@ object ListeningHistory {
      * when [runId] already dated this row (duplicate or relaunched end callback).
      * Finishing a replay re-dates the existing row instead of adding one.
      */
-    fun recordCompletion(existing: HistoryEntry?, episode: Episode, showTitle: String, runId: String, at: Instant): HistoryEntry? {
+    fun recordCompletion(
+        existing: HistoryEntry?,
+        episode: Episode,
+        showTitle: String,
+        runId: String,
+        at: Instant
+    ): HistoryEntry? {
         if (existing?.completedRunId == runId) return null
         return HistoryEntry(
             key = episode.key,
@@ -26,13 +32,30 @@ object ListeningHistory {
             publishedAt = episode.publishedAt,
             audioUrl = episode.audioUrl ?: existing?.audioUrl,
             completedAt = at,
-            completedRunId = runId,
+            completedRunId = runId
         )
     }
 
     /** Mark as Played dates the row like a completion and returns what Undo needs. */
-    fun markPlayed(existing: HistoryEntry?, episode: Episode, showTitle: String, actionId: String, at: Instant): Pair<HistoryEntry, MarkPlayedUndo> {
-        val row = requireNotNull(recordCompletion(existing?.takeIf { it.completedRunId != actionId }, episode, showTitle, actionId, at))
+    fun markPlayed(
+        existing: HistoryEntry?,
+        episode: Episode,
+        showTitle: String,
+        actionId: String,
+        at: Instant
+    ): Pair<HistoryEntry, MarkPlayedUndo> {
+        val row =
+            requireNotNull(
+                recordCompletion(
+                    existing?.takeIf {
+                        it.completedRunId != actionId
+                    },
+                    episode,
+                    showTitle,
+                    actionId,
+                    at
+                )
+            )
         return row to MarkPlayedUndo(episode.key, existing, actionId)
     }
 
@@ -55,6 +78,7 @@ sealed interface HistorySection {
     data object Today : HistorySection
     data object Yesterday : HistorySection
     data class Day(val date: LocalDate) : HistorySection
+
     /** Imported played episodes without a known completion date. */
     data object PreviouslyMarkedPlayed : HistorySection
 }

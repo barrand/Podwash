@@ -14,7 +14,7 @@ enum class OverlayMode {
     BEEP,
 
     /** A synthesized duck-like "quack" repeated through the span. */
-    QUACK,
+    QUACK
     ;
 
     /** Stable id shared with iOS settings / telemetry ("off", "beep", "quack"). */
@@ -69,7 +69,8 @@ object OverlaySynth {
         var norm = 0.0
         for (k in 1..QUACK_HARMONICS) {
             val partial = k * f
-            val formant = 1.0 + 2.5 * exp(-sq((partial - 1_100.0) / 450.0)) + 1.2 * exp(-sq((partial - 2_600.0) / 600.0))
+            val formant =
+                1.0 + 2.5 * exp(-sq((partial - 1_100.0) / 450.0)) + 1.2 * exp(-sq((partial - 2_600.0) / 600.0))
             val w = formant / k
             sum += w * sin(k * phase)
             norm += w

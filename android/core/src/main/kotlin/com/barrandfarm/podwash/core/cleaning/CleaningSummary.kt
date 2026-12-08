@@ -10,7 +10,7 @@ data class EpisodeCleaningSummary(
     /** Sum of `end - start` over unrelated-content intervals, in seconds. */
     val adDurationSeconds: Double,
     /** For example `"1.5 min"`. */
-    val formattedAdMinutes: String,
+    val formattedAdMinutes: String
 )
 
 object CleaningSummaryModel {
@@ -25,7 +25,7 @@ object CleaningSummaryModel {
             profanitySectionCount = intervals.count { it.source == IntervalSource.PROFANITY },
             adSectionCount = ads.size,
             adDurationSeconds = adSeconds,
-            formattedAdMinutes = formattedAdMinutes(adSeconds),
+            formattedAdMinutes = formattedAdMinutes(adSeconds)
         )
     }
 

@@ -22,10 +22,7 @@ fun interface FeedFetcher {
 }
 
 /** Conditional GET with `If-None-Match` / `If-Modified-Since`. RSS refresh may use any network. */
-class OkHttpFeedFetcher(
-    private val http: OkHttpClient,
-    private val maxBodyBytes: Long = 32L shl 20,
-) : FeedFetcher {
+class OkHttpFeedFetcher(private val http: OkHttpClient, private val maxBodyBytes: Long = 32L shl 20) : FeedFetcher {
     override suspend fun fetch(feedUrl: String, validators: FeedValidators?): FeedFetchResult {
         val request = try {
             Request.Builder().url(feedUrl).get().apply {
@@ -53,8 +50,11 @@ class OkHttpFeedFetcher(
                     if (length > maxBodyBytes) throw FeedNetworkException("Feed is $length bytes")
                     val bytes = try {
                         body.source().use { source ->
-                            if (!source.request(maxBodyBytes + 1)) source.buffer.readByteArray()
-                            else throw FeedNetworkException("Feed exceeds $maxBodyBytes bytes")
+                            if (!source.request(maxBodyBytes + 1)) {
+                                source.buffer.readByteArray()
+                            } else {
+                                throw FeedNetworkException("Feed exceeds $maxBodyBytes bytes")
+                            }
                         }
                     } catch (e: FeedNetworkException) {
                         throw e

@@ -79,7 +79,7 @@ fun SuperSeekBar(
     modifier: Modifier = Modifier,
     barHeight: Dp = 8.dp,
     enabled: Boolean = true,
-    testTag: String = "superSeekBar",
+    testTag: String = "superSeekBar"
 ) {
     val complete = analysis == AnalysisChrome.Complete
     val ads = if (complete) SuperSeekBarModel.bands(adSpans, duration) else emptyList()
@@ -120,14 +120,14 @@ fun SuperSeekBar(
                                     dragFraction?.let { onSeek(it * duration) }
                                     dragFraction = null
                                 },
-                                onDragCancel = { dragFraction = null },
+                                onDragCancel = { dragFraction = null }
                             ) { change, _ -> dragFraction = (change.position.x / size.width).coerceIn(0f, 1f) }
                         }
                 } else {
                     Modifier
-                },
+                }
             ),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxWidth().height(barHeight + 8.dp)) {
             val barPx = barHeight.toPx()
@@ -136,20 +136,22 @@ fun SuperSeekBar(
             val minWidth = 2.dp.toPx()
             drawRoundRect(
                 color = if (complete) TimelineColors.Content.copy(alpha = 0.55f) else TimelineColors.Track,
-                topLeft = Offset(0f, top), size = Size(size.width, barPx), cornerRadius = radius,
+                topLeft = Offset(0f, top),
+                size = Size(size.width, barPx),
+                cornerRadius = radius
             )
             ads.forEach { band ->
                 drawRect(
                     TimelineColors.AdBand.copy(alpha = 0.85f),
                     topLeft = Offset(band.start * size.width, top),
-                    size = Size(maxOf(minWidth, (band.end - band.start) * size.width), barPx),
+                    size = Size(maxOf(minWidth, (band.end - band.start) * size.width), barPx)
                 )
             }
             mutes.forEach { band ->
                 drawRect(
                     TimelineColors.MuteMarker.copy(alpha = 0.85f),
                     topLeft = Offset(band.start * size.width, top),
-                    size = Size(maxOf(minWidth, (band.end - band.start) * size.width), barPx),
+                    size = Size(maxOf(minWidth, (band.end - band.start) * size.width), barPx)
                 )
             }
             val x = shown * size.width
@@ -158,7 +160,7 @@ fun SuperSeekBar(
                 BrandColors.Primary,
                 topLeft = Offset((x - head / 2).coerceIn(0f, size.width - head), 0f),
                 size = Size(head, size.height),
-                cornerRadius = CornerRadius(head / 2, head / 2),
+                cornerRadius = CornerRadius(head / 2, head / 2)
             )
         }
     }

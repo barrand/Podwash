@@ -25,7 +25,7 @@ data class DecodeResult(
     val midStreamFormatChanges: Int,
     val totalNanos: Long,
     /** Time inside the resampler, including the sink's own time. */
-    val resampleNanos: Long,
+    val resampleNanos: Long
 ) {
     val outputSeconds: Double get() = outputSamples / StreamingResampler.DefaultOutputRate.toDouble()
 }
@@ -47,13 +47,20 @@ data class DecodeResult(
  */
 class PodcastPcmDecoder(
     private val outputRate: Int = StreamingResampler.DefaultOutputRate,
-    private val timeoutUs: Long = 10_000,
+    private val timeoutUs: Long = 10_000
 ) {
     fun decode(file: File, sink: Pcm16Sink, isCancelled: () -> Boolean = { false }): DecodeResult =
         decode({ setDataSource(file.absolutePath) }, sink, isCancelled)
 
-    fun decode(fd: FileDescriptor, offset: Long, length: Long, sink: Pcm16Sink, isCancelled: () -> Boolean = { false }): DecodeResult =
-        decode({ setDataSource(fd, offset, length) }, sink, isCancelled)
+    fun decode(
+        fd: FileDescriptor,
+        offset: Long,
+        length: Long,
+        sink: Pcm16Sink,
+        isCancelled: () -> Boolean = {
+            false
+        }
+    ): DecodeResult = decode({ setDataSource(fd, offset, length) }, sink, isCancelled)
 
     private fun decode(open: MediaExtractor.() -> Unit, sink: Pcm16Sink, isCancelled: () -> Boolean): DecodeResult {
         val started = System.nanoTime()
@@ -84,7 +91,7 @@ class PodcastPcmDecoder(
                     outputSamples = session.outputSamples,
                     midStreamFormatChanges = session.formatChanges,
                     totalNanos = System.nanoTime() - started,
-                    resampleNanos = session.resampleNanos,
+                    resampleNanos = session.resampleNanos
                 )
             } finally {
                 codec.release() // also stops a started codec
@@ -97,7 +104,7 @@ class PodcastPcmDecoder(
     private inner class Session(
         trackFormat: MediaFormat,
         private val sink: Pcm16Sink,
-        private val isCancelled: () -> Boolean,
+        private val isCancelled: () -> Boolean
     ) {
         var rate = trackFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         var channels = trackFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)

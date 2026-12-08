@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -53,11 +53,16 @@ class QueueCallbacks(
     val onRemove: (EpisodeKey) -> Unit,
     val onClear: () -> Unit,
     val onMove: (from: Int, to: Int) -> Unit,
-    val onMoveToTop: (Int) -> Unit,
+    val onMoveToTop: (Int) -> Unit
 )
 
 @Composable
-fun QueueScreen(state: QueueUiState, callbacks: QueueCallbacks, modifier: Modifier = Modifier, nowPlaying: EpisodeKey? = null) {
+fun QueueScreen(
+    state: QueueUiState,
+    callbacks: QueueCallbacks,
+    modifier: Modifier = Modifier,
+    nowPlaying: EpisodeKey? = null
+) {
     LazyColumn(modifier.fillMaxSize().testTag("queueList")) {
         item(key = "upNextHeader") { UpNextHeader(state.upNext.size, onClear = callbacks.onClear) }
         if (state.upNext.isEmpty()) {
@@ -67,10 +72,20 @@ fun QueueScreen(state: QueueUiState, callbacks: QueueCallbacks, modifier: Modifi
                         "Your manual queue is empty. Autoplay will continue after the current episode.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(16.dp)
                     )
-                    state.smartAutoplay -> EmptyState("Nothing Up Next", "Add episodes from a podcast to play next.", icon = Icons.AutoMirrored.Outlined.QueueMusic, modifier = Modifier.testTag("queueEmptyState"))
-                    else -> EmptyState("Autoplay is off", "Turn on Smart autoplay in Settings to keep listening automatically.", icon = Icons.AutoMirrored.Outlined.QueueMusic, modifier = Modifier.testTag("queueEmptyState"))
+                    state.smartAutoplay -> EmptyState(
+                        "Nothing Up Next",
+                        "Add episodes from a podcast to play next.",
+                        icon = Icons.AutoMirrored.Outlined.QueueMusic,
+                        modifier = Modifier.testTag("queueEmptyState")
+                    )
+                    else -> EmptyState(
+                        "Autoplay is off",
+                        "Turn on Smart autoplay in Settings to keep listening automatically.",
+                        icon = Icons.AutoMirrored.Outlined.QueueMusic,
+                        modifier = Modifier.testTag("queueEmptyState")
+                    )
                 }
             }
         }
@@ -80,11 +95,19 @@ fun QueueScreen(state: QueueUiState, callbacks: QueueCallbacks, modifier: Modifi
             } else {
                 SwipeToRemove(episode, onRemove = { callbacks.onRemove(episode.key) }) {
                     EpisodeRow(
-                        episode, RowContext.Queue, callbacks.row,
+                        episode,
+                        RowContext.Queue,
+                        callbacks.row,
                         isNowPlaying = episode.key == nowPlaying,
                         modifier = Modifier.semantics {
-                            customActions = listOf(CustomAccessibilityAction("Remove from Up Next") { callbacks.onRemove(episode.key); true })
-                        },
+                            customActions =
+                                listOf(
+                                    CustomAccessibilityAction("Remove from Up Next") {
+                                        callbacks.onRemove(episode.key)
+                                        true
+                                    }
+                                )
+                        }
                     )
                 }
             }
@@ -94,24 +117,40 @@ fun QueueScreen(state: QueueUiState, callbacks: QueueCallbacks, modifier: Modifi
             Text(
                 "Autoplay after Up Next",
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp).semantics { heading() },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp).semantics { heading() }
             )
             Text(
                 "A live forecast. These choices may change as you listen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
         }
         when {
             !state.smartAutoplay -> item(key = "forecastOff") {
-                Text("Smart autoplay is off. Turn it on in Settings to continue automatically.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Smart autoplay is off. Turn it on in Settings to continue automatically.",
+                    Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             state.forecast.isEmpty() -> item(key = "forecastEmpty") {
-                Text("No eligible episodes are available for autoplay.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "No eligible episodes are available for autoplay.",
+                    Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            else -> itemsIndexed(state.forecast, key = { _, e -> "f_" + e.key.feedUrl + e.key.episodeId }) { _, episode ->
-                EpisodeRow(episode, RowContext.Queue, callbacks.row, modifier = Modifier.testTag("forecast_${episode.key.episodeId}"), showControls = false)
+            else -> itemsIndexed(state.forecast, key = { _, e ->
+                "f_" + e.key.feedUrl + e.key.episodeId
+            }) { _, episode ->
+                EpisodeRow(
+                    episode,
+                    RowContext.Queue,
+                    callbacks.row,
+                    modifier = Modifier.testTag("forecast_${episode.key.episodeId}"),
+                    showControls = false
+                )
             }
         }
     }
@@ -121,16 +160,42 @@ fun QueueScreen(state: QueueUiState, callbacks: QueueCallbacks, modifier: Modifi
 private fun UpNextHeader(count: Int, onClear: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Up Next · $count", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() }.testTag("upNextHeader"))
+        Text(
+            "Up Next · $count",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f).semantics {
+                heading()
+            }.testTag("upNextHeader")
+        )
         Box {
-            IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp).semantics { contentDescription = "Up Next actions" }) {
+            IconButton(
+                onClick = { menu = true },
+                modifier = Modifier.size(48.dp).semantics {
+                    contentDescription =
+                        "Up Next actions"
+                }
+            ) {
                 Icon(Icons.Outlined.MoreVert, contentDescription = null)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
-                    text = { Text("Clear Up Next", color = if (count > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) },
+                    text = {
+                        Text(
+                            "Clear Up Next",
+                            color = if (count >
+                                0
+                            ) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    },
                     enabled = count > 0,
-                    onClick = { menu = false; onClear() },
+                    onClick = {
+                        menu = false
+                        onClear()
+                    }
                 )
             }
         }
@@ -147,10 +212,17 @@ private fun SwipeToRemove(episode: Episode, onRemove: () -> Unit, content: @Comp
         state = state,
         enableDismissFromStartToEnd = false,
         backgroundContent = {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(end = 24.dp), contentAlignment = Alignment.CenterEnd) {
-                Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onErrorContainer)
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(end = 24.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = "Remove",
+                    tint = MaterialTheme.colorScheme.onErrorContainer
+                )
             }
-        },
+        }
     ) {
         Box(Modifier.background(MaterialTheme.colorScheme.surface)) { content() }
     }
@@ -159,18 +231,27 @@ private fun SwipeToRemove(episode: Episode, onRemove: () -> Unit, content: @Comp
 @Composable
 private fun ReorderRow(episode: Episode, index: Int, count: Int, callbacks: QueueCallbacks) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).testTag("reorderRow_${episode.key.episodeId}"),
+        Modifier.fillMaxWidth().padding(
+            start = 16.dp,
+            end = 4.dp,
+            top = 4.dp,
+            bottom = 4.dp
+        ).testTag("reorderRow_${episode.key.episodeId}"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(0.dp),
+        horizontalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         Text(episode.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         IconButton(onClick = { callbacks.onMoveToTop(index) }, enabled = index > 0, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.VerticalAlignTop, contentDescription = "Move ${episode.title} to top")
         }
-        IconButton(onClick = { callbacks.onMove(index, index - 1) }, enabled = index > 0, modifier = Modifier.size(48.dp)) {
+        IconButton(onClick = {
+            callbacks.onMove(index, index - 1)
+        }, enabled = index > 0, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move ${episode.title} up")
         }
-        IconButton(onClick = { callbacks.onMove(index, index + 1) }, enabled = index < count - 1, modifier = Modifier.size(48.dp)) {
+        IconButton(onClick = {
+            callbacks.onMove(index, index + 1)
+        }, enabled = index < count - 1, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move ${episode.title} down")
         }
     }

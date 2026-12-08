@@ -29,7 +29,7 @@ object EpisodeReadinessResolver {
     fun resolve(
         state: EpisodeState,
         hasActiveWorkOwner: Boolean = false,
-        requiresFreshPreparation: Boolean = false,
+        requiresFreshPreparation: Boolean = false
     ): EpisodeReadiness {
         val prep = state.preparation
         val hasFile = state.download == DownloadState.Downloaded
@@ -38,8 +38,11 @@ object EpisodeReadinessResolver {
             return when (val d = state.download) {
                 is DownloadState.Downloading -> EpisodeReadiness.Downloading(d.progress)
                 is DownloadState.Failed ->
-                    if (hasActiveWorkOwner && prep == PreparationState.Queued) EpisodeReadiness.WaitingToDownload
-                    else EpisodeReadiness.NeedsAttention(PreparationFailureReason.DownloadFailed)
+                    if (hasActiveWorkOwner && prep == PreparationState.Queued) {
+                        EpisodeReadiness.WaitingToDownload
+                    } else {
+                        EpisodeReadiness.NeedsAttention(PreparationFailureReason.DownloadFailed)
+                    }
                 else -> when (prep) {
                     is PreparationState.NeedsAttention -> EpisodeReadiness.NeedsAttention(prep.reason)
                     else -> if (hasActiveWorkOwner) EpisodeReadiness.WaitingToDownload else EpisodeReadiness.NotDownloaded
@@ -68,6 +71,5 @@ object EpisodeReadinessResolver {
         !cleaningEnabled || isReadyOffline(state)
 
     /** Terminal failure that no automatic work will fix. */
-    fun isTerminallyUnavailable(state: EpisodeState): Boolean =
-        state.preparation is PreparationState.NeedsAttention
+    fun isTerminallyUnavailable(state: EpisodeState): Boolean = state.preparation is PreparationState.NeedsAttention
 }

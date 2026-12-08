@@ -18,10 +18,7 @@ data class MuteRegion(val startUs: Long, val endUs: Long, val overlay: Boolean)
  * lower gain wins, so ramps never add up to a bump. A down-ramp that would start
  * before t = 0 is shortened to begin at 0.
  */
-class MuteEnvelope private constructor(
-    val regions: List<MuteRegion>,
-    val fadeUs: Long,
-) {
+class MuteEnvelope private constructor(val regions: List<MuteRegion>, val fadeUs: Long) {
     private val starts = LongArray(regions.size) { regions[it].startUs }
 
     val isEmpty: Boolean get() = regions.isEmpty()
@@ -106,7 +103,7 @@ class MuteEnvelope private constructor(
                     merged[merged.lastIndex] = MuteRegion(
                         last.startUs,
                         maxOf(last.endUs, region.endUs),
-                        last.overlay || region.overlay,
+                        last.overlay || region.overlay
                     )
                 } else {
                     merged += region

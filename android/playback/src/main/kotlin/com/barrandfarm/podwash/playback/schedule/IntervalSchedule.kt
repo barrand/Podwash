@@ -19,7 +19,7 @@ package com.barrandfarm.podwash.playback.schedule
 class IntervalSchedule private constructor(
     /** Normalized spans, sorted by start. */
     val spans: List<CensorSpan>,
-    val fadeUs: Long,
+    val fadeUs: Long
 ) {
     private val skips: List<CensorSpan> = spans.filter { it.action == CensorAction.SKIP }
     private val mutes: List<CensorSpan> = spans.filter { it.action == CensorAction.MUTE }

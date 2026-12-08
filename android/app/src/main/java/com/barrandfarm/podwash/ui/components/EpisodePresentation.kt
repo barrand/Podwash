@@ -22,28 +22,61 @@ sealed interface PrimarySlot {
 data class ReadinessPresentation(val status: String, val tone: StatusTone, val slot: PrimarySlot)
 
 /** Normalizes measured progress: finite values clamp to 0..1, others are indeterminate. */
-fun normalizedProgress(value: Double?): Float? =
-    value?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)?.toFloat()
+fun normalizedProgress(value: Double?): Float? = value?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)?.toFloat()
 
 /** Readiness → status copy and primary slot (queue-screen-ux-redesign §2; iOS EpisodeRowView). */
 fun presentReadiness(readiness: Readiness, now: Instant = Instant.now()): ReadinessPresentation = when (readiness) {
-    Readiness.NotDownloaded -> ReadinessPresentation("Not downloaded", StatusTone.Neutral, PrimarySlot.Action(PrimaryAction.Download))
-    Readiness.WaitingToDownload -> ReadinessPresentation("Queued · Waiting to download", StatusTone.Neutral, PrimarySlot.Waiting)
+    Readiness.NotDownloaded -> ReadinessPresentation(
+        "Not downloaded",
+        StatusTone.Neutral,
+        PrimarySlot.Action(PrimaryAction.Download)
+    )
+    Readiness.WaitingToDownload -> ReadinessPresentation(
+        "Queued · Waiting to download",
+        StatusTone.Neutral,
+        PrimarySlot.Waiting
+    )
     is Readiness.Downloading -> {
         val p = normalizedProgress(readiness.progress)
         val status = if (p == null) "Downloading" else "Downloading · ${(p * 100).roundToInt()}%"
         ReadinessPresentation(status, StatusTone.Active, PrimarySlot.Progress(p))
     }
-    Readiness.DownloadedNotPrepared -> ReadinessPresentation("Downloaded · Not prepared", StatusTone.Neutral, PrimarySlot.Action(PrimaryAction.Prepare))
-    Readiness.WaitingToPrepare -> ReadinessPresentation("Downloaded · Queued for preparation", StatusTone.Neutral, PrimarySlot.Waiting)
-    Readiness.Preparing -> ReadinessPresentation("Preparing clean playback", StatusTone.Active, PrimarySlot.Progress(null))
-    Readiness.CheckingAds -> ReadinessPresentation("Checking for ads", StatusTone.Active, PrimarySlot.Progress(null))
-    Readiness.ReadyOffline -> ReadinessPresentation("Ready to play offline", StatusTone.Ready, PrimarySlot.Action(PrimaryAction.Play))
-    is Readiness.AdCheckDelayed -> ReadinessPresentation(
-        "Ad check delayed · ${retryText(readiness.retryAt, now)}", StatusTone.Warning, PrimarySlot.Waiting,
+    Readiness.DownloadedNotPrepared -> ReadinessPresentation(
+        "Downloaded · Not prepared",
+        StatusTone.Neutral,
+        PrimarySlot.Action(PrimaryAction.Prepare)
     )
-    Readiness.DownloadFailed -> ReadinessPresentation("Download failed", StatusTone.Error, PrimarySlot.Action(PrimaryAction.Retry))
-    Readiness.PreparationFailed -> ReadinessPresentation("Local preparation failed", StatusTone.Error, PrimarySlot.Action(PrimaryAction.Retry))
+    Readiness.WaitingToPrepare -> ReadinessPresentation(
+        "Downloaded · Queued for preparation",
+        StatusTone.Neutral,
+        PrimarySlot.Waiting
+    )
+    Readiness.Preparing -> ReadinessPresentation(
+        "Preparing clean playback",
+        StatusTone.Active,
+        PrimarySlot.Progress(null)
+    )
+    Readiness.CheckingAds -> ReadinessPresentation("Checking for ads", StatusTone.Active, PrimarySlot.Progress(null))
+    Readiness.ReadyOffline -> ReadinessPresentation(
+        "Ready to play offline",
+        StatusTone.Ready,
+        PrimarySlot.Action(PrimaryAction.Play)
+    )
+    is Readiness.AdCheckDelayed -> ReadinessPresentation(
+        "Ad check delayed · ${retryText(readiness.retryAt, now)}",
+        StatusTone.Warning,
+        PrimarySlot.Waiting
+    )
+    Readiness.DownloadFailed -> ReadinessPresentation(
+        "Download failed",
+        StatusTone.Error,
+        PrimarySlot.Action(PrimaryAction.Retry)
+    )
+    Readiness.PreparationFailed -> ReadinessPresentation(
+        "Local preparation failed",
+        StatusTone.Error,
+        PrimarySlot.Action(PrimaryAction.Retry)
+    )
 }
 
 internal fun retryText(retryAt: Instant?, now: Instant): String {
@@ -74,7 +107,7 @@ enum class MenuAction(val label: String, val destructive: Boolean = false) {
     PlayOriginal("Play original audio"),
     ViewTranscript("View Transcript"),
     MarkPlayed("Mark as Played"),
-    RemoveDownload("Remove Download", destructive = true),
+    RemoveDownload("Remove Download", destructive = true)
 }
 
 enum class RowContext { Library, Queue, History }

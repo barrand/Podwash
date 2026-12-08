@@ -28,7 +28,7 @@ data class CensorInterval(
     val start: Double,
     val end: Double,
     val action: CensorAction = CensorAction.MUTE,
-    val source: IntervalSource = IntervalSource.PROFANITY,
+    val source: IntervalSource = IntervalSource.PROFANITY
 ) {
     val duration: Double get() = maxOf(0.0, end - start)
 

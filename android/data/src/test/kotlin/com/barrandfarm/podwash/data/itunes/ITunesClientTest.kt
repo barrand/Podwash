@@ -24,7 +24,7 @@ class ITunesClientTest {
         client = ITunesClient(
             http = OkHttpClient(),
             searchBaseUrl = server.url("/itunes/"),
-            chartsBaseUrl = server.url("/charts/"),
+            chartsBaseUrl = server.url("/charts/")
         )
     }
 
@@ -74,8 +74,8 @@ class ITunesClientTest {
                   {"collectionId":1,"collectionName":"No feed"},
                   {"collectionId":2,"collectionName":"Empty feed","feedUrl":""},
                   {"collectionId":3,"collectionName":"Small art","feedUrl":"https://x/f","artworkUrl100":"https://x/100.png","extra":true}
-                ]}""",
-            ),
+                ]}"""
+            )
         )
         val results = client.search("x")
         assertEquals(1, results.size)
@@ -112,16 +112,16 @@ class ITunesClientTest {
             json(
                 """{"feed":{"title":"Top Shows","results":[
                   {"id":"30002","name":"Second"},{"id":"30001","name":"First"},{"id":"30003","name":"No feed"}
-                ]}}""",
-            ),
+                ]}}"""
+            )
         )
         server.enqueue(
             json(
                 """{"resultCount":2,"results":[
                   {"collectionId":30001,"collectionName":"First","feedUrl":"https://x/1"},
                   {"collectionId":30002,"collectionName":"Second","feedUrl":"https://x/2"}
-                ]}""",
-            ),
+                ]}"""
+            )
         )
         val results = client.topCharts(country = "gb", limit = 3)
         assertEquals(listOf(30002L, 30001L), results.map { it.collectionId })

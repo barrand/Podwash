@@ -33,7 +33,7 @@ class EpisodeDownloadWorker(
     private val states: EpisodeStateRepository,
     private val clock: Clock = Clock.System,
     private val foregroundInfo: DownloadForegroundInfo? = null,
-    private val maxAttempts: Int = 5,
+    private val maxAttempts: Int = 5
 ) : CoroutineWorker(context, params) {
     private val dao = db.downloads()
 
@@ -52,12 +52,19 @@ class EpisodeDownloadWorker(
             }
         }
         dao.upsert(
-            record.copy(status = DownloadStatus.Downloading.name, attempts = record.attempts + 1, updatedAt = clock.now()),
+            record.copy(
+                status = DownloadStatus.Downloading.name,
+                attempts = record.attempts + 1,
+                updatedAt = clock.now()
+            )
         )
 
         var lastDbWrite = 0L
         val stem = DownloadPaths.fileNameStem(key)
-        val result = downloader.download(DownloadRequest(stem, record.remoteUrl, record.expectedSha256)) { bytes, total ->
+        val result = downloader.download(DownloadRequest(stem, record.remoteUrl, record.expectedSha256)) {
+                bytes,
+                total
+            ->
             setProgress(workDataOf(KEY_BYTES to bytes, KEY_TOTAL to (total ?: -1L)))
             val now = clock.now()
             if (now - lastDbWrite >= DB_PROGRESS_INTERVAL_MS || bytes == total) {
@@ -98,14 +105,16 @@ class EpisodeDownloadWorker(
                         sha256 = result.sha256,
                         failureReason = null,
                         updatedAt = now,
-                        completedAt = now,
-                    ),
+                        completedAt = now
+                    )
                 )
                 states.update(key) { it.copy(download = DownloadState.Downloaded) }
                 Result.success(workDataOf(KEY_BYTES to result.bytes))
             }
             is DownloadResult.Retryable -> if (runAttemptCount + 1 < maxAttempts) {
-                dao.upsert(current.copy(status = DownloadStatus.Queued.name, failureReason = result.reason, updatedAt = now))
+                dao.upsert(
+                    current.copy(status = DownloadStatus.Queued.name, failureReason = result.reason, updatedAt = now)
+                )
                 Result.retry()
             } else {
                 fail(result.reason)

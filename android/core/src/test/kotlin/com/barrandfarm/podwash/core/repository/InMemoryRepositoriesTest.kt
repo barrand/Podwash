@@ -32,7 +32,18 @@ class InMemoryRepositoriesTest {
         val repo = InMemoryPodcastRepository(listOf(Podcast(FEED_A, "A")))
         repo.mergeEpisodes(FEED_A, listOf(episode(FEED_A, "1", 1), episode(FEED_A, "2", 2)))
         repo.mergeEpisodes(FEED_A, listOf(episode(FEED_A, "2", 2).copy(title = "renamed")))
-        assertEquals(setOf("1", "renamed"), repo.observeEpisodes(FEED_A).first().map { if (it.key.episodeId == "1") "1" else it.title }.toSet())
+        assertEquals(
+            setOf("1", "renamed"),
+            repo.observeEpisodes(FEED_A).first().map {
+                if (it.key.episodeId ==
+                    "1"
+                ) {
+                    "1"
+                } else {
+                    it.title
+                }
+            }.toSet()
+        )
         repo.removePodcast(FEED_A)
         assertNull(repo.episode(key(FEED_A, "1")))
         assertNull(repo.updatePodcast(FEED_B) { it })

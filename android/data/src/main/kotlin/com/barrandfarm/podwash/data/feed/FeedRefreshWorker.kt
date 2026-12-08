@@ -1,7 +1,6 @@
 package com.barrandfarm.podwash.data.feed
 
 import android.content.Context
-import com.barrandfarm.podwash.core.model.EpisodeKey
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -12,6 +11,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.barrandfarm.podwash.core.model.EpisodeKey
 import java.util.concurrent.TimeUnit
 
 /** Receives episodes that appeared in a background refresh (e.g. to keep the next ones ready). */
@@ -28,7 +28,7 @@ class FeedRefreshWorker(
     context: Context,
     params: WorkerParameters,
     private val feeds: FeedRepository,
-    private val newEpisodes: NewEpisodesHandler = NewEpisodesHandler { },
+    private val newEpisodes: NewEpisodesHandler = NewEpisodesHandler { }
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -39,7 +39,7 @@ class FeedRefreshWorker(
         val summary = workDataOf(
             KEY_REFRESHED to report.count(FeedRefreshResult.Refreshed),
             KEY_FAILED to failed,
-            KEY_NEW_EPISODES to report.newEpisodes.size,
+            KEY_NEW_EPISODES to report.newEpisodes.size
         )
         return if (attempted > 0 && failed == attempted) Result.retry() else Result.success(summary)
     }

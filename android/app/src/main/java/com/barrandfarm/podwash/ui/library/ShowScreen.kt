@@ -39,22 +39,46 @@ fun ShowScreen(
     callbacks: EpisodeRowCallbacks,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
-    nowPlaying: EpisodeKey? = null,
+    nowPlaying: EpisodeKey? = null
 ) {
     when {
         state.isLoading -> LoadingState("Loading episodes…", modifier)
-        else -> PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
+        else -> PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = onRefresh,
+            modifier = modifier.fillMaxSize()
+        ) {
             LazyColumn(Modifier.fillMaxSize().testTag("episodeList")) {
                 state.show?.let { show ->
                     item(key = "header") {
-                        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.size(72.dp)) {
-                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(32.dp)) }
+                        Row(
+                            Modifier.padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                modifier = Modifier.size(72.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Mic, contentDescription = null, modifier = Modifier.size(32.dp))
+                                }
                             }
                             Column {
-                                Text(show.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                                Text(
+                                    show.title,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    modifier = Modifier.semantics {
+                                        heading()
+                                    }
+                                )
                                 if (show.author.isNotBlank()) {
-                                    Text(show.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        show.author,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }

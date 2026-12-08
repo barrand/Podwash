@@ -162,7 +162,7 @@ interface DownloadDao {
 
     @Query(
         "UPDATE downloads SET status = :status, bytesDownloaded = :bytes, totalBytes = :total, " +
-            "updatedAt = :now WHERE feedUrl = :feedUrl AND episodeId = :episodeId",
+            "updatedAt = :now WHERE feedUrl = :feedUrl AND episodeId = :episodeId"
     )
     suspend fun updateProgress(feedUrl: String, episodeId: String, status: String, bytes: Long, total: Long?, now: Long)
 

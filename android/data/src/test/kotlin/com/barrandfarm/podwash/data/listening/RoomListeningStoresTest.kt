@@ -82,7 +82,10 @@ class RoomListeningStoresTest {
         stores.podcasts.upsertPodcast(show.copy(title = "New"))
         val heard = Instant.ofEpochMilli(5_000)
         val updated = stores.podcasts.updatePodcast(FEED) { it.copy(lastHeardAt = heard, cleaningEnabled = false) }
-        assertEquals(Podcast(FEED, "New", "https://x/a.png", isBinge = true, lastHeardAt = heard, cleaningEnabled = false), updated)
+        assertEquals(
+            Podcast(FEED, "New", "https://x/a.png", isBinge = true, lastHeardAt = heard, cleaningEnabled = false),
+            updated
+        )
         assertEquals(subscribedAt, db.podcasts().get(FEED)!!.subscribedAt)
         assertEquals(1, stores.podcasts.observeEpisodes(FEED).first().size)
         assertNull(stores.podcasts.updatePodcast("https://missing") { it })
@@ -107,17 +110,29 @@ class RoomListeningStoresTest {
     fun `every episode state shape round trips`() = runBlocking {
         val k = key("a")
         val shapes = listOf(
-            EpisodeState(k, 12.5, 100.0, isPlayed = true, dismissedFromAutoplay = true,
+            EpisodeState(
+                k, 12.5, 100.0, isPlayed = true, dismissedFromAutoplay = true,
                 download = DownloadState.Downloading(0.25), preparation = PreparationState.Queued,
-                explicitPreparationRequested = true, automaticPreparationSuppressed = true),
+                explicitPreparationRequested = true, automaticPreparationSuppressed = true
+            ),
             EpisodeState(k, download = DownloadState.Downloading(null), preparation = PreparationState.Preparing),
             EpisodeState(k, download = DownloadState.Downloaded, preparation = PreparationState.CheckingAds),
             EpisodeState(k, download = DownloadState.Failed("http_404"), preparation = PreparationState.Ready),
-            EpisodeState(k, download = DownloadState.Failed(null), preparation = PreparationState.AdCheckDelayed(Instant.ofEpochMilli(99))),
+            EpisodeState(
+                k,
+                download = DownloadState.Failed(null),
+                preparation = PreparationState.AdCheckDelayed(Instant.ofEpochMilli(99))
+            ),
             EpisodeState(k, preparation = PreparationState.AdCheckDelayed(null)),
-            EpisodeState(k, preparation = PreparationState.NeedsAttention(PreparationFailureReason.NoDownloadableAudio)),
+            EpisodeState(
+                k,
+                preparation = PreparationState.NeedsAttention(PreparationFailureReason.NoDownloadableAudio)
+            ),
             EpisodeState(k, preparation = PreparationState.NeedsAttention(PreparationFailureReason.DownloadFailed)),
-            EpisodeState(k, preparation = PreparationState.NeedsAttention(PreparationFailureReason.LocalPreparationFailed)),
+            EpisodeState(
+                k,
+                preparation = PreparationState.NeedsAttention(PreparationFailureReason.LocalPreparationFailed)
+            )
         ) + CloudFailureCategory.entries.map {
             EpisodeState(k, preparation = PreparationState.NeedsAttention(PreparationFailureReason.Cloud(it)))
         }
@@ -142,14 +157,17 @@ class RoomListeningStoresTest {
     @Test
     fun `concurrent state updates do not lose writes`() = runBlocking {
         val k = key("counter")
-        (1..40).map { async(Dispatchers.IO) { stores.states.update(k) { it.copy(positionSeconds = it.positionSeconds + 1) } } }
+        (1..40).map {
+            async(Dispatchers.IO) { stores.states.update(k) { it.copy(positionSeconds = it.positionSeconds + 1) } }
+        }
             .awaitAll()
         assertEquals(40.0, stores.states.state(k).positionSeconds, 0.0)
     }
 
     @Test
     fun `queue stores exactly the ordered list with intents`() = runBlocking {
-        val list = listOf(QueueEntry(key("b")), QueueEntry(key("a"), QueueIntent.REPLAY), QueueEntry(key("a", "https://y")))
+        val list =
+            listOf(QueueEntry(key("b")), QueueEntry(key("a"), QueueIntent.REPLAY), QueueEntry(key("a", "https://y")))
         assertEquals(list, stores.queue.replace(list))
         assertEquals(list, stores.queue.entries())
         assertEquals(list, stores.queue.observeQueue().first())
@@ -164,8 +182,15 @@ class RoomListeningStoresTest {
     @Test
     fun `history upserts per key and null deletes`() = runBlocking {
         val k = key("a")
-        val entry = HistoryEntry(k, "Ep", "Show", Instant.ofEpochMilli(7), "https://x/a.mp3", Instant.ofEpochMilli(9), "run-1")
-        assertEquals(entry, stores.history.update(k) { assertNull(it); entry })
+        val entry =
+            HistoryEntry(k, "Ep", "Show", Instant.ofEpochMilli(7), "https://x/a.mp3", Instant.ofEpochMilli(9), "run-1")
+        assertEquals(
+            entry,
+            stores.history.update(k) {
+                assertNull(it)
+                entry
+            }
+        )
         assertEquals(entry.copy(completedAt = null), stores.history.update(k) { it!!.copy(completedAt = null) })
         assertEquals(listOf(entry.copy(completedAt = null)), stores.history.observeEntries().first())
         assertNull(stores.history.update(k) { null })

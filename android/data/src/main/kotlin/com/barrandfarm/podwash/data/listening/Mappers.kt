@@ -32,7 +32,7 @@ internal fun PodcastEntity.toModel() = Podcast(
     description = description,
     isBinge = isBinge,
     lastHeardAt = lastHeardAt?.toInstant(),
-    cleaningEnabled = cleaningEnabled,
+    cleaningEnabled = cleaningEnabled
 )
 
 /** Applies [podcast] to [existing], keeping the columns the core model does not carry. */
@@ -46,7 +46,7 @@ internal fun Podcast.toEntity(existing: PodcastEntity?, now: Long) = PodcastEnti
     subscribedAt = existing?.subscribedAt ?: now,
     cleaningEnabled = cleaningEnabled,
     isBinge = isBinge,
-    lastHeardAt = lastHeardAt?.toEpochMilli(),
+    lastHeardAt = lastHeardAt?.toEpochMilli()
 )
 
 val EpisodeEntity.key: EpisodeKey get() = EpisodeKey(feedUrl, episodeId)
@@ -59,7 +59,7 @@ internal fun EpisodeEntity.toModel() = Episode(
     audioUrl = audioUrl,
     artworkUrl = artworkUrl,
     showNotes = showNotes,
-    durationSeconds = durationSeconds,
+    durationSeconds = durationSeconds
 )
 
 internal fun Episode.toEntity(existing: EpisodeEntity?, now: Long) = EpisodeEntity(
@@ -74,7 +74,7 @@ internal fun Episode.toEntity(existing: EpisodeEntity?, now: Long) = EpisodeEnti
     enclosureType = existing?.enclosureType,
     durationSeconds = durationSeconds,
     link = existing?.link,
-    firstSeenAt = existing?.firstSeenAt ?: now,
+    firstSeenAt = existing?.firstSeenAt ?: now
 )
 
 internal fun EpisodeStateEntity.toModel(): EpisodeState {
@@ -103,7 +103,7 @@ internal fun EpisodeStateEntity.toModel(): EpisodeState {
         download = download,
         preparation = preparation,
         explicitPreparationRequested = explicitPreparationRequested,
-        automaticPreparationSuppressed = automaticPreparationSuppressed,
+        automaticPreparationSuppressed = automaticPreparationSuppressed
     )
 }
 
@@ -137,7 +137,7 @@ internal fun EpisodeState.toEntity(now: Long): EpisodeStateEntity {
         preparationFailure = (prep as? PreparationState.NeedsAttention)?.reason?.let(::encodeFailure),
         explicitPreparationRequested = explicitPreparationRequested,
         automaticPreparationSuppressed = automaticPreparationSuppressed,
-        updatedAt = now,
+        updatedAt = now
     )
 }
 
@@ -155,16 +155,17 @@ internal fun decodeFailure(raw: String?): PreparationFailureReason? = when {
     raw == "NoDownloadableAudio" -> PreparationFailureReason.NoDownloadableAudio
     raw == "DownloadFailed" -> PreparationFailureReason.DownloadFailed
     raw == "LocalPreparationFailed" -> PreparationFailureReason.LocalPreparationFailed
-    raw.startsWith(CLOUD_PREFIX) -> CloudFailureCategory.entries
-        .firstOrNull { it.rawValue == raw.removePrefix(CLOUD_PREFIX) }
-        ?.let { PreparationFailureReason.Cloud(it) }
-        ?: PreparationFailureReason.LocalPreparationFailed
+    raw.startsWith(CLOUD_PREFIX) ->
+        CloudFailureCategory.entries
+            .firstOrNull { it.rawValue == raw.removePrefix(CLOUD_PREFIX) }
+            ?.let { PreparationFailureReason.Cloud(it) }
+            ?: PreparationFailureReason.LocalPreparationFailed
     else -> PreparationFailureReason.LocalPreparationFailed
 }
 
 internal fun QueueEntryEntity.toModel() = QueueEntry(
     key = EpisodeKey(feedUrl, episodeId),
-    intent = QueueIntent.entries.firstOrNull { it.name == intent } ?: QueueIntent.PLAY,
+    intent = QueueIntent.entries.firstOrNull { it.name == intent } ?: QueueIntent.PLAY
 )
 
 internal fun HistoryEntity.toModel() = HistoryEntry(
@@ -174,7 +175,7 @@ internal fun HistoryEntity.toModel() = HistoryEntry(
     publishedAt = publishedAt.toInstant(),
     audioUrl = audioUrl,
     completedAt = completedAt?.toInstant(),
-    completedRunId = completedRunId,
+    completedRunId = completedRunId
 )
 
 internal fun HistoryEntry.toEntity() = HistoryEntity(
@@ -185,7 +186,7 @@ internal fun HistoryEntry.toEntity() = HistoryEntity(
     publishedAt = publishedAt.toEpochMilli(),
     audioUrl = audioUrl,
     completedAt = completedAt?.toEpochMilli(),
-    completedRunId = completedRunId,
+    completedRunId = completedRunId
 )
 
 internal fun SessionEntity.toModel() = NowPlayingSession(EpisodeKey(feedUrl, episodeId), playbackRunId, isReplay)

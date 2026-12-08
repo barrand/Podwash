@@ -101,8 +101,8 @@ class RssParserTest {
                 <item><title>B</title><link>https://x/b</link>
                   <pubDate>Wed, 15 Jan 2026 08:00:00 +0000</pubDate></item>
                 <item><title>C</title><pubDate>Wed, 15 Jan 2026 08:00:00 +0000</pubDate></item>
-                """,
-            ),
+                """
+            )
         )
         val epochSeconds = Instant.parse("2026-01-15T08:00:00Z").epochSecond
         assertEquals(listOf("guid-a", "https://x/b", "C|$epochSeconds"), parsed.episodes.map { it.id })
@@ -125,7 +125,7 @@ class RssParserTest {
             "Wed, 15 Jan 2026 08:00:00 PST" to "2026-01-15T16:00:00Z",
             "Wed, 15 Jan 2026 08:00 +0000" to "2026-01-15T08:00:00Z",
             "2026-01-15T08:00:00Z" to "2026-01-15T08:00:00Z",
-            "2026-01-15T08:00:00.000+01:00" to "2026-01-15T07:00:00Z",
+            "2026-01-15T08:00:00.000+01:00" to "2026-01-15T07:00:00Z"
         )
         for ((raw, iso) in cases) {
             assertEquals(raw, Instant.parse(iso).toEpochMilli(), RssDates.parse(raw))
@@ -140,8 +140,8 @@ class RssParserTest {
                 """
                 <item><title>Dated</title><guid>1</guid><dc:date>2026-01-15T08:00:00Z</dc:date></item>
                 <item><title>Undated</title><guid>2</guid></item>
-                """,
-            ),
+                """
+            )
         )
         assertEquals(Instant.parse("2026-01-15T08:00:00Z").toEpochMilli(), parsed.episodes[0].pubDateEpochMs)
         assertNull(parsed.episodes[1].pubDateEpochMs)
@@ -156,7 +156,7 @@ class RssParserTest {
     @Test
     fun `nested image title does not replace the channel title`() {
         val parsed = parse(
-            feed(items = "", channelExtra = "<image><url>https://x/art.png</url><title>Logo</title></image>"),
+            feed(items = "", channelExtra = "<image><url>https://x/art.png</url><title>Logo</title></image>")
         )
         assertEquals("Show", parsed.title)
         assertEquals("https://x/art.png", parsed.artworkUrl)
@@ -171,8 +171,8 @@ class RssParserTest {
                     <image><url>https://x/rss.png</url></image>
                     <itunes:image href="https://x/itunes.png"/>
                     <itunes:summary>Summary text</itunes:summary>
-                """,
-            ),
+                """
+            )
         )
         assertEquals("https://x/itunes.png", parsed.artworkUrl)
         assertEquals("Summary text", parsed.description)
@@ -189,8 +189,8 @@ class RssParserTest {
                   <itunes:duration>1:02:03</itunes:duration></item>
                 <item><title>Two</title><guid>2</guid><itunes:duration>754</itunes:duration></item>
                 <item><title>Three</title><guid>3</guid><itunes:duration>12:34</itunes:duration></item>
-                """,
-            ),
+                """
+            )
         )
         assertEquals("Tom & Jerry — Live", parsed.episodes[0].title)
         assertEquals("<p>long &amp; rich</p>", parsed.episodes[0].showNotes)
@@ -199,7 +199,8 @@ class RssParserTest {
 
     @Test
     fun `duplicate guids within one feed keep the first occurrence`() {
-        val parsed = parse(feed("<item><title>A</title><guid>1</guid></item><item><title>B</title><guid>1</guid></item>"))
+        val parsed =
+            parse(feed("<item><title>A</title><guid>1</guid></item><item><title>B</title><guid>1</guid></item>"))
         assertEquals(listOf("A"), parsed.episodes.map { it.title })
     }
 

@@ -16,10 +16,10 @@ import androidx.room.migration.Migration
         SessionEntity::class,
         AnalysisJobEntity::class,
         DownloadEntity::class,
-        FeedRefreshStateEntity::class,
+        FeedRefreshStateEntity::class
     ],
     version = PodWashDatabase.VERSION,
-    exportSchema = true,
+    exportSchema = true
 )
 abstract class PodWashDatabase : RoomDatabase() {
     abstract fun podcasts(): PodcastDao

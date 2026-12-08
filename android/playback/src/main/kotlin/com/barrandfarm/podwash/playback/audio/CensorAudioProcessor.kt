@@ -56,8 +56,7 @@ class CensorAudioProcessor : BaseAudioProcessor() {
         plansByMediaId = plans.toMap()
     }
 
-    private fun currentPlan(): CensorPlan =
-        streamMediaId?.let { plansByMediaId[it] } ?: plan
+    private fun currentPlan(): CensorPlan = streamMediaId?.let { plansByMediaId[it] } ?: plan
 
     private var anchorUs: Long = 0
     private var framesSinceAnchor: Long = 0
@@ -91,7 +90,7 @@ class CensorAudioProcessor : BaseAudioProcessor() {
             sampleRate = format.sampleRate,
             anchorUs = anchorUs,
             firstFrame = framesSinceAnchor,
-            plan = currentPlan(),
+            plan = currentPlan()
         )
         framesSinceAnchor += frames
         output.flip()

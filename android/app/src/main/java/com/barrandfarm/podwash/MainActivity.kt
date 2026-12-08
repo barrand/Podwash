@@ -23,7 +23,11 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Process-wide so state survives configuration changes. */
         val sources: UiSources by lazy {
-            FakePodWash(settings = com.barrandfarm.podwash.ui.data.fake.PreviewData.settings.copy(buildId = BuildConfigInfo.buildId)).asUiSources()
+            FakePodWash(
+                settings = com.barrandfarm.podwash.ui.data.fake.PreviewData.settings.copy(
+                    buildId = BuildConfigInfo.buildId
+                )
+            ).asUiSources()
         }
     }
 }

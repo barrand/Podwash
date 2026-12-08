@@ -14,12 +14,10 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
-import com.barrandfarm.podwash.data.FakeClock
-import com.barrandfarm.podwash.data.Fixtures
 import com.barrandfarm.podwash.core.model.DownloadState
 import com.barrandfarm.podwash.data.FEED
-import com.barrandfarm.podwash.data.key
-import com.barrandfarm.podwash.data.listening.RoomEpisodeStateRepository
+import com.barrandfarm.podwash.data.FakeClock
+import com.barrandfarm.podwash.data.Fixtures
 import com.barrandfarm.podwash.data.db.DownloadStatus
 import com.barrandfarm.podwash.data.db.EpisodeEntity
 import com.barrandfarm.podwash.data.episode
@@ -27,6 +25,8 @@ import com.barrandfarm.podwash.data.feed.FeedFetchResult
 import com.barrandfarm.podwash.data.feed.FeedValidators
 import com.barrandfarm.podwash.data.feed.RoomFeedRepository
 import com.barrandfarm.podwash.data.inMemoryDatabase
+import com.barrandfarm.podwash.data.key
+import com.barrandfarm.podwash.data.listening.RoomEpisodeStateRepository
 import com.barrandfarm.podwash.data.podcast
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -60,7 +60,11 @@ class DownloadWorkTest {
     private lateinit var repo: WorkManagerDownloadRepository
 
     private val factory = object : WorkerFactory() {
-        override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
+        override fun createWorker(
+            appContext: Context,
+            workerClassName: String,
+            workerParameters: WorkerParameters
+        ): ListenableWorker =
             EpisodeDownloadWorker(appContext, workerParameters, db, downloader, states, clock, maxAttempts = 2)
     }
 
@@ -164,7 +168,9 @@ class DownloadWorkTest {
         repo.cancel(key("a"))
         assertNull(db.downloads().get(FEED, "a"))
         assertTrue(dir.list()!!.isEmpty())
-        val info = workManager.getWorkInfosForUniqueWork(WorkManagerDownloadRepository.workName(key("a"))).get().single()
+        val info = workManager.getWorkInfosForUniqueWork(
+            WorkManagerDownloadRepository.workName(key("a"))
+        ).get().single()
         assertEquals(WorkInfo.State.CANCELLED, info.state)
     }
 
@@ -193,7 +199,12 @@ class DownloadWorkTest {
         server.enqueue(MockResponse().setResponseCode(503))
         fun worker(attempt: Int) = TestListenableWorkerBuilder<EpisodeDownloadWorker>(context)
             .setWorkerFactory(factory)
-            .setInputData(workDataOf(EpisodeDownloadWorker.KEY_FEED_URL to FEED, EpisodeDownloadWorker.KEY_EPISODE_ID to "a"))
+            .setInputData(
+                workDataOf(
+                    EpisodeDownloadWorker.KEY_FEED_URL to FEED,
+                    EpisodeDownloadWorker.KEY_EPISODE_ID to "a"
+                )
+            )
             .setRunAttemptCount(attempt)
             .build()
 
@@ -225,7 +236,7 @@ class DownloadWorkTest {
             db,
             fetcher = { _, _ -> FeedFetchResult.NotModified(FeedValidators()) },
             clock = clock,
-            removalListener = repo,
+            removalListener = repo
         )
         feeds.unsubscribe(FEED)
         assertFalse(file.exists())

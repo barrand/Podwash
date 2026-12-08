@@ -31,7 +31,7 @@ import kotlinx.coroutines.sync.withLock
 class QueueAdvancer(
     private val stores: ListeningStores,
     private val clock: Clock = Clock.SYSTEM,
-    private val newRunId: () -> String = { UUID.randomUUID().toString() },
+    private val newRunId: () -> String = { UUID.randomUUID().toString() }
 ) {
     private val lock = Mutex()
 
@@ -58,11 +58,15 @@ class QueueAdvancer(
      * Smart Autoplay prediction, independent of the Smart Autoplay setting (automatic
      * preparation may still use it). Never includes [currentKey] or [excluding].
      */
-    suspend fun forecast(currentKey: EpisodeKey?, excluding: Set<EpisodeKey>, count: Int = SmartOrderEngine.FORECAST_COUNT): List<ComingUpItem> {
+    suspend fun forecast(
+        currentKey: EpisodeKey?,
+        excluding: Set<EpisodeKey>,
+        count: Int = SmartOrderEngine.FORECAST_COUNT
+    ): List<ComingUpItem> {
         val shows = SmartOrderShow.build(
             stores.podcasts.observePodcasts().first(),
             stores.podcasts.observeAllEpisodes().first(),
-            stores.states.observeStates().first(),
+            stores.states.observeStates().first()
         )
         return SmartOrderEngine(activeBingeFeedUrl).peek(count, shows, currentKey, excluding)
     }
@@ -97,25 +101,29 @@ class QueueAdvancer(
      * [AdvanceDecision.Stale]. Repeating a run's callback (e.g. relaunch while Waiting)
      * records nothing again and only resolves the handoff.
      */
-    suspend fun onPlaybackEnded(key: EpisodeKey, durationSeconds: Double?, runId: String): AdvanceDecision = lock.withLock {
-        val session = stores.session.session()
-        if (runId == leftRunId) return@withLock AdvanceDecision.Stale
-        if (session != null && (session.key != key || (session.playbackRunId != null && session.playbackRunId != runId))) {
-            return@withLock AdvanceDecision.Stale
-        }
-        stores.transactions.inTransaction {
-            if (stores.history.entry(key)?.completedRunId != runId) {
-                stores.states.update(key) { it.completed(durationSeconds) }
-                val (episode, showTitle) = displaySource(key)
-                if (episode != null) {
-                    stores.history.update(key) { existing ->
-                        ListeningHistory.recordCompletion(existing, episode, showTitle, runId, clock.now()) ?: existing
+    suspend fun onPlaybackEnded(key: EpisodeKey, durationSeconds: Double?, runId: String): AdvanceDecision =
+        lock.withLock {
+            val session = stores.session.session()
+            if (runId == leftRunId) return@withLock AdvanceDecision.Stale
+            if (session != null &&
+                (session.key != key || (session.playbackRunId != null && session.playbackRunId != runId))
+            ) {
+                return@withLock AdvanceDecision.Stale
+            }
+            stores.transactions.inTransaction {
+                if (stores.history.entry(key)?.completedRunId != runId) {
+                    stores.states.update(key) { it.completed(durationSeconds) }
+                    val (episode, showTitle) = displaySource(key)
+                    if (episode != null) {
+                        stores.history.update(key) { existing ->
+                            ListeningHistory.recordCompletion(existing, episode, showTitle, runId, clock.now())
+                                ?: existing
+                        }
                     }
                 }
             }
+            advanceFrom(key)
         }
-        advanceFrom(key)
-    }
 
     /**
      * Listener pressed Next: keep the outgoing episode's position (it stays unplayed and
@@ -176,14 +184,16 @@ class QueueAdvancer(
         key: EpisodeKey,
         intent: QueueIntent = QueueIntent.PLAY,
         interruptedPositionSeconds: Double? = null,
-        runId: String = newRunId(),
+        runId: String = newRunId()
     ): NowPlayingSession = lock.withLock {
         val session = stores.transactions.inTransaction {
             val current = stores.session.session()
             if (current != null && current.key == key && intent == QueueIntent.PLAY) return@inTransaction current
             val interrupted = current?.key?.takeIf { it != key }
             if (interrupted != null && interruptedPositionSeconds != null) {
-                stores.states.update(interrupted) { it.copy(positionSeconds = interruptedPositionSeconds.coerceAtLeast(0.0)) }
+                stores.states.update(interrupted) {
+                    it.copy(positionSeconds = interruptedPositionSeconds.coerceAtLeast(0.0))
+                }
             }
             val keepInterrupted = interrupted?.takeIf { !stores.states.state(it).isPlayed }
             stores.queue.update { ManualQueue.interruptFor(it, key, keepInterrupted) }

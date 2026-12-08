@@ -69,8 +69,14 @@ class PresentationTest {
     fun menuOmitsInapplicableActionsAndOrdersQueueFirst() {
         val ready = episode(Readiness.ReadyOffline).copy(hasLocalAudio = true, hasTranscript = true, inUpNext = true)
         assertEquals(
-            listOf(MenuAction.PlayNext, MenuAction.RemoveFromUpNext, MenuAction.ViewTranscript, MenuAction.MarkPlayed, MenuAction.RemoveDownload),
-            menuActions(ready, RowContext.Library),
+            listOf(
+                MenuAction.PlayNext,
+                MenuAction.RemoveFromUpNext,
+                MenuAction.ViewTranscript,
+                MenuAction.MarkPlayed,
+                MenuAction.RemoveDownload
+            ),
+            menuActions(ready, RowContext.Library)
         )
         val played = ready.copy(isPlayed = true, inUpNext = false)
         assertFalse(MenuAction.MarkPlayed in menuActions(played, RowContext.Library))
@@ -137,9 +143,9 @@ class PresentationTest {
                 HistoryEntry(a, today.minusDays(3)),
                 HistoryEntry(a, today),
                 HistoryEntry(sameIdOtherFeed, today.minusDays(1)),
-                HistoryEntry(b, null),
+                HistoryEntry(b, null)
             ),
-            today,
+            today
         )
         assertEquals(listOf("Today", "Yesterday", "Previously marked played"), sections.map { it.title })
         assertEquals(listOf(a), sections[0].episodes)

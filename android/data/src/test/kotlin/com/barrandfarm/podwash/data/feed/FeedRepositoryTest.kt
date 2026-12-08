@@ -1,15 +1,15 @@
 package com.barrandfarm.podwash.data.feed
 
-import com.barrandfarm.podwash.data.FakeClock
-import com.barrandfarm.podwash.data.Fixtures
 import com.barrandfarm.podwash.core.model.QueueEntry
 import com.barrandfarm.podwash.core.repository.replace
-import com.barrandfarm.podwash.data.key
-import com.barrandfarm.podwash.data.listening.RoomEpisodeStateRepository
-import com.barrandfarm.podwash.data.listening.RoomQueueRepository
+import com.barrandfarm.podwash.data.FakeClock
+import com.barrandfarm.podwash.data.Fixtures
 import com.barrandfarm.podwash.data.db.FeedRefreshFailure
 import com.barrandfarm.podwash.data.inMemoryDatabase
 import com.barrandfarm.podwash.data.itunes.PodcastSearchResult
+import com.barrandfarm.podwash.data.key
+import com.barrandfarm.podwash.data.listening.RoomEpisodeStateRepository
+import com.barrandfarm.podwash.data.listening.RoomQueueRepository
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
@@ -39,7 +39,7 @@ class FeedRepositoryTest {
         fetcher = fetcher,
         clock = clock,
         removalListener = { removed += it },
-        fetchTimeoutMs = 2_000,
+        fetchTimeoutMs = 2_000
     )
     private val state = RoomEpisodeStateRepository(db, clock)
 
@@ -96,7 +96,12 @@ class FeedRepositoryTest {
         fetcher.body(betaUrl, Fixtures.bytes("itunes/second_feed.xml"))
         val podcast = repo.subscribe(
             betaUrl,
-            PodcastSearchResult(10002, "Fixture Popular Beta", betaUrl, "https://fixture.podwash.tests/artwork/beta.png"),
+            PodcastSearchResult(
+                10002,
+                "Fixture Popular Beta",
+                betaUrl,
+                "https://fixture.podwash.tests/artwork/beta.png"
+            )
         )
         assertEquals("Fixture Popular Beta", podcast.title)
         assertEquals("https://fixture.podwash.tests/artwork/beta.png", podcast.artworkUrl)
@@ -231,7 +236,10 @@ class FeedRepositoryTest {
     fun `slow feeds time out`() = runBlocking {
         fetcher.body(sampleUrl, feedXml("a" to "A"))
         repo.subscribe(sampleUrl)
-        fetcher.responses[sampleUrl] = { delay(10_000); error("unreachable") }
+        fetcher.responses[sampleUrl] = {
+            delay(10_000)
+            error("unreachable")
+        }
         val outcome = repo.refresh(sampleUrl, force = true)
         assertEquals(FeedRefreshFailure.Timeout, outcome.failure)
     }
@@ -254,24 +262,25 @@ class FeedRepositoryTest {
     }
 
     @Test
-    fun `unsubscribe removes the show and listener rows, keeps other feeds, and later refreshes skip it`() = runBlocking {
-        fetcher.body(sampleUrl, feedXml("a" to "A", "b" to "B"))
-        fetcher.body(betaUrl, feedXml("a" to "Other A"))
-        repo.subscribe(sampleUrl)
-        repo.subscribe(betaUrl)
-        state.update(key("a", sampleUrl)) { it.copy(isPlayed = true) }
-        state.update(key("a", betaUrl)) { it.copy(isPlayed = true) }
-        RoomQueueRepository(db).replace(listOf(QueueEntry(key("a", sampleUrl)), QueueEntry(key("a", betaUrl))))
+    fun `unsubscribe removes the show and listener rows, keeps other feeds, and later refreshes skip it`() =
+        runBlocking {
+            fetcher.body(sampleUrl, feedXml("a" to "A", "b" to "B"))
+            fetcher.body(betaUrl, feedXml("a" to "Other A"))
+            repo.subscribe(sampleUrl)
+            repo.subscribe(betaUrl)
+            state.update(key("a", sampleUrl)) { it.copy(isPlayed = true) }
+            state.update(key("a", betaUrl)) { it.copy(isPlayed = true) }
+            RoomQueueRepository(db).replace(listOf(QueueEntry(key("a", sampleUrl)), QueueEntry(key("a", betaUrl))))
 
-        repo.unsubscribe(sampleUrl)
+            repo.unsubscribe(sampleUrl)
 
-        assertEquals(listOf(sampleUrl), removed)
-        assertEquals(listOf(betaUrl), repo.observeSubscriptions().first().map { it.feedUrl })
-        assertNull(db.episodes().get(sampleUrl, "a"))
-        assertFalse(state.state(key("a", sampleUrl)).isPlayed)
-        assertTrue(state.state(key("a", betaUrl)).isPlayed)
-        assertEquals(listOf(QueueEntry(key("a", betaUrl))), RoomQueueRepository(db).entries())
-        assertEquals(FeedRefreshResult.Skipped, repo.refresh(sampleUrl, force = true).result)
-        assertFalse(repo.refreshAll(force = true).outcomes.containsKey(sampleUrl))
-    }
+            assertEquals(listOf(sampleUrl), removed)
+            assertEquals(listOf(betaUrl), repo.observeSubscriptions().first().map { it.feedUrl })
+            assertNull(db.episodes().get(sampleUrl, "a"))
+            assertFalse(state.state(key("a", sampleUrl)).isPlayed)
+            assertTrue(state.state(key("a", betaUrl)).isPlayed)
+            assertEquals(listOf(QueueEntry(key("a", betaUrl))), RoomQueueRepository(db).entries())
+            assertEquals(FeedRefreshResult.Skipped, repo.refresh(sampleUrl, force = true).result)
+            assertFalse(repo.refreshAll(force = true).outcomes.containsKey(sampleUrl))
+        }
 }

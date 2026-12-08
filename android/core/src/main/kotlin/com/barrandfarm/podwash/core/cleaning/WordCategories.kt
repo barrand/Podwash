@@ -50,7 +50,7 @@ object WordCategories {
             "damnation",
             "damnit",
             "d@mn",
-            "d4mn",
+            "d4mn"
         ),
         F_WORD to listOf(
             "clusterfuck",
@@ -123,7 +123,7 @@ object WordCategories {
             "phuck",
             "phucked",
             "phucker",
-            "phucking",
+            "phucking"
         ),
         GODS_NAME to listOf(
             "christ",
@@ -142,7 +142,7 @@ object WordCategories {
             "g0ddammit",
             "godd@mn",
             "j3sus",
-            "j3suschrist",
+            "j3suschrist"
         ),
         OTHER_PROFANITY to listOf(
             "ass",
@@ -239,7 +239,7 @@ object WordCategories {
             "d1ckhead",
             "d1cks",
             "d*ck",
-            "d*ckhead",
+            "d*ckhead"
         ),
         RACIAL_SLURS to listOf(
             "chink",
@@ -264,7 +264,7 @@ object WordCategories {
             "n1ggers",
             "sp1c",
             "sp1cs",
-            "sp*c",
+            "sp*c"
         ),
         S_WORD to listOf(
             "apeshit",
@@ -335,7 +335,7 @@ object WordCategories {
             "sh1thead",
             "sh1thole",
             "sh1ts",
-            "sh1tty",
-        ),
+            "sh1tty"
+        )
     )
 }

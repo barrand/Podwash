@@ -13,28 +13,36 @@ import java.time.Duration
 enum class PreparationOrigin {
     /** A History replay the listener confirmed. */
     REPLAY,
+
     /** Explicit Download / Add & Prepare; may use cellular; not limited to the window. */
     EXPLICIT,
+
     /** Manual Up Next inside the two-choice automatic window. */
     MANUAL_WINDOW,
+
     /** Smart Autoplay prediction filling the two-choice window. */
-    AUTOMATIC,
+    AUTOMATIC
 }
 
 /** What the scheduler should do for one planned episode now. */
 enum class PreparationAction {
     /** Ready offline: nothing to do. */
     NONE,
+
     /** Transfer the audio now. */
     DOWNLOAD,
+
     /** Automatic transfer held until Wi-Fi on an unconstrained connection. */
     WAIT_FOR_WIFI,
+
     /** Audio is local: run analysis (local work needs no Wi-Fi). */
     ANALYZE,
+
     /** In flight, or delayed by automatic ad-check backoff: leave it alone. */
     IN_PROGRESS,
+
     /** Terminal failure: only a listener Retry restarts it. */
-    NEEDS_ATTENTION,
+    NEEDS_ATTENTION
 }
 
 data class PreparationRequest(val key: EpisodeKey, val origin: PreparationOrigin, val action: PreparationAction)
@@ -45,7 +53,7 @@ data class NetworkConditions(
     /** Wi-Fi (or other unmetered) transport. */
     val unmetered: Boolean,
     /** Data Saver / Low Data Mode or a constrained link. */
-    val constrained: Boolean = false,
+    val constrained: Boolean = false
 ) {
     val allowsAutomaticTransfers: Boolean get() = connected && unmetered && !constrained
 
@@ -100,7 +108,9 @@ object PreparationPlanner {
         network: NetworkConditions,
         replayKey: EpisodeKey? = null,
         /** Explicit requests in request order; defaults to every state flagged explicit. */
-        explicit: List<EpisodeKey> = states.values.filter { it.explicitPreparationRequested }.map { it.key }.sortedBy { it.toString() },
+        explicit: List<EpisodeKey> = states.values.filter {
+            it.explicitPreparationRequested
+        }.map { it.key }.sortedBy { it.toString() }
     ): PreparationPlan {
         fun state(k: EpisodeKey) = states[k] ?: EpisodeState.initial(k)
         val suppressed = states.values.filter { it.automaticPreparationSuppressed }.map { it.key }.toSet()
@@ -108,36 +118,70 @@ object PreparationPlanner {
         val window = if (automaticPreparationEnabled) {
             UpcomingSelectionPolicy.select(currentKey, manualQueue, predictions, true, suppressed)
                 .take(UpcomingSelectionPolicy.READY_TARGET)
-        } else emptyList()
+        } else {
+            emptyList()
+        }
 
         val ordered = buildList {
             replayKey?.let { add(it to PreparationOrigin.REPLAY) }
             explicit.forEach { add(it to PreparationOrigin.EXPLICIT) }
             window.forEach {
-                add(it.key to if (it.origin == UpcomingOrigin.MANUAL) PreparationOrigin.MANUAL_WINDOW else PreparationOrigin.AUTOMATIC)
+                add(
+                    it.key to
+                        if (it.origin ==
+                            UpcomingOrigin.MANUAL
+                        ) {
+                            PreparationOrigin.MANUAL_WINDOW
+                        } else {
+                            PreparationOrigin.AUTOMATIC
+                        }
+                )
             }
         }
         val seen = HashSet<EpisodeKey>()
         val requests = ordered.filter { seen.add(it.first) }.map { (k, origin) ->
-            PreparationRequest(k, origin, action(state(k), origin, network, forceFresh = origin == PreparationOrigin.REPLAY && k == replayKey))
+            PreparationRequest(
+                k,
+                origin,
+                action(
+                    state(k),
+                    origin,
+                    network,
+                    forceFresh =
+                    origin == PreparationOrigin.REPLAY && k == replayKey
+                )
+            )
         }
         // Suppression lasts while the episode would still be an automatic pick; once it
         // leaves the (unsuppressed) window it ends, so a later prediction may prepare it.
         val wouldPick = if (automaticPreparationEnabled) {
             UpcomingSelectionPolicy.select(currentKey, manualQueue, predictions, true)
                 .filter { it.origin == UpcomingOrigin.AUTOMATIC }.map { it.key }.toSet()
-        } else emptySet()
+        } else {
+            emptySet()
+        }
         return PreparationPlan(requests, clearSuppression = suppressed - wouldPick)
     }
 
     /** What to do now for one episode. */
-    fun action(state: EpisodeState, origin: PreparationOrigin, network: NetworkConditions, forceFresh: Boolean = false): PreparationAction {
+    fun action(
+        state: EpisodeState,
+        origin: PreparationOrigin,
+        network: NetworkConditions,
+        forceFresh: Boolean = false
+    ): PreparationAction {
         if (!forceFresh && EpisodeReadinessResolver.isReadyOffline(state)) return PreparationAction.NONE
         return when (val prep = state.preparation) {
             is PreparationState.NeedsAttention -> PreparationAction.NEEDS_ATTENTION
             PreparationState.Preparing, PreparationState.CheckingAds, is PreparationState.AdCheckDelayed -> PreparationAction.IN_PROGRESS
             else -> when (state.download) {
-                DownloadState.Downloaded -> if (prep == PreparationState.Ready && !forceFresh) PreparationAction.NONE else PreparationAction.ANALYZE
+                DownloadState.Downloaded -> if (prep == PreparationState.Ready &&
+                    !forceFresh
+                ) {
+                    PreparationAction.NONE
+                } else {
+                    PreparationAction.ANALYZE
+                }
                 is DownloadState.Downloading -> PreparationAction.IN_PROGRESS
                 DownloadState.NotDownloaded, is DownloadState.Failed -> when {
                     origin == PreparationOrigin.REPLAY || origin == PreparationOrigin.EXPLICIT ->
@@ -160,36 +204,50 @@ data class PreparationRecovery(
     /** Play Original Audio: the verified local file, without cleaning or ad skipping. */
     val allowsOriginalPlayback: Boolean,
     /** Done / dismiss never changes the job. Always available. */
-    val allowsDismiss: Boolean = true,
+    val allowsDismiss: Boolean = true
 )
 
 /** Failure recovery mapping (docs/plans/preparation-failure-recovery.md). */
 object PreparationRecoveryPolicy {
-    fun recovery(reason: PreparationFailureReason, hasVerifiedLocalAudio: Boolean): PreparationRecovery = when (reason) {
-        PreparationFailureReason.NoDownloadableAudio -> PreparationRecovery(
-            "Audio unavailable",
-            "The publisher did not provide downloadable audio for this episode, so PodWash can’t prepare it.",
-            "PW-PREP-NO-AUDIO", allowsRetry = false, allowsOriginalPlayback = false,
-        )
-        PreparationFailureReason.DownloadFailed -> PreparationRecovery(
-            "Download failed",
-            "PodWash couldn’t download the episode. Check your connection and try again.",
-            "PW-PREP-DOWNLOAD", allowsRetry = true, allowsOriginalPlayback = false,
-        )
-        PreparationFailureReason.LocalPreparationFailed -> PreparationRecovery(
-            "Local preparation failed",
-            "The episode downloaded, but PodWash couldn’t finish preparing clean playback.",
-            "PW-PREP-LOCAL", allowsRetry = true, allowsOriginalPlayback = hasVerifiedLocalAudio,
-        )
-        is PreparationFailureReason.Cloud -> PreparationRecovery(
-            "Ad check failed",
-            "The episode downloaded, but the ad check couldn’t finish. You can try again or play the original audio.",
-            "PW-PREP-CLOUD-${diagnosticComponent(reason.category)}", allowsRetry = true, allowsOriginalPlayback = hasVerifiedLocalAudio,
-        )
-    }
+    fun recovery(reason: PreparationFailureReason, hasVerifiedLocalAudio: Boolean): PreparationRecovery =
+        when (reason) {
+            PreparationFailureReason.NoDownloadableAudio -> PreparationRecovery(
+                "Audio unavailable",
+                "The publisher did not provide downloadable audio for this episode, so PodWash can’t prepare it.",
+                "PW-PREP-NO-AUDIO",
+                allowsRetry = false,
+                allowsOriginalPlayback = false
+            )
+            PreparationFailureReason.DownloadFailed -> PreparationRecovery(
+                "Download failed",
+                "PodWash couldn’t download the episode. Check your connection and try again.",
+                "PW-PREP-DOWNLOAD",
+                allowsRetry = true,
+                allowsOriginalPlayback = false
+            )
+            PreparationFailureReason.LocalPreparationFailed -> PreparationRecovery(
+                "Local preparation failed",
+                "The episode downloaded, but PodWash couldn’t finish preparing clean playback.",
+                "PW-PREP-LOCAL",
+                allowsRetry = true,
+                allowsOriginalPlayback = hasVerifiedLocalAudio
+            )
+            is PreparationFailureReason.Cloud -> PreparationRecovery(
+                "Ad check failed",
+                "The episode downloaded, but the ad check couldn’t finish. You can try again or play the original audio.",
+                "PW-PREP-CLOUD-${diagnosticComponent(reason.category)}",
+                allowsRetry = true,
+                allowsOriginalPlayback = hasVerifiedLocalAudio
+            )
+        }
 
     fun recovery(state: EpisodeState): PreparationRecovery? =
-        (state.preparation as? PreparationState.NeedsAttention)?.let { recovery(it.reason, state.download == DownloadState.Downloaded) }
+        (state.preparation as? PreparationState.NeedsAttention)?.let {
+            recovery(
+                it.reason,
+                state.download == DownloadState.Downloaded
+            )
+        }
 
     /** `invalidResponse` → `INVALID-RESPONSE`. */
     fun diagnosticComponent(category: CloudFailureCategory): String = buildString {
@@ -220,6 +278,9 @@ object PreparationRecoveryPolicy {
 
     /** A cloud failure becomes `AdCheckDelayed` (transient) or `NeedsAttention` (terminal). */
     fun cloudFailureState(category: CloudFailureCategory, retryAt: java.time.Instant?): PreparationState =
-        if (category.isRetryableAutomatically) PreparationState.AdCheckDelayed(retryAt)
-        else PreparationState.NeedsAttention(PreparationFailureReason.Cloud(category))
+        if (category.isRetryableAutomatically) {
+            PreparationState.AdCheckDelayed(retryAt)
+        } else {
+            PreparationState.NeedsAttention(PreparationFailureReason.Cloud(category))
+        }
 }

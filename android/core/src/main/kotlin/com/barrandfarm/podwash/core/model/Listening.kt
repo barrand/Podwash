@@ -6,8 +6,9 @@ import java.time.Instant
 enum class QueueIntent {
     /** Ordinary entry: resumes from its saved position. */
     PLAY,
+
     /** Explicit replay (History "Play Next"): starts at zero once playback accepts it. */
-    REPLAY,
+    REPLAY
 }
 
 /** One manual Up Next row. A queue holds each [EpisodeKey] at most once. */
@@ -26,7 +27,7 @@ data class HistoryEntry(
     /** Latest completion. `null` = imported "Previously marked played" with no known date. */
     val completedAt: Instant? = null,
     /** Playback run (or Mark Played action) that produced [completedAt]; dedupes end callbacks. */
-    val completedRunId: String? = null,
+    val completedRunId: String? = null
 )
 
 /**
@@ -38,7 +39,7 @@ data class NowPlayingSession(
     /** Identity of the playback run, so a restored ended session is never dated twice. */
     val playbackRunId: String? = null,
     /** True when the session was started as an explicit replay (History / queued replay). */
-    val isReplay: Boolean = false,
+    val isReplay: Boolean = false
 )
 
 /** Listener preferences the queue rules read. */
@@ -46,5 +47,5 @@ data class ListeningSettings(
     /** Smart Autoplay: advance into predicted episodes when Up Next is empty or unready. */
     val smartAutoplayEnabled: Boolean = true,
     /** "Keep episodes ready automatically": prepare the next two choices (Wi-Fi only for transfers). */
-    val automaticPreparationEnabled: Boolean = true,
+    val automaticPreparationEnabled: Boolean = true
 )

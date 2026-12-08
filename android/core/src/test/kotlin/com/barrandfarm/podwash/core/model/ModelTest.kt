@@ -63,7 +63,7 @@ class ModelTest {
         assertEquals(EpisodeReadiness.Downloading(0.5), r.resolve(base.copy(download = DownloadState.Downloading(0.5))))
         assertEquals(
             EpisodeReadiness.NeedsAttention(PreparationFailureReason.DownloadFailed),
-            r.resolve(base.copy(download = DownloadState.Failed("x"))),
+            r.resolve(base.copy(download = DownloadState.Failed("x")))
         )
         val local = base.copy(download = DownloadState.Downloaded)
         assertEquals(EpisodeReadiness.DownloadedNotPrepared, r.resolve(local))

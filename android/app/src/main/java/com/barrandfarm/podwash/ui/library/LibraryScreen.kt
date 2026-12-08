@@ -57,7 +57,7 @@ fun LibraryScreen(
     onRefresh: () -> Unit,
     onUnsubscribe: (Show) -> Unit,
     modifier: Modifier = Modifier,
-    selectedFeedUrl: String? = null,
+    selectedFeedUrl: String? = null
 ) {
     var confirm by remember { mutableStateOf<Show?>(null) }
     PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
@@ -67,7 +67,9 @@ fun LibraryScreen(
                     headlineContent = { Text("History") },
                     leadingContent = { Icon(Icons.Filled.History, contentDescription = null) },
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                    modifier = Modifier.clickable(onClick = onOpenHistory).heightIn(min = 56.dp).testTag("libraryHistory"),
+                    modifier = Modifier.clickable(
+                        onClick = onOpenHistory
+                    ).heightIn(min = 56.dp).testTag("libraryHistory")
                 )
                 HorizontalDivider()
             }
@@ -79,7 +81,7 @@ fun LibraryScreen(
                         icon = Icons.Outlined.LibraryMusic,
                         actionLabel = "Discover podcasts",
                         onAction = onDiscover,
-                        modifier = Modifier.testTag("libraryEmptyState"),
+                        modifier = Modifier.testTag("libraryEmptyState")
                     )
                 }
             }
@@ -88,10 +90,17 @@ fun LibraryScreen(
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(16.dp)
                     ) {
-                        Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Some shows couldn’t update", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Row(
+                            Modifier.padding(start = 16.dp, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Some shows couldn’t update",
+                                Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
                             TextButton(onClick = onRefresh, modifier = Modifier.heightIn(min = 48.dp)) { Text("Retry") }
                         }
                     }
@@ -102,13 +111,16 @@ fun LibraryScreen(
                     show = show,
                     selected = show.feedUrl == selectedFeedUrl,
                     onClick = { onOpenShow(show) },
-                    onUnsubscribe = { confirm = show },
+                    onUnsubscribe = { confirm = show }
                 )
             }
         }
     }
     confirm?.let { show ->
-        UnsubscribeDialog(show.title, onConfirm = { confirm = null; onUnsubscribe(show) }, onDismiss = { confirm = null })
+        UnsubscribeDialog(show.title, onConfirm = {
+            confirm = null
+            onUnsubscribe(show)
+        }, onDismiss = { confirm = null })
     }
 }
 
@@ -117,30 +129,64 @@ private fun SubscriptionRow(show: Show, selected: Boolean, onClick: () -> Unit, 
     var menu by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(show.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = if (show.author.isNotBlank()) ({ Text(show.author, maxLines = 1, overflow = TextOverflow.Ellipsis) }) else null,
+        supportingContent = if (show.author.isNotBlank()) {
+            (
+                {
+                    Text(show.author, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                )
+        } else {
+            null
+        },
         leadingContent = {
-            Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.size(48.dp)) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.size(48.dp)
+            ) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Mic, contentDescription = null) }
             }
         },
         trailingContent = {
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp).semantics { contentDescription = "Podcast actions for ${show.title}" }) {
+                IconButton(
+                    onClick = { menu = true },
+                    modifier = Modifier.size(48.dp).semantics {
+                        contentDescription =
+                            "Podcast actions for ${show.title}"
+                    }
+                ) {
                     Icon(Icons.Outlined.MoreVert, contentDescription = null)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text("Unsubscribe", color = MaterialTheme.colorScheme.error) },
-                        onClick = { menu = false; onUnsubscribe() },
+                        onClick = {
+                            menu = false
+                            onUnsubscribe()
+                        }
                     )
                 }
             }
         },
-        colors = if (selected) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
+        colors = if (selected) {
+            ListItemDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
+            )
+        } else {
+            ListItemDefaults.colors()
+        },
         modifier = Modifier
             .clickable(onClickLabel = "Open episodes", onClick = onClick)
             .testTag("libraryCell_${show.feedUrl}")
-            .semantics { customActions = listOf(CustomAccessibilityAction("Unsubscribe") { onUnsubscribe(); true }) },
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Unsubscribe") {
+                        onUnsubscribe()
+                        true
+                    }
+                )
+            }
     )
 }
 
@@ -152,12 +198,12 @@ fun UnsubscribeDialog(title: String?, onConfirm: () -> Unit, onDismiss: () -> Un
         text = {
             Text(
                 "This removes its episodes from Up Next, deletes downloads and offline analysis from this device, " +
-                    "and clears playback progress. History keeps episode entries.",
+                    "and clears playback progress. History keeps episode entries."
             )
         },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text("Unsubscribe", color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

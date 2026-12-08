@@ -31,8 +31,12 @@ fun episode(feed: String, id: String, published: Long, audio: String? = "https:/
     Episode(key(feed, id), "Title $id", day(published), audio)
 
 /** Ready offline: verified download + preparation done. */
-fun ready(k: EpisodeKey, position: Double = 0.0) =
-    EpisodeState(k, positionSeconds = position, download = DownloadState.Downloaded, preparation = PreparationState.Ready)
+fun ready(k: EpisodeKey, position: Double = 0.0) = EpisodeState(
+    k,
+    positionSeconds = position,
+    download = DownloadState.Downloaded,
+    preparation = PreparationState.Ready
+)
 
 fun stateOf(k: EpisodeKey) = EpisodeState(k)
 
@@ -46,7 +50,7 @@ class TestLibrary(
     episodes: List<Episode>,
     states: List<EpisodeState> = emptyList(),
     queue: List<QueueEntry> = emptyList(),
-    settings: ListeningSettings = ListeningSettings(),
+    settings: ListeningSettings = ListeningSettings()
 ) {
     val podcasts = InMemoryPodcastRepository(podcasts, episodes)
     val states = InMemoryEpisodeStateRepository(states)

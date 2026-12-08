@@ -25,7 +25,7 @@ sealed interface TranscriptUiState {
         val activeWordIndex: Int,
         val activeBlockIndex: Int,
         val positionSeconds: Double,
-        val isFollowing: Boolean,
+        val isFollowing: Boolean
     ) : TranscriptUiState
 }
 
@@ -58,7 +58,12 @@ object TranscriptModel {
         var answer = -1
         while (lo <= hi) {
             val mid = (lo + hi) ushr 1
-            if (words[mid].start <= position) { answer = mid; lo = mid + 1 } else hi = mid - 1
+            if (words[mid].start <= position) {
+                answer = mid
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
         }
         return answer
     }
@@ -69,14 +74,15 @@ object TranscriptModel {
     }
 }
 
-class TranscriptViewModel(
-    private val key: EpisodeKey,
-    transcripts: TranscriptSource,
-    player: PlayerSource,
-) : ViewModel() {
+class TranscriptViewModel(private val key: EpisodeKey, transcripts: TranscriptSource, player: PlayerSource) :
+    ViewModel() {
     private val following = MutableStateFlow(true)
 
-    val state: StateFlow<TranscriptUiState> = combine(transcripts.transcript(key), player.nowPlaying, following) { content, now, follow ->
+    val state: StateFlow<TranscriptUiState> = combine(transcripts.transcript(key), player.nowPlaying, following) {
+            content,
+            now,
+            follow
+        ->
         when (content) {
             TranscriptContent.Loading -> TranscriptUiState.Loading
             TranscriptContent.Unavailable -> TranscriptUiState.Unavailable

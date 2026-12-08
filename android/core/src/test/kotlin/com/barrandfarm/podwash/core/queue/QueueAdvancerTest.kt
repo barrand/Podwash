@@ -26,17 +26,20 @@ class QueueAdvancerTest {
     private val podcasts = listOf(
         Podcast(FEED_A, "Alpha", lastHeardAt = day(10)),
         Podcast(FEED_B, "Beta", lastHeardAt = day(1)),
-        Podcast(FEED_C, "Gamma", lastHeardAt = day(2)),
+        Podcast(FEED_C, "Gamma", lastHeardAt = day(2))
     )
     private val episodes = listOf(
-        episode(FEED_A, "current", 1), episode(FEED_A, "m1", 2), episode(FEED_A, "m2", 3),
-        episode(FEED_B, "b-new", 5), episode(FEED_C, "c-new", 5),
+        episode(FEED_A, "current", 1),
+        episode(FEED_A, "m1", 2),
+        episode(FEED_A, "m2", 3),
+        episode(FEED_B, "b-new", 5),
+        episode(FEED_C, "c-new", 5)
     )
 
     private fun lib(
         queue: List<QueueEntry> = emptyList(),
         states: List<com.barrandfarm.podwash.core.model.EpisodeState> = emptyList(),
-        settings: ListeningSettings = ListeningSettings(),
+        settings: ListeningSettings = ListeningSettings()
     ) = TestLibrary(podcasts, episodes, states, queue, settings).also {
         runBlocking { it.session.set(NowPlayingSession(cur, "run-0")) }
     }
@@ -54,7 +57,10 @@ class QueueAdvancerTest {
     @Test fun unreadyEntryStaysWhileLaterReadyEntryStarts() = runBlocking {
         val lib = lib(
             queue = listOf(QueueEntry(m1), QueueEntry(m2)),
-            states = listOf(stateOf(m1).copy(positionSeconds = 42.0, download = DownloadState.Downloading(0.3)), ready(m2)),
+            states = listOf(
+                stateOf(m1).copy(positionSeconds = 42.0, download = DownloadState.Downloading(0.3)),
+                ready(m2)
+            )
         )
         val decision = lib.advancer.onPlaybackEnded(cur, 600.0, "run-0") as AdvanceDecision.Play
         assertEquals(m2, decision.key)
@@ -64,7 +70,11 @@ class QueueAdvancerTest {
     }
 
     @Test fun readyAutoplayPlaysWhileOnlyManualEntryPrepares() = runBlocking {
-        val lib = lib(queue = listOf(QueueEntry(m1)), states = listOf(stateOf(m1).copy(download = DownloadState.Downloading()), ready(auto1)))
+        val lib =
+            lib(
+                queue = listOf(QueueEntry(m1)),
+                states = listOf(stateOf(m1).copy(download = DownloadState.Downloading()), ready(auto1))
+            )
         // m1 is preparing and no later manual entry is ready: the forecast's ready item plays,
         // and m1 keeps its place.
         val decision = lib.advancer.onPlaybackEnded(cur, 600.0, "run-0") as AdvanceDecision.Play
@@ -125,8 +135,10 @@ class QueueAdvancerTest {
     @Test fun waitsForPreparingEntryThenResumes() = runBlocking {
         val lib = lib(
             queue = listOf(QueueEntry(m1)),
-            states = listOf(stateOf(m1).copy(download = DownloadState.Downloaded, preparation = PreparationState.Preparing)),
-            settings = ListeningSettings(smartAutoplayEnabled = false),
+            states = listOf(
+                stateOf(m1).copy(download = DownloadState.Downloaded, preparation = PreparationState.Preparing)
+            ),
+            settings = ListeningSettings(smartAutoplayEnabled = false)
         )
         assertEquals(AdvanceDecision.Waiting(m1), lib.advancer.onPlaybackEnded(cur, 600.0, "run-0"))
         assertNotNull(lib.session.session()) // session kept while waiting
@@ -138,8 +150,12 @@ class QueueAdvancerTest {
     }
 
     @Test fun duplicateEndCallbackDoesNotRedateButStillResolves() = runBlocking {
-        val lib = lib(queue = listOf(QueueEntry(m1)), states = listOf(stateOf(m1).copy(download = DownloadState.Downloading())),
-            settings = ListeningSettings(smartAutoplayEnabled = false))
+        val lib =
+            lib(
+                queue = listOf(QueueEntry(m1)),
+                states = listOf(stateOf(m1).copy(download = DownloadState.Downloading())),
+                settings = ListeningSettings(smartAutoplayEnabled = false)
+            )
         lib.advancer.onPlaybackEnded(cur, 600.0, "run-0")
         val first = lib.history.entry(cur)!!.completedAt
         lib.clock.now = lib.clock.now.plusSeconds(3600)
@@ -173,15 +189,33 @@ class QueueAdvancerTest {
     }
 
     @Test fun terminalFailureIsNotWaitedOn() = runBlocking {
-        val failed = stateOf(m1).copy(preparation = PreparationState.NeedsAttention(PreparationFailureReason.DownloadFailed))
-        val lib = lib(queue = listOf(QueueEntry(m1)), states = listOf(failed), settings = ListeningSettings(smartAutoplayEnabled = false))
+        val failed = stateOf(
+            m1
+        ).copy(preparation = PreparationState.NeedsAttention(PreparationFailureReason.DownloadFailed))
+        val lib =
+            lib(
+                queue = listOf(QueueEntry(m1)),
+                states = listOf(failed),
+                settings = ListeningSettings(smartAutoplayEnabled = false)
+            )
         assertEquals(AdvanceDecision.Stop, lib.advancer.onPlaybackEnded(cur, 600.0, "run-0"))
         assertEquals(listOf(m1), lib.queueKeys()) // kept for Retry / removal
     }
 
     @Test fun cleaningOffChannelPlaysWithoutPreparation() = runBlocking {
-        val lib = TestLibrary(podcasts.map { if (it.feedUrl == FEED_A) it.copy(cleaningEnabled = false) else it }, episodes,
-            queue = listOf(QueueEntry(m1)))
+        val lib = TestLibrary(
+            podcasts.map {
+                if (it.feedUrl ==
+                    FEED_A
+                ) {
+                    it.copy(cleaningEnabled = false)
+                } else {
+                    it
+                }
+            },
+            episodes,
+            queue = listOf(QueueEntry(m1))
+        )
         runBlocking { lib.session.set(NowPlayingSession(cur, "run-0")) }
         assertEquals(m1, (lib.advancer.onPlaybackEnded(cur, 600.0, "run-0") as AdvanceDecision.Play).key)
     }

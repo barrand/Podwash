@@ -8,7 +8,7 @@ data class ParsedFeed(
     val author: String?,
     val link: String?,
     /** In document order (usually newest first). */
-    val episodes: List<ParsedEpisode>,
+    val episodes: List<ParsedEpisode>
 )
 
 data class ParsedEpisode(
@@ -27,7 +27,7 @@ data class ParsedEpisode(
     val enclosureLengthBytes: Long?,
     val enclosureType: String?,
     val durationSeconds: Long?,
-    val link: String?,
+    val link: String?
 )
 
 /** XML could not be read, or the channel has no title (ADR-004 `malformedFeed`). */

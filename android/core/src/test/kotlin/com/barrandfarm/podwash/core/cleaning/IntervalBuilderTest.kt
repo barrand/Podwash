@@ -27,9 +27,11 @@ class IntervalBuilderTest {
         }
     }
 
-    private fun iosTranscript(name: String) = words(JSONArray(SharedFixtures.iosFixture("transcripts/$name.input.json")))
+    private fun iosTranscript(name: String) =
+        words(JSONArray(SharedFixtures.iosFixture("transcripts/$name.input.json")))
 
-    private fun iosGolden(name: String) = intervals(JSONArray(SharedFixtures.iosFixture("transcripts/$name.expected.json")))
+    private fun iosGolden(name: String) =
+        intervals(JSONArray(SharedFixtures.iosFixture("transcripts/$name.expected.json")))
 
     @Test fun constantsMatchTheContract() {
         val constants = matching.getJSONObject("constants")
@@ -67,18 +69,22 @@ class IntervalBuilderTest {
             assertIntervals(
                 intervals(case.getJSONArray("output")),
                 IntervalBuilder.merge(intervals(case.getJSONArray("input"))),
-                case.getString("note"),
+                case.getString("note")
             )
         }
     }
 
     @Test fun buildCasesFromTheContract() {
-        for (id in listOf("cleaning.build.skip-action", "cleaning.build.untimed-words-dropped", "cleaning.build.unsorted-transcript")) {
+        for (id in listOf(
+            "cleaning.build.skip-action",
+            "cleaning.build.untimed-words-dropped",
+            "cleaning.build.unsorted-transcript"
+        )) {
             val given = rule(matching, id).getJSONObject("given")
             val actual = IntervalBuilder.buildIntervals(
                 words(given.getJSONArray("words")),
                 strings(given.getJSONArray("targetWords")).toSet(),
-                CensorAction.fromRaw(given.getString("action"))!!,
+                CensorAction.fromRaw(given.getString("action"))!!
             )
             assertIntervals(intervals(rule(matching, id).getJSONObject("expect").getJSONArray("intervals")), actual, id)
         }
@@ -105,7 +111,7 @@ class IntervalBuilderTest {
     @Test fun infiniteTimesAreDropped() {
         val words = listOf(
             TimedWord("damn", Double.NEGATIVE_INFINITY, 1.0),
-            TimedWord("damn", 2.0, Double.POSITIVE_INFINITY),
+            TimedWord("damn", 2.0, Double.POSITIVE_INFINITY)
         )
         assertEquals(emptyList<CensorInterval>(), IntervalBuilder.buildIntervals(words, setOf("damn")))
     }
@@ -113,18 +119,28 @@ class IntervalBuilderTest {
     @Test fun storedIntervalsTakeTheCurrentActions() {
         val stored = listOf(
             CensorInterval(1.0, 2.0, CensorAction.MUTE, IntervalSource.PROFANITY),
-            CensorInterval(10.0, 40.0, CensorAction.SKIP, IntervalSource.UNRELATED_CONTENT),
+            CensorInterval(10.0, 40.0, CensorAction.SKIP, IntervalSource.UNRELATED_CONTENT)
         )
         assertEquals(
             listOf(
                 CensorInterval(1.0, 2.0, CensorAction.SKIP, IntervalSource.PROFANITY),
-                CensorInterval(10.0, 40.0, CensorAction.MUTE, IntervalSource.UNRELATED_CONTENT),
+                CensorInterval(10.0, 40.0, CensorAction.MUTE, IntervalSource.UNRELATED_CONTENT)
             ),
-            IntervalBuilder.applyActions(stored, CensorAction.SKIP, unrelatedEnabled = true, unrelatedAction = CensorAction.MUTE),
+            IntervalBuilder.applyActions(
+                stored,
+                CensorAction.SKIP,
+                unrelatedEnabled = true,
+                unrelatedAction = CensorAction.MUTE
+            )
         )
         assertEquals(
             listOf(CensorInterval(1.0, 2.0, CensorAction.MUTE, IntervalSource.PROFANITY)),
-            IntervalBuilder.applyActions(stored, CensorAction.MUTE, unrelatedEnabled = false, unrelatedAction = CensorAction.SKIP),
+            IntervalBuilder.applyActions(
+                stored,
+                CensorAction.MUTE,
+                unrelatedEnabled = false,
+                unrelatedAction = CensorAction.SKIP
+            )
         )
     }
 }

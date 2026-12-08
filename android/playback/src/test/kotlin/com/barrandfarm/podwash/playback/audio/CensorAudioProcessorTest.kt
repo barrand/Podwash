@@ -2,16 +2,12 @@ package com.barrandfarm.podwash.playback.audio
 
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.AudioProcessor.StreamMetadata
 import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import com.barrandfarm.podwash.playback.schedule.CensorAction
 import com.barrandfarm.podwash.playback.schedule.CensorSpan
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -20,6 +16,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class CensorAudioProcessorTest {
     private val rate = 44_100
@@ -43,15 +43,13 @@ class CensorAudioProcessorTest {
         return ShortArray(b.remaining() / 2) { b.short }
     }
 
-    private fun at(positionUs: Long): StreamMetadata =
-        StreamMetadata.Builder().setPositionOffsetUs(positionUs).build()
+    private fun at(positionUs: Long): StreamMetadata = StreamMetadata.Builder().setPositionOffsetUs(positionUs).build()
 
-    private fun processor(plan: CensorPlan, startUs: Long = 0): CensorAudioProcessor =
-        CensorAudioProcessor().apply {
-            this.plan = plan
-            configure(pcm16)
-            flush(at(startUs))
-        }
+    private fun processor(plan: CensorPlan, startUs: Long = 0): CensorAudioProcessor = CensorAudioProcessor().apply {
+        this.plan = plan
+        configure(pcm16)
+        flush(at(startUs))
+    }
 
     /** Feeds [input] in chunks of [chunkFrames] and returns everything produced. */
     private fun AudioProcessor.run(input: ShortArray, chunkFrames: Int): ShortArray {
@@ -229,7 +227,12 @@ class CensorAudioProcessorTest {
     fun planIsChosenPerEpisodeFromTheFlushTimeline() {
         fun metadataFor(mediaId: String): StreamMetadata {
             val timeline = SinglePeriodTimeline(
-                10_000_000, true, false, false, null, MediaItem.Builder().setMediaId(mediaId).build(),
+                10_000_000,
+                true,
+                false,
+                false,
+                null,
+                MediaItem.Builder().setMediaId(mediaId).build()
             )
             return StreamMetadata.Builder()
                 .setTimeline(timeline)

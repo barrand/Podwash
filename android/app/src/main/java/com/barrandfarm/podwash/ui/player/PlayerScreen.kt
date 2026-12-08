@@ -19,10 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Subject
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -66,7 +66,7 @@ class PlayerCallbacks(
     val onNext: () -> Unit,
     val onCycleSpeed: () -> Unit,
     val onSleepTimer: (SleepTimer) -> Unit,
-    val onOpenTranscript: () -> Unit,
+    val onOpenTranscript: () -> Unit
 )
 
 fun sleepTimerLabel(timer: SleepTimer): String = when (timer) {
@@ -82,19 +82,35 @@ fun PlayerScreen(nowPlaying: NowPlaying?, callbacks: PlayerCallbacks, modifier: 
         return
     }
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp).testTag("playerScreen"),
+        modifier.fillMaxSize().verticalScroll(
+            rememberScrollState()
+        ).padding(horizontal = 24.dp, vertical = 16.dp).testTag("playerScreen"),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f),
+            modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f)
         ) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.MusicNote, contentDescription = null, modifier = Modifier.size(96.dp)) }
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.MusicNote, contentDescription = null, modifier = Modifier.size(96.dp))
+            }
         }
-        Text(nowPlaying.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        Text(nowPlaying.showTitle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(
+            nowPlaying.title,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics {
+                heading()
+            }
+        )
+        Text(
+            nowPlaying.showTitle,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
 
         val analysis = nowPlaying.analysis
         if (analysis is AnalysisChrome.InFlight) AnalysisProgress(analysis.progress)
@@ -107,14 +123,17 @@ fun PlayerScreen(nowPlaying: NowPlaying?, callbacks: PlayerCallbacks, modifier: 
                 adSpans = nowPlaying.adSpans,
                 onSeek = callbacks.onSeek,
                 barHeight = 12.dp,
-                testTag = "playback.superSeekBar",
+                testTag = "playback.superSeekBar"
             )
             Row(Modifier.fillMaxWidth()) {
                 Text(
                     formatClock(nowPlaying.positionSeconds),
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.semantics { contentDescription = "Elapsed time ${spokenDuration(nowPlaying.positionSeconds)}" },
+                    modifier = Modifier.semantics {
+                        contentDescription =
+                            "Elapsed time ${spokenDuration(nowPlaying.positionSeconds)}"
+                    }
                 )
                 Spacer(Modifier.weight(1f))
                 val remaining = (nowPlaying.durationSeconds - nowPlaying.positionSeconds).coerceAtLeast(0.0)
@@ -122,29 +141,39 @@ fun PlayerScreen(nowPlaying: NowPlaying?, callbacks: PlayerCallbacks, modifier: 
                     "-" + formatClock(remaining),
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.semantics { contentDescription = "Remaining time ${spokenDuration(remaining)}" },
+                    modifier = Modifier.semantics {
+                        contentDescription = "Remaining time ${spokenDuration(remaining)}"
+                    }
                 )
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             IconButton(onClick = callbacks.onSkipBack, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.Filled.FastRewind, contentDescription = "Seek back 15 seconds", modifier = Modifier.size(32.dp))
+                Icon(
+                    Icons.Filled.FastRewind,
+                    contentDescription = "Seek back 15 seconds",
+                    modifier = Modifier.size(32.dp)
+                )
             }
             FilledIconButton(
                 onClick = callbacks.onTogglePlayPause,
                 modifier = Modifier.size(72.dp).testTag("playback.playPause").semantics {
                     stateDescription = if (nowPlaying.isPlaying) "Playing" else "Paused"
                 },
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Icon(
                     if (nowPlaying.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     contentDescription = if (nowPlaying.isPlaying) "Pause" else "Play",
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(40.dp)
                 )
             }
             IconButton(onClick = callbacks.onSkipForward, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.Filled.FastForward, contentDescription = "Seek forward 15 seconds", modifier = Modifier.size(32.dp))
+                Icon(
+                    Icons.Filled.FastForward,
+                    contentDescription = "Seek forward 15 seconds",
+                    modifier = Modifier.size(32.dp)
+                )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,15 +182,25 @@ fun PlayerScreen(nowPlaying: NowPlaying?, callbacks: PlayerCallbacks, modifier: 
                 modifier = Modifier.heightIn(min = 48.dp).testTag("speedButton").semantics {
                     contentDescription = "Playback speed"
                     stateDescription = speedLabel(nowPlaying.speed)
-                },
+                }
             ) { Text(speedLabel(nowPlaying.speed)) }
             SleepTimerButton(nowPlaying.sleepTimer, callbacks.onSleepTimer)
-            IconButton(onClick = callbacks.onNext, enabled = nowPlaying.upNextCount > 0, modifier = Modifier.size(48.dp).semantics { contentDescription = "Next" }) {
+            IconButton(
+                onClick = callbacks.onNext,
+                enabled = nowPlaying.upNextCount > 0,
+                modifier = Modifier.size(48.dp).semantics {
+                    contentDescription =
+                        "Next"
+                }
+            ) {
                 Icon(Icons.Filled.SkipNext, contentDescription = null)
             }
         }
         if (nowPlaying.hasTranscript) {
-            TextButton(onClick = callbacks.onOpenTranscript, modifier = Modifier.heightIn(min = 48.dp).testTag("viewTranscript")) {
+            TextButton(
+                onClick = callbacks.onOpenTranscript,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("viewTranscript")
+            ) {
                 Icon(Icons.AutoMirrored.Filled.Subject, contentDescription = null)
                 Text("View transcript", Modifier.padding(start = 8.dp))
             }
@@ -179,20 +218,36 @@ private fun SleepTimerButton(timer: SleepTimer, onSelect: (SleepTimer) -> Unit) 
                 contentDescription = "Sleep timer"
                 stateDescription = when (timer) {
                     SleepTimer.Off -> "Off"
-                    is SleepTimer.Minutes -> "${timer.minutes} minutes, ${spokenDuration(timer.remainingSeconds.toDouble())} left"
+                    is SleepTimer.Minutes -> "${timer.minutes} minutes, ${spokenDuration(
+                        timer.remainingSeconds.toDouble()
+                    )} left"
                     SleepTimer.EndOfEpisode -> "End of episode"
                 }
-            },
+            }
         ) {
             Icon(Icons.Filled.Bedtime, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(sleepTimerLabel(timer), Modifier.padding(start = 6.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Off") }, onClick = { open = false; onSelect(SleepTimer.Off) })
+            DropdownMenuItem(text = { Text("Off") }, onClick = {
+                open = false
+                onSelect(SleepTimer.Off)
+            })
             PlayerViewModel.SleepPresets.forEach { minutes ->
-                DropdownMenuItem(text = { Text("$minutes minutes") }, onClick = { open = false; onSelect(SleepTimer.Minutes(minutes, minutes * 60)) })
+                DropdownMenuItem(text = { Text("$minutes minutes") }, onClick = {
+                    open = false
+                    onSelect(
+                        SleepTimer.Minutes(
+                            minutes,
+                            minutes * 60
+                        )
+                    )
+                })
             }
-            DropdownMenuItem(text = { Text("End of episode") }, onClick = { open = false; onSelect(SleepTimer.EndOfEpisode) })
+            DropdownMenuItem(text = { Text("End of episode") }, onClick = {
+                open = false
+                onSelect(SleepTimer.EndOfEpisode)
+            })
         }
     }
 }

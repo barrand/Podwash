@@ -37,13 +37,13 @@ import com.barrandfarm.podwash.playback.schedule.IntervalSchedule
 import com.barrandfarm.podwash.playback.schedule.SkipEnforcer
 import com.barrandfarm.podwash.playback.timer.SleepTimer
 import com.barrandfarm.podwash.playback.timer.SleepTimerRequest
-import kotlinx.coroutines.Job
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /**
  * Owns the ExoPlayer and everything PodWash adds to it: censoring (audio processor
@@ -54,7 +54,7 @@ import kotlin.math.abs
 internal class PlaybackEngine(
     context: Context,
     private val deps: PlaybackDependencies,
-    private val clock: () -> Long = SystemClock::elapsedRealtime,
+    private val clock: () -> Long = SystemClock::elapsedRealtime
 ) {
     private val processor = CensorAudioProcessor()
     val player: ExoPlayer = buildPlayer(context)
@@ -75,6 +75,7 @@ internal class PlaybackEngine(
 
     private var currentMediaId: String? = null
     private var lastKnownMediaId: String? = null
+
     /** Primed but not yet in the player's timeline; kept out of lookahead pruning. */
     private var pendingPrimed: String? = null
     private var lastKnownPositionMs = 0L
@@ -101,9 +102,13 @@ internal class PlaybackEngine(
         override fun onPositionDiscontinuity(
             oldPosition: Player.PositionInfo,
             newPosition: Player.PositionInfo,
-            reason: Int,
+            reason: Int
         ) {
-            if (reason != Player.DISCONTINUITY_REASON_SEEK && reason != Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) return
+            if (reason != Player.DISCONTINUITY_REASON_SEEK &&
+                reason != Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+            ) {
+                return
+            }
             val own = pendingOwnSeekMs
             if (own != null && abs(newPosition.positionMs - own) <= OWN_SEEK_TOLERANCE_MS) {
                 pendingOwnSeekMs = null
@@ -348,7 +353,7 @@ internal class PlaybackEngine(
             episodeId = episodeId,
             positionMs = if (completed) duration.coerceAtLeast(position) else position,
             durationMs = duration,
-            completed = completed || PositionPolicy.isCompleted(position, duration),
+            completed = completed || PositionPolicy.isCompleted(position, duration)
         )
         lastSaveAtMs = clock()
     }
@@ -374,8 +379,8 @@ internal class PlaybackEngine(
                 upNext = (player.currentMediaItemIndex + 1 until player.mediaItemCount).mapNotNull {
                     BrowseTree.episodeIdOf(player.getMediaItemAt(it).mediaId)
                 },
-                error = error,
-            ),
+                error = error
+            )
         )
     }
 
@@ -384,7 +389,7 @@ internal class PlaybackEngine(
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
-                enableAudioOutputPlaybackParameters: Boolean,
+                enableAudioOutputPlaybackParameters: Boolean
             ): AudioSink = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
@@ -402,7 +407,8 @@ internal class PlaybackEngine(
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
                     .build(),
-                /* handleAudioFocus = */ true,
+                /* handleAudioFocus = */
+                true
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)

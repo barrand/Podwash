@@ -34,11 +34,11 @@ fun CloudConsentDialog(onAccept: () -> Unit, onDecline: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     "PodWash can look for likely ad breaks. To do that, it sends the text from an on-device transcript " +
-                        "and its timestamps to TypeSafe's Jev cloud model. It never sends the podcast audio.",
+                        "and its timestamps to TypeSafe's Jev cloud model. It never sends the podcast audio."
                 )
                 Text(
                     "This is optional. You can turn cloud ad detection off at any time in Settings.",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall
                 )
                 TextButton(onClick = { uri.openUri(PRIVACY_URL) }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Read the Privacy Policy")
@@ -46,6 +46,6 @@ fun CloudConsentDialog(onAccept: () -> Unit, onDecline: () -> Unit) {
             }
         },
         confirmButton = { Button(onClick = onAccept) { Text("Turn On Ad Skips") } },
-        dismissButton = { TextButton(onClick = onDecline) { Text("Not now") } },
+        dismissButton = { TextButton(onClick = onDecline) { Text("Not now") } }
     )
 }

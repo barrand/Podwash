@@ -33,9 +33,13 @@ class TabletLayoutTest {
     fun expandedWidthShowsLibraryListAndDetailSideBySide() {
         compose.setContent { PodWashApp(FakePodWash().asUiSources()) }
         compose.onNodeWithTag("libraryDetailPane").assertIsDisplayed()
-        compose.onNode(hasText("Winter Pruning Basics") and hasAnyAncestor(hasTestTag("libraryDetailPane"))).assertIsDisplayed()
+        compose.onNode(
+            hasText("Winter Pruning Basics") and hasAnyAncestor(hasTestTag("libraryDetailPane"))
+        ).assertIsDisplayed()
         compose.onNodeWithTag("libraryCell_${PreviewData.FEED_B}").performClick()
-        compose.onNode(hasText("The Old Mill Road") and hasAnyAncestor(hasTestTag("libraryDetailPane"))).assertIsDisplayed()
+        compose.onNode(
+            hasText("The Old Mill Road") and hasAnyAncestor(hasTestTag("libraryDetailPane"))
+        ).assertIsDisplayed()
         compose.onNodeWithTag("brandWordmark").assertIsDisplayed()
         compose.onNodeWithTag("tabQueue").performClick()
         compose.onNodeWithText("Nothing Up Next").assertIsDisplayed()
@@ -52,7 +56,9 @@ class LargeFontTest {
         compose.setContent { PodWashApp(FakePodWash(nowPlaying = PreviewData.nowPlaying()).asUiSources()) }
         compose.onNodeWithTag("libraryCell_${PreviewData.FEED_A}").performClick()
         compose.onNodeWithContentDescription("Play Winter Pruning Basics").assertIsDisplayed().assertTouchTarget()
-        compose.onNodeWithContentDescription("More actions for Winter Pruning Basics").assertIsDisplayed().assertTouchTarget()
+        compose.onNodeWithContentDescription(
+            "More actions for Winter Pruning Basics"
+        ).assertIsDisplayed().assertTouchTarget()
         compose.onNodeWithText("Ready to play offline").assertIsDisplayed()
         compose.onNodeWithTag("miniPlayerPlayPause").assertIsDisplayed().assertTouchTarget()
         compose.onNodeWithContentDescription("Next").assertTouchTarget()

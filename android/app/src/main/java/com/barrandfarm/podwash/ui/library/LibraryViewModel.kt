@@ -17,7 +17,7 @@ data class LibraryUiState(
     val shows: List<Show> = emptyList(),
     val isRefreshing: Boolean = false,
     /** Some shows couldn't update during the last refresh. */
-    val partialRefreshFailure: Boolean = false,
+    val partialRefreshFailure: Boolean = false
 ) {
     val isEmpty: Boolean get() = !isLoading && shows.isEmpty()
 }
@@ -26,7 +26,11 @@ class LibraryViewModel(private val library: LibrarySource) : ViewModel() {
     private val refreshing = MutableStateFlow(false)
     private val refreshFailed = MutableStateFlow(false)
 
-    val state: StateFlow<LibraryUiState> = combine(library.subscriptions, refreshing, refreshFailed) { shows, busy, failed ->
+    val state: StateFlow<LibraryUiState> = combine(library.subscriptions, refreshing, refreshFailed) {
+            shows,
+            busy,
+            failed
+        ->
         LibraryUiState(false, shows, busy, failed || shows.any { it.refreshFailed })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
@@ -49,7 +53,7 @@ data class ShowUiState(
     val show: Show? = null,
     val episodes: List<Episode> = emptyList(),
     val isRefreshing: Boolean = false,
-    val refreshFailed: Boolean = false,
+    val refreshFailed: Boolean = false
 )
 
 class ShowViewModel(private val library: LibrarySource, private val feedUrl: String) : ViewModel() {
@@ -60,14 +64,14 @@ class ShowViewModel(private val library: LibrarySource, private val feedUrl: Str
         library.show(feedUrl),
         library.episodes(feedUrl),
         refreshing,
-        refreshFailed,
+        refreshFailed
     ) { show, episodes, busy, failed ->
         ShowUiState(
             isLoading = false,
             show = show,
             episodes = episodes.sortedByDescending { it.publishedOn },
             isRefreshing = busy,
-            refreshFailed = failed,
+            refreshFailed = failed
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShowUiState())
 

@@ -13,14 +13,10 @@ data class PlaybackEpisode(
     val mediaUri: String,
     val artworkUri: String? = null,
     /** Known duration in ms, or `null` (the player reports the real one once prepared). */
-    val durationMs: Long? = null,
+    val durationMs: Long? = null
 )
 
-data class PlaybackPodcast(
-    val id: String,
-    val title: String,
-    val artworkUri: String? = null,
-)
+data class PlaybackPodcast(val id: String, val title: String, val artworkUri: String? = null)
 
 /**
  * The catalogue playback, the notification and Android Auto browse. Implemented by

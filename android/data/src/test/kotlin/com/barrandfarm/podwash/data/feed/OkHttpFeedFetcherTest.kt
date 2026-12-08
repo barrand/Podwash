@@ -42,8 +42,12 @@ class OkHttpFeedFetcherTest {
     fun `errors and oversized bodies are network failures`() {
         server.enqueue(MockResponse().setResponseCode(404))
         server.enqueue(MockResponse().setBody("x".repeat(2_000)))
-        assertThrows(FeedNetworkException::class.java) { runBlocking { fetcher.fetch(server.url("/f").toString(), null) } }
-        assertThrows(FeedNetworkException::class.java) { runBlocking { fetcher.fetch(server.url("/f").toString(), null) } }
+        assertThrows(FeedNetworkException::class.java) {
+            runBlocking { fetcher.fetch(server.url("/f").toString(), null) }
+        }
+        assertThrows(FeedNetworkException::class.java) {
+            runBlocking { fetcher.fetch(server.url("/f").toString(), null) }
+        }
         assertThrows(FeedNetworkException::class.java) { runBlocking { fetcher.fetch("ftp://x/f", null) } }
     }
 }

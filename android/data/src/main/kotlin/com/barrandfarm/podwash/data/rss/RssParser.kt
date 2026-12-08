@@ -15,9 +15,7 @@ import org.xmlpull.v1.XmlPullParserException
  * children of `channel` or `item`, so `<image><title>` cannot replace the show
  * title.
  */
-class RssParser(
-    private val newParser: () -> XmlPullParser = { Xml.newPullParser() },
-) {
+class RssParser(private val newParser: () -> XmlPullParser = { Xml.newPullParser() }) {
     fun parse(bytes: ByteArray): ParsedFeed {
         if (bytes.isEmpty()) throw FeedParseException("Empty feed body")
         val parser = newParser()
@@ -81,8 +79,11 @@ class RssParser(
                         name == "item" && parent == "channel" -> item = ItemBuilder()
                         isImageTag(name) && parser.getAttributeValue(null, "href") != null -> {
                             val href = parser.getAttributeValue(null, "href").trim()
-                            if (parent == "item") item?.artworkUrl = href
-                            else if (parent == "channel") channelItunesImage = href
+                            if (parent == "item") {
+                                item?.artworkUrl = href
+                            } else if (parent == "channel") {
+                                channelItunesImage = href
+                            }
                         }
                         name == "enclosure" && parent == "item" -> item?.apply {
                             audioUrl = parser.getAttributeValue(null, "url")?.trim()?.ifEmpty { null }
@@ -139,7 +140,7 @@ class RssParser(
             description = channelDescription ?: channelSummary,
             author = channelAuthor,
             link = channelLink,
-            episodes = episodes,
+            episodes = episodes
         )
     }
 
@@ -158,7 +159,7 @@ class RssParser(
             enclosureLengthBytes = item.enclosureLength,
             enclosureType = item.enclosureType,
             durationSeconds = parseDuration(item.duration),
-            link = item.link,
+            link = item.link
         )
     }
 
@@ -181,7 +182,7 @@ class RssParser(
             "nbsp" to " ", "ndash" to "–", "mdash" to "—", "hellip" to "…",
             "lsquo" to "‘", "rsquo" to "’", "ldquo" to "“", "rdquo" to "”",
             "copy" to "©", "reg" to "®", "trade" to "™", "eacute" to "é",
-            "bull" to "•", "middot" to "·", "laquo" to "«", "raquo" to "»",
+            "bull" to "•", "middot" to "·", "laquo" to "«", "raquo" to "»"
         )
 
         /** HTML entities often leak into un-CDATA'd titles; a strict parser rejects them. */

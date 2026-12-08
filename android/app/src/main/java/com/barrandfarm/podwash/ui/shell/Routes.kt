@@ -13,11 +13,23 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.barrandfarm.podwash.ui.data.EpisodeKey
 
-enum class Tab(val graph: String, val start: String, val label: String, val selectedIcon: ImageVector, val icon: ImageVector) {
+enum class Tab(
+    val graph: String,
+    val start: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val icon: ImageVector
+) {
     Library("libraryTab", Routes.LIBRARY, "Library", Icons.Filled.LibraryMusic, Icons.Outlined.LibraryMusic),
-    Queue("queueTab", Routes.QUEUE, "Queue", Icons.AutoMirrored.Filled.QueueMusic, Icons.AutoMirrored.Outlined.QueueMusic),
+    Queue(
+        "queueTab",
+        Routes.QUEUE,
+        "Queue",
+        Icons.AutoMirrored.Filled.QueueMusic,
+        Icons.AutoMirrored.Outlined.QueueMusic
+    ),
     Discover("discoverTab", Routes.DISCOVER, "Discover", Icons.Filled.Explore, Icons.Outlined.Explore),
-    Settings("settingsTab", Routes.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings),
+    Settings("settingsTab", Routes.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
 }
 
 object Routes {

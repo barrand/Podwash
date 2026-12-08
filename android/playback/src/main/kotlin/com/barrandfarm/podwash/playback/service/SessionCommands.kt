@@ -59,7 +59,7 @@ internal object SessionCommands {
             startUs = args.getLong(KEY_START_US),
             endUs = args.getLong(KEY_END_US),
             action = action,
-            source = args.getString(KEY_SOURCE) ?: CensorSpan.SOURCE_PROFANITY,
+            source = args.getString(KEY_SOURCE) ?: CensorSpan.SOURCE_PROFANITY
         )
     }
 }

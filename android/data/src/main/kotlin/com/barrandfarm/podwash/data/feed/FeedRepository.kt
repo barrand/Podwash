@@ -28,7 +28,7 @@ enum class FeedRefreshResult { Refreshed, NotModified, Skipped, Failed }
 data class FeedRefreshOutcome(
     val result: FeedRefreshResult,
     val newEpisodeIds: List<String> = emptyList(),
-    val failure: FeedRefreshFailure? = null,
+    val failure: FeedRefreshFailure? = null
 )
 
 data class FeedRefreshReport(val outcomes: Map<String, FeedRefreshOutcome>) {
@@ -38,11 +38,11 @@ data class FeedRefreshReport(val outcomes: Map<String, FeedRefreshOutcome>) {
 }
 
 /** Subscribing failed; nothing was stored. */
-class SubscribeException(val failure: FeedRefreshFailure, cause: Throwable? = null) :
-    Exception(failure.name, cause)
+class SubscribeException(val failure: FeedRefreshFailure, cause: Throwable? = null) : Exception(failure.name, cause)
 
 interface FeedRepository {
     fun observeSubscriptions(): Flow<List<PodcastEntity>>
+
     /** Newest first; undated items by when they were first seen. */
     fun observeEpisodes(feedUrl: String): Flow<List<EpisodeEntity>>
 
@@ -82,7 +82,7 @@ class RoomFeedRepository(
     private val clock: Clock = Clock.System,
     private val removalListener: FeedRemovalListener = FeedRemovalListener { },
     private val maxConcurrentFeeds: Int = 3,
-    private val fetchTimeoutMs: Long = 30_000,
+    private val fetchTimeoutMs: Long = 30_000
 ) : FeedRepository {
     private val podcasts = db.podcasts()
     private val episodes = db.episodes()
@@ -121,8 +121,8 @@ class RoomFeedRepository(
                         description = feed.description,
                         author = feed.author ?: from?.author,
                         collectionId = from?.collectionId,
-                        subscribedAt = now,
-                    ),
+                        subscribedAt = now
+                    )
                 )
                 merge(feedUrl, feed, now, keepTitle = from?.title != null)
             } else {
@@ -205,7 +205,7 @@ class RoomFeedRepository(
                     // Keep the old validators if a 304 omits them.
                     val validators = FeedValidators(
                         response.validators.etag ?: start.etag,
-                        response.validators.lastModified ?: start.lastModified,
+                        response.validators.lastModified ?: start.lastModified
                     )
                     recordSuccess(feedUrl, validators, clock.now())
                     FeedRefreshOutcome(FeedRefreshResult.NotModified)
@@ -249,8 +249,8 @@ class RoomFeedRepository(
                 title = if (keepTitle) current.title else feed.title,
                 artworkUrl = feed.artworkUrl ?: current.artworkUrl,
                 description = feed.description,
-                author = feed.author ?: current.author,
-            ),
+                author = feed.author ?: current.author
+            )
         )
         val rows = incoming.map { e ->
             EpisodeEntity(
@@ -266,7 +266,7 @@ class RoomFeedRepository(
                 enclosureType = e.enclosureType,
                 durationSeconds = e.durationSeconds?.toDouble(),
                 link = e.link,
-                firstSeenAt = existing[e.id]?.firstSeenAt ?: now,
+                firstSeenAt = existing[e.id]?.firstSeenAt ?: now
             )
         }
         episodes.upsert(rows)
@@ -283,8 +283,8 @@ class RoomFeedRepository(
                 lastModified = validators.lastModified,
                 consecutiveFailures = 0,
                 retryAfter = null,
-                failureCategory = null,
-            ),
+                failureCategory = null
+            )
         )
     }
 
@@ -298,8 +298,8 @@ class RoomFeedRepository(
                     state.copy(
                         consecutiveFailures = failures,
                         retryAfter = now + BACKOFF_MS[minOf(failures, BACKOFF_MS.size) - 1],
-                        failureCategory = failure.name,
-                    ),
+                        failureCategory = failure.name
+                    )
                 )
             }
         } catch (e: CancellationException) {

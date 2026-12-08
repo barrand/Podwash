@@ -13,7 +13,7 @@ class IntervalScheduleTest {
     @Test
     fun adapterConvertsCoreMuteIntervalsToMicroseconds() {
         val spans = CensorSpans.fromMuteIntervals(
-            listOf(MuteInterval(1.0, 1.5), MuteInterval(3.0000005, 3.4), MuteInterval(Double.NaN, 2.0)),
+            listOf(MuteInterval(1.0, 1.5), MuteInterval(3.0000005, 3.4), MuteInterval(Double.NaN, 2.0))
         )
         assertEquals(listOf(mute(1_000_000, 1_500_000), mute(3_000_001, 3_400_000)), spans)
     }
@@ -21,7 +21,7 @@ class IntervalScheduleTest {
     @Test
     fun normalizesSortsMergesAndDropsEmptySpans() {
         val schedule = IntervalSchedule.of(
-            listOf(mute(5, 9), mute(1, 3), mute(3, 4), mute(7, 7), mute(-10, 0), skip(2, 6), mute(8, 12)),
+            listOf(mute(5, 9), mute(1, 3), mute(3, 4), mute(7, 7), mute(-10, 0), skip(2, 6), mute(8, 12))
         )
         assertEquals(listOf(mute(1, 4), skip(2, 6), mute(5, 12)), schedule.spans)
     }

@@ -4,6 +4,7 @@ import com.barrandfarm.podwash.core.model.EpisodeKey
 import com.barrandfarm.podwash.data.Fixtures
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -23,7 +24,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.util.concurrent.TimeUnit
 
 class EpisodeDownloaderTest {
     @get:Rule val temp = TemporaryFolder()
@@ -42,8 +42,10 @@ class EpisodeDownloaderTest {
     private fun request(id: String = "ep-1", sha: String? = null) =
         DownloadRequest(id, server.url("/audio/episode.mp3?token=1").toString(), sha)
 
-    private fun audioResponse(bytes: ByteArray = audio) =
-        MockResponse().setHeader("Content-Type", "audio/mpeg").setHeader("ETag", "\"v1\"").setBody(Buffer().write(bytes))
+    private fun audioResponse(bytes: ByteArray = audio) = MockResponse().setHeader(
+        "Content-Type",
+        "audio/mpeg"
+    ).setHeader("ETag", "\"v1\"").setBody(Buffer().write(bytes))
 
     @Test
     fun `downloads the stub fixture with measured progress and a checksum`() = runBlocking {
@@ -67,7 +69,11 @@ class EpisodeDownloaderTest {
     @Test
     fun `resumes a partial file with Range and If-Range`() = runBlocking {
         val req = request()
-        server.enqueue(audioResponse(audio.copyOfRange(0, 400)).setSocketPolicy(SocketPolicy.DISCONNECT_AT_END).setHeader("Content-Length", "1024"))
+        server.enqueue(
+            audioResponse(
+                audio.copyOfRange(0, 400)
+            ).setSocketPolicy(SocketPolicy.DISCONNECT_AT_END).setHeader("Content-Length", "1024")
+        )
         val first = downloader.download(req)
         assertTrue(first.toString(), first is DownloadResult.Retryable)
         val part = downloader.partialFile(req)
@@ -75,7 +81,10 @@ class EpisodeDownloaderTest {
 
         server.enqueue(
             MockResponse().setResponseCode(206).setHeader("Content-Type", "audio/mpeg")
-                .setHeader("Content-Range", "bytes 400-1023/1024").setBody(Buffer().write(audio.copyOfRange(400, 1024))),
+                .setHeader(
+                    "Content-Range",
+                    "bytes 400-1023/1024"
+                ).setBody(Buffer().write(audio.copyOfRange(400, 1024)))
         )
         val second = downloader.download(req) as DownloadResult.Completed
         assertArrayEquals(audio, second.file.readBytes())
@@ -120,7 +129,9 @@ class EpisodeDownloaderTest {
     fun `http statuses map to retryable or permanent`() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(503))
         server.enqueue(MockResponse().setResponseCode(404))
-        server.enqueue(MockResponse().setHeader("Content-Type", "text/html; charset=utf-8").setBody("<html>login</html>"))
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "text/html; charset=utf-8").setBody("<html>login</html>")
+        )
         assertEquals(DownloadResult.Retryable("http_503"), downloader.download(request()))
         assertEquals(DownloadResult.Failed("http_404"), downloader.download(request()))
         assertEquals(DownloadResult.Failed(DownloadFailure.NOT_AUDIO), downloader.download(request()))
@@ -164,12 +175,17 @@ class EpisodeDownloaderTest {
 
     @Test
     fun `paths hash the whole key and pick a known extension`() {
-        val stem = DownloadPaths.fileNameStem(EpisodeKey("https://x/feed", "https://www.thisamericanlife.org/1/episode"))
+        val stem = DownloadPaths.fileNameStem(
+            EpisodeKey("https://x/feed", "https://www.thisamericanlife.org/1/episode")
+        )
         assertTrue(stem.matches(Regex("ep-[0-9a-f]{32}")))
-        assertEquals(stem, DownloadPaths.fileNameStem(EpisodeKey("https://x/feed", "https://www.thisamericanlife.org/1/episode")))
+        assertEquals(
+            stem,
+            DownloadPaths.fileNameStem(EpisodeKey("https://x/feed", "https://www.thisamericanlife.org/1/episode"))
+        )
         assertNotEquals(
             DownloadPaths.fileNameStem(EpisodeKey("https://x/feed", "same")),
-            DownloadPaths.fileNameStem(EpisodeKey("https://y/feed", "same")),
+            DownloadPaths.fileNameStem(EpisodeKey("https://y/feed", "same"))
         )
         assertEquals("mp3", DownloadPaths.extensionFor("https://cdn/x/ep.MP3?id=1"))
         assertEquals("m4a", DownloadPaths.extensionFor("https://cdn/x/stream"))

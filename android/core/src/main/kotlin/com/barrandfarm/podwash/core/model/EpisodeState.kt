@@ -21,7 +21,7 @@ data class EpisodeState(
     /** Durable explicit Download / Add & Prepare intent, independent of Queue membership. */
     val explicitPreparationRequested: Boolean = false,
     /** The listener removed an automatically prepared download; automatic refill must not reacquire it. */
-    val automaticPreparationSuppressed: Boolean = false,
+    val automaticPreparationSuppressed: Boolean = false
 ) {
     companion object {
         fun initial(key: EpisodeKey) = EpisodeState(key)
@@ -39,7 +39,7 @@ data class EpisodeState(
         return copy(
             positionSeconds = seconds.coerceAtLeast(0.0),
             durationSeconds = duration?.takeIf { it > 0 && it.isFinite() } ?: durationSeconds,
-            isPlayed = isPlayed || reachedEnd,
+            isPlayed = isPlayed || reachedEnd
         )
     }
 
@@ -61,6 +61,7 @@ data class EpisodeState(
 sealed interface DownloadState {
     data object NotDownloaded : DownloadState
     data class Downloading(val progress: Double? = null) : DownloadState
+
     /** A verified local file exists. */
     data object Downloaded : DownloadState
     data class Failed(val detail: String? = null) : DownloadState
@@ -73,8 +74,10 @@ sealed interface PreparationState {
     data object Preparing : PreparationState
     data object CheckingAds : PreparationState
     data object Ready : PreparationState
+
     /** Transient cloud failure; automatic backoff retries at [retryAt]. */
     data class AdCheckDelayed(val retryAt: Instant? = null) : PreparationState
+
     /** Terminal failure; the listener chooses retry / dismiss / play original. */
     data class NeedsAttention(val reason: PreparationFailureReason) : PreparationState
 }

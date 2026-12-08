@@ -53,7 +53,7 @@ object SharedFixtures {
         start = json.getDouble("start"),
         end = json.getDouble("end"),
         action = CensorAction.fromRaw(json.optString("action", "mute"))!!,
-        source = IntervalSource.fromRaw(json.optString("source", "profanity"))!!,
+        source = IntervalSource.fromRaw(json.optString("source", "profanity"))!!
     )
 
     fun intervals(array: JSONArray): List<CensorInterval> = objects(array).map(::interval)

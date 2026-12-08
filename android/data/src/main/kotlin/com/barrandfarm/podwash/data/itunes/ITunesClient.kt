@@ -18,7 +18,7 @@ data class PodcastSearchResult(
     val title: String,
     val feedUrl: String,
     val artworkUrl: String?,
-    val author: String? = null,
+    val author: String? = null
 )
 
 class ITunesException(val kind: Kind, cause: Throwable? = null) : Exception(kind.name, cause) {
@@ -33,9 +33,12 @@ class ITunesClient(
     private val http: OkHttpClient,
     private val searchBaseUrl: HttpUrl = "https://itunes.apple.com/".toHttpUrl(),
     private val chartsBaseUrl: HttpUrl = "https://rss.marketingtools.apple.com/".toHttpUrl(),
-    private val limit: Int = 25,
+    private val limit: Int = 25
 ) {
-    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     /** Same query as iOS `defaultPopularURL`. */
     suspend fun popular(): List<PodcastSearchResult> = search("podcast")
@@ -107,7 +110,7 @@ class ITunesClient(
             title = entry.collectionName ?: return@mapNotNull null,
             feedUrl = feedUrl,
             artworkUrl = (entry.artworkUrl600 ?: entry.artworkUrl100)?.takeIf { it.isNotBlank() },
-            author = entry.artistName,
+            author = entry.artistName
         )
     }
 
@@ -121,7 +124,7 @@ class ITunesClient(
         val artistName: String? = null,
         val feedUrl: String? = null,
         val artworkUrl600: String? = null,
-        val artworkUrl100: String? = null,
+        val artworkUrl100: String? = null
     )
 
     @Serializable

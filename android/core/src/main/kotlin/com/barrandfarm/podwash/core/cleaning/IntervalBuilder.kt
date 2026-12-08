@@ -16,7 +16,7 @@ object IntervalBuilder {
         wordStart: Double,
         wordEnd: Double,
         action: CensorAction = CensorAction.MUTE,
-        source: IntervalSource = IntervalSource.PROFANITY,
+        source: IntervalSource = IntervalSource.PROFANITY
     ): CensorInterval {
         var start = maxOf(0.0, wordStart - START_PADDING_SECONDS)
         var end = wordEnd + END_PADDING_SECONDS
@@ -55,7 +55,7 @@ object IntervalBuilder {
     fun buildIntervals(
         transcript: List<TimedWord>,
         targetWords: Set<String>,
-        action: CensorAction = CensorAction.MUTE,
+        action: CensorAction = CensorAction.MUTE
     ): List<CensorInterval> {
         val targets = WordMatcher.normalizedTargetSet(targetWords)
         if (targets.isEmpty()) return emptyList()
@@ -76,7 +76,7 @@ object IntervalBuilder {
         intervals: List<CensorInterval>,
         profanityAction: CensorAction,
         unrelatedEnabled: Boolean,
-        unrelatedAction: CensorAction,
+        unrelatedAction: CensorAction
     ): List<CensorInterval> = intervals.mapNotNull {
         when (it.source) {
             IntervalSource.PROFANITY -> it.copy(action = profanityAction)

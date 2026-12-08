@@ -17,7 +17,7 @@ data class SettingsUiState(
     val settings: SettingsState = SettingsState(),
     val customWordDraft: String = "",
     /** The explicit cloud consent dialog is showing. */
-    val consentRequested: Boolean = false,
+    val consentRequested: Boolean = false
 ) {
     val canAddCustomWord: Boolean get() = normalizedWord(customWordDraft).isNotEmpty()
 }

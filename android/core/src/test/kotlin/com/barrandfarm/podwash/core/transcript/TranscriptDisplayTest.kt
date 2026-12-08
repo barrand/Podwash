@@ -5,8 +5,8 @@ import com.barrandfarm.podwash.core.cleaning.CensorAction
 import com.barrandfarm.podwash.core.cleaning.CensorInterval
 import com.barrandfarm.podwash.core.cleaning.IntervalSource
 import com.barrandfarm.podwash.core.cleaning.SharedFixtures
-import com.barrandfarm.podwash.core.cleaning.SharedFixtures.ints
 import com.barrandfarm.podwash.core.cleaning.SharedFixtures.intervals
+import com.barrandfarm.podwash.core.cleaning.SharedFixtures.ints
 import com.barrandfarm.podwash.core.cleaning.SharedFixtures.objects
 import com.barrandfarm.podwash.core.cleaning.SharedFixtures.rule
 import com.barrandfarm.podwash.core.cleaning.SharedFixtures.transcript
@@ -27,12 +27,18 @@ class TranscriptDisplayTest {
             val vm = TranscriptViewModel.make(
                 transcript(given.get("transcript")),
                 intervals(given.getJSONArray("intervals")),
-                given.getDouble("playbackPosition"),
+                given.getDouble("playbackPosition")
             )
             assertEquals(id, expect.getInt("wordCount"), vm.wordCount)
             assertEquals(id, ints(expect.getJSONArray("listened")), vm.words.filter { it.listened }.map { it.index })
             assertEquals(id, ints(expect.getJSONArray("skippedAd")), vm.words.filter { it.skippedAd }.map { it.index })
-            assertEquals(id, ints(expect.getJSONArray("profanityMuted")), vm.words.filter { it.profanityMuted }.map { it.index })
+            assertEquals(
+                id,
+                ints(expect.getJSONArray("profanityMuted")),
+                vm.words.filter {
+                    it.profanityMuted
+                }.map { it.index }
+            )
             assertEquals(id, expect.getJSONArray("listened").length(), vm.listenedCount)
             assertEquals(id, expect.getJSONArray("skippedAd").length(), vm.skippedAdCount)
             assertEquals(id, expect.getInt("scrollAnchorIndex"), vm.scrollAnchorIndex)
@@ -42,7 +48,9 @@ class TranscriptDisplayTest {
     }
 
     @Test fun anchorWithoutWordsRoundsHalfAwayFromZero() {
-        for (case in objects(rule(fixture, "transcript.anchor.no-words").getJSONObject("given").getJSONArray("cases"))) {
+        for (case in objects(
+            rule(fixture, "transcript.anchor.no-words").getJSONObject("given").getJSONArray("cases")
+        )) {
             val vm = TranscriptViewModel.make(emptyList(), emptyList(), case.getDouble("playbackPosition"))
             assertEquals(case.toString(), case.getInt("scrollAnchorIndex"), vm.scrollAnchorIndex)
             assertEquals(case.toString(), case.getInt("scrollAnchorSeconds"), vm.scrollAnchorSeconds)
@@ -78,7 +86,11 @@ class TranscriptDisplayTest {
             assertTrue("round $round should be monotonic", locator.isMonotonic)
             repeat(100) {
                 val playhead = random.nextDouble(-1.0, t + 2.0)
-                assertEquals("round $round at $playhead", TranscriptViewModel.activeWordIndex(words, playhead), locator.indexAt(playhead))
+                assertEquals(
+                    "round $round at $playhead",
+                    TranscriptViewModel.activeWordIndex(words, playhead),
+                    locator.indexAt(playhead)
+                )
             }
             for (word in words) {
                 for (playhead in listOf(word.start, word.end)) {
@@ -102,7 +114,12 @@ class TranscriptDisplayTest {
         for (case in objects(rule(fixture, "transcript.paragraphs").getJSONObject("given").getJSONArray("cases"))) {
             val actual = TranscriptViewModel.paragraphs(transcript(case.getJSONArray("transcript")))
             val expected = objects(case.getJSONArray("paragraphs")).map {
-                TranscriptParagraph(it.getInt("first"), it.getInt("last"), it.getInt("startSeconds"), it.getString("timestamp"))
+                TranscriptParagraph(
+                    it.getInt("first"),
+                    it.getInt("last"),
+                    it.getInt("startSeconds"),
+                    it.getString("timestamp")
+                )
             }
             assertEquals(expected, actual)
         }
@@ -116,7 +133,13 @@ class TranscriptDisplayTest {
         val vm = TranscriptViewModel.make(transcript(given.get("transcript")), emptyList(), 0.0)
         assertEquals(expect.getInt("paragraphs"), vm.paragraphs.size)
         val expectedBlocks = objects(expect.getJSONArray("blocks")).map {
-            TranscriptRenderBlock(0, it.getInt("first"), it.getInt("last"), it.getBoolean("showsParagraphHeader"), it.getBoolean("endsParagraph"))
+            TranscriptRenderBlock(
+                0,
+                it.getInt("first"),
+                it.getInt("last"),
+                it.getBoolean("showsParagraphHeader"),
+                it.getBoolean("endsParagraph")
+            )
         }
         assertEquals(expectedBlocks, vm.renderBlocks)
         val containing = expect.getJSONObject("blockContainingWord")
@@ -129,8 +152,10 @@ class TranscriptDisplayTest {
 
     @Test fun renderBlocksKeepSentenceBoundaries() {
         val words = listOf(
-            TimedWord("One", 0.0, 1.0), TimedWord("two.", 1.0, 2.0),
-            TimedWord("Three", 2.0, 3.0), TimedWord("four.", 3.0, 4.0),
+            TimedWord("One", 0.0, 1.0),
+            TimedWord("two.", 1.0, 2.0),
+            TimedWord("Three", 2.0, 3.0),
+            TimedWord("four.", 3.0, 4.0)
         )
         val vm = TranscriptViewModel.make(words, emptyList(), 0.0)
         assertEquals(2, vm.renderBlocks.size)
@@ -139,12 +164,17 @@ class TranscriptDisplayTest {
         assertEquals("0:02", vm.paragraphs[1].formattedStartTimestamp)
         assertNull(TranscriptViewModel.make(emptyList(), emptyList(), 0.0).renderBlockIndex(containingWordAt = 0))
         // A non-positive limit acts as one word per block.
-        assertEquals(listOf(0..0, 1..1), TranscriptViewModel.renderBlocks(vm.paragraphs.take(1), maximumWordsPerBlock = 0)
-            .map { it.firstWordIndex..it.lastWordIndex })
+        assertEquals(
+            listOf(0..0, 1..1),
+            TranscriptViewModel.renderBlocks(vm.paragraphs.take(1), maximumWordsPerBlock = 0)
+                .map { it.firstWordIndex..it.lastWordIndex }
+        )
     }
 
     @Test fun timestampFormatFromTheContract() {
-        for (case in objects(rule(fixture, "transcript.timestamp-format").getJSONObject("given").getJSONArray("cases"))) {
+        for (case in objects(
+            rule(fixture, "transcript.timestamp-format").getJSONObject("given").getJSONArray("cases")
+        )) {
             assertEquals(case.getString("text"), TranscriptViewModel.formatStartTimestamp(case.getInt("seconds")))
         }
     }
@@ -163,9 +193,9 @@ class TranscriptDisplayTest {
             listOf(
                 CensorInterval(1.0, 3.0, CensorAction.SKIP, IntervalSource.UNRELATED_CONTENT),
                 CensorInterval(6.5, 9.0, CensorAction.SKIP, IntervalSource.UNRELATED_CONTENT),
-                CensorInterval(4.2, 4.4, CensorAction.MUTE, IntervalSource.PROFANITY),
+                CensorInterval(4.2, 4.4, CensorAction.MUTE, IntervalSource.PROFANITY)
             ),
-            0.0,
+            0.0
         )
         assertEquals(listOf(1..2, 6..7), TranscriptHighlights.skippedAdRuns(vm.words))
         assertEquals(listOf(4..4), TranscriptHighlights.profanityMutedRuns(vm.words))

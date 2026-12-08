@@ -25,10 +25,8 @@ import kotlinx.coroutines.flow.updateAndGet
  * any module and for previews. Each write is an atomic compare-and-set on a StateFlow.
  */
 
-class InMemoryPodcastRepository(
-    podcasts: List<Podcast> = emptyList(),
-    episodes: List<Episode> = emptyList(),
-) : PodcastRepository {
+class InMemoryPodcastRepository(podcasts: List<Podcast> = emptyList(), episodes: List<Episode> = emptyList()) :
+    PodcastRepository {
     private val shows = MutableStateFlow(podcasts.associateBy { it.feedUrl })
     private val catalog = MutableStateFlow(episodes.associateBy { it.key })
 
@@ -120,7 +118,9 @@ class InMemoryHistoryRepository(initial: List<HistoryEntry> = emptyList()) : His
         rows.updateAndGet { all ->
             val next = transform(all[key])
             result = next
-            if (next == null) all - key else {
+            if (next == null) {
+                all - key
+            } else {
                 require(next.key == key) { "key is the identity and cannot change" }
                 all + (key to next)
             }
@@ -141,7 +141,8 @@ class InMemorySessionRepository(initial: NowPlayingSession? = null) : SessionRep
     }
 }
 
-class InMemoryListeningSettingsRepository(initial: ListeningSettings = ListeningSettings()) : ListeningSettingsRepository {
+class InMemoryListeningSettingsRepository(initial: ListeningSettings = ListeningSettings()) :
+    ListeningSettingsRepository {
     private val settings = MutableStateFlow(initial)
 
     override fun observeSettings(): Flow<ListeningSettings> = settings

@@ -58,8 +58,8 @@ class PodWashPlaybackService : MediaLibraryService() {
                 root = getString(R.string.podwash_browse_root),
                 library = getString(R.string.podwash_browse_library),
                 queue = getString(R.string.podwash_browse_queue),
-                recent = getString(R.string.podwash_browse_recent),
-            ),
+                recent = getString(R.string.podwash_browse_recent)
+            )
         )
         session = MediaLibrarySession.Builder(this, engine.player, Callback())
             .apply { deps.sessionActivity?.let(::setSessionActivity) }
@@ -78,16 +78,32 @@ class PodWashPlaybackService : MediaLibraryService() {
     }
 
     private fun jumpButtons(): List<CommandButton> = listOf(
-        CommandButton.Builder(if (deps.jumpBackMs == 15_000L) CommandButton.ICON_SKIP_BACK_15 else CommandButton.ICON_SKIP_BACK)
+        CommandButton.Builder(
+            if (deps.jumpBackMs ==
+                15_000L
+            ) {
+                CommandButton.ICON_SKIP_BACK_15
+            } else {
+                CommandButton.ICON_SKIP_BACK
+            }
+        )
             .setPlayerCommand(Player.COMMAND_SEEK_BACK)
             .setDisplayName(jumpLabel(R.plurals.podwash_jump_back, deps.jumpBackMs))
             .setSlots(CommandButton.SLOT_BACK)
             .build(),
-        CommandButton.Builder(if (deps.jumpForwardMs == 15_000L) CommandButton.ICON_SKIP_FORWARD_15 else CommandButton.ICON_SKIP_FORWARD)
+        CommandButton.Builder(
+            if (deps.jumpForwardMs ==
+                15_000L
+            ) {
+                CommandButton.ICON_SKIP_FORWARD_15
+            } else {
+                CommandButton.ICON_SKIP_FORWARD
+            }
+        )
             .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
             .setDisplayName(jumpLabel(R.plurals.podwash_jump_forward, deps.jumpForwardMs))
             .setSlots(CommandButton.SLOT_FORWARD)
-            .build(),
+            .build()
     )
 
     private companion object {
@@ -102,7 +118,10 @@ class PodWashPlaybackService : MediaLibraryService() {
 
     private inner class Callback : MediaLibrarySession.Callback {
 
-        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): MediaSession.ConnectionResult {
             val builder = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
             if (controller.packageName == packageName) {
                 val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
@@ -116,13 +135,19 @@ class PodWashPlaybackService : MediaLibraryService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
             customCommand: SessionCommand,
-            args: Bundle,
+            args: Bundle
         ): ListenableFuture<SessionResult> {
             when (customCommand.customAction) {
                 SessionCommands.SET_SLEEP_TIMER -> engine.setSleepTimer(SessionCommands.sleepTimerRequest(args))
                 SessionCommands.EXTEND_SLEEP_TIMER -> engine.extendSleepTimer(SessionCommands.duration(args))
-                SessionCommands.REPLAY_LAST_SKIP -> if (!engine.replayLastSkip()) return error(SessionError.ERROR_BAD_VALUE)
-                SessionCommands.REPLAY_SPAN -> engine.replay(SessionCommands.span(args) ?: return error(SessionError.ERROR_BAD_VALUE))
+                SessionCommands.REPLAY_LAST_SKIP -> if (!engine.replayLastSkip()) {
+                    return error(
+                        SessionError.ERROR_BAD_VALUE
+                    )
+                }
+                SessionCommands.REPLAY_SPAN -> engine.replay(
+                    SessionCommands.span(args) ?: return error(SessionError.ERROR_BAD_VALUE)
+                )
                 else -> return error(SessionError.ERROR_NOT_SUPPORTED)
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -131,7 +156,7 @@ class PodWashPlaybackService : MediaLibraryService() {
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
-            params: LibraryParams?,
+            params: LibraryParams?
         ): ListenableFuture<LibraryResult<MediaItem>> =
             Futures.immediateFuture(LibraryResult.ofItem(MediaItems.browseItem(tree.root), params))
 
@@ -141,7 +166,7 @@ class PodWashPlaybackService : MediaLibraryService() {
             parentId: String,
             page: Int,
             pageSize: Int,
-            params: LibraryParams?,
+            params: LibraryParams?
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
             val children = tree.children(parentId)
                 ?: return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
@@ -156,7 +181,7 @@ class PodWashPlaybackService : MediaLibraryService() {
         override fun onGetItem(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
-            mediaId: String,
+            mediaId: String
         ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
             val node = tree.item(mediaId) ?: return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
             LibraryResult.ofItem(node.episode?.let(engine::mediaItemFor) ?: MediaItems.browseItem(node), null)
@@ -165,7 +190,7 @@ class PodWashPlaybackService : MediaLibraryService() {
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
-            mediaItems: List<MediaItem>,
+            mediaItems: List<MediaItem>
         ): ListenableFuture<List<MediaItem>> = scope.future { resolve(mediaItems) }
 
         /**
@@ -178,10 +203,16 @@ class PodWashPlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: List<MediaItem>,
             startIndex: Int,
-            startPositionMs: Long,
+            startPositionMs: Long
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
             var items = resolve(mediaItems)
-            var index = if (startIndex == C.INDEX_UNSET) 0 else startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+            var index = if (startIndex ==
+                C.INDEX_UNSET
+            ) {
+                0
+            } else {
+                startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+            }
             if (items.size == 1) {
                 val queue = deps.library.queue()
                 val at = queue.indexOfFirst { BrowseTree.mediaIdFor(it.id) == items[0].mediaId }
@@ -202,7 +233,7 @@ class PodWashPlaybackService : MediaLibraryService() {
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
-            isForPlayback: Boolean,
+            isForPlayback: Boolean
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
             val last = deps.library.lastPlayed() ?: throw UnsupportedOperationException("Nothing to resume")
             val item = engine.mediaItemFor(last.episode)

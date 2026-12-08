@@ -14,7 +14,7 @@ data class Show(
     val author: String = "",
     val artworkUrl: String? = null,
     val episodeCount: Int = 0,
-    val refreshFailed: Boolean = false,
+    val refreshFailed: Boolean = false
 )
 
 /** Listener-facing readiness (queue-screen-ux-redesign §2, exact state mapping). */
@@ -58,16 +58,11 @@ data class Episode(
     /** Local profanity processing is done; only the cloud ad check failed or is delayed. */
     val canPlayWithoutAdSkipping: Boolean = false,
     /** An explicit request owns cancellable download or preparation work. */
-    val isCancellable: Boolean = false,
+    val isCancellable: Boolean = false
 )
 
 /** Searchable catalog entry from Discover (iTunes top charts / search). */
-data class CatalogShow(
-    val feedUrl: String,
-    val title: String,
-    val author: String,
-    val artworkUrl: String? = null,
-)
+data class CatalogShow(val feedUrl: String, val title: String, val author: String, val artworkUrl: String? = null)
 
 /** A labeled span on the seek bar in seconds. */
 data class TimeSpan(val start: Double, val end: Double)
@@ -75,6 +70,7 @@ data class TimeSpan(val start: Double, val end: Double)
 sealed interface AnalysisChrome {
     /** Cleaning is off or there is no analysis for this episode. */
     data object Off : AnalysisChrome
+
     /** Analysis is running; [progress] is processedEnd / duration in 0..1. */
     data class InFlight(val progress: Double) : AnalysisChrome
     data object Complete : AnalysisChrome
@@ -100,7 +96,7 @@ data class NowPlaying(
     val muteSpans: List<TimeSpan> = emptyList(),
     val adSpans: List<TimeSpan> = emptyList(),
     val hasTranscript: Boolean = false,
-    val upNextCount: Int = 0,
+    val upNextCount: Int = 0
 )
 
 enum class WordKind { Spoken, Muted, SkippedAd }
@@ -109,6 +105,7 @@ data class TranscriptWord(val text: String, val start: Double, val end: Double, 
 
 sealed interface TranscriptContent {
     data object Loading : TranscriptContent
+
     /** No saved transcript exists for this episode yet. */
     data object Unavailable : TranscriptContent
     data class Ready(val words: List<TranscriptWord>) : TranscriptContent
@@ -136,7 +133,7 @@ data class SettingsState(
     val smartAutoplay: Boolean = true,
     /** Keep the next two choices prepared; automatic downloads use Wi-Fi only. */
     val keepEpisodesReady: Boolean = true,
-    val buildId: String = "",
+    val buildId: String = ""
 )
 
 /** [completedOn] is null for legacy played episodes with no recorded date. */
@@ -149,7 +146,7 @@ data class ActivityItem(
     val kind: ActivityKind,
     val title: String,
     val detail: String,
-    val progress: Double? = null,
+    val progress: Double? = null
 )
 
 enum class FailureReason { NoAudio, Download, Local, Cloud }
@@ -162,7 +159,7 @@ data class PreparationFailure(
     val title: String,
     /** Error code shown for support, e.g. PW-PREP-DOWNLOAD. */
     val code: String,
-    val canPlayOriginal: Boolean = false,
+    val canPlayOriginal: Boolean = false
 ) {
     val canRetry: Boolean get() = reason != FailureReason.NoAudio
 }

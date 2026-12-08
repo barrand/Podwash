@@ -62,7 +62,7 @@ private val PodWashColors = darkColorScheme(
     outline = BrandColors.Outline,
     outlineVariant = Color(0xFF3A444D),
     error = BrandColors.Error,
-    onError = BrandColors.OnError,
+    onError = BrandColors.OnError
 )
 
 @Composable

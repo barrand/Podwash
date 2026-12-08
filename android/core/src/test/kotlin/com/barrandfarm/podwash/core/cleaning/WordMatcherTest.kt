@@ -14,8 +14,14 @@ class WordMatcherTest {
     private val matching = contract("cleaning/matching.v1.json")
 
     @Test fun normalizeMatchesTheSharedSpecTable() {
-        for (case in objects(rule(matching, "cleaning.normalize.spec-table").getJSONObject("given").getJSONArray("cases"))) {
-            assertEquals(case.getString("raw"), case.getString("normalized"), WordMatcher.normalize(case.getString("raw")))
+        for (case in objects(
+            rule(matching, "cleaning.normalize.spec-table").getJSONObject("given").getJSONArray("cases")
+        )) {
+            assertEquals(
+                case.getString("raw"),
+                case.getString("normalized"),
+                WordMatcher.normalize(case.getString("raw"))
+            )
         }
     }
 
@@ -32,7 +38,11 @@ class WordMatcherTest {
             val targets = WordMatcher.normalizedTargetSet(strings(given.getJSONArray("targetWords")))
             for (case in objects(given.getJSONArray("cases"))) {
                 val token = case.getString("token")
-                assertEquals("$id: $token", case.getBoolean("matches"), WordMatcher.matches(WordMatcher.normalize(token), targets))
+                assertEquals(
+                    "$id: $token",
+                    case.getBoolean("matches"),
+                    WordMatcher.matches(WordMatcher.normalize(token), targets)
+                )
             }
         }
     }
@@ -41,7 +51,7 @@ class WordMatcherTest {
         val given = rule(matching, "cleaning.targets.normalized-set")
         assertEquals(
             strings(given.getJSONObject("expect").getJSONArray("targetSet")).toSet(),
-            WordMatcher.normalizedTargetSet(strings(given.getJSONObject("given").getJSONArray("targetWords"))),
+            WordMatcher.normalizedTargetSet(strings(given.getJSONObject("given").getJSONArray("targetWords")))
         )
     }
 
@@ -70,7 +80,7 @@ class WordMatcherTest {
         val cases = listOf(
             "sWord" to "shitless", "sWord" to "shitstorm", "sWord" to "shittiest",
             "fWord" to "fuckups", "fWord" to "unfuckingbelievable", "dWord" to "damndest",
-            "otherProfanity" to "jackasses", "otherProfanity" to "dickwads", "otherProfanity" to "twatwaffles",
+            "otherProfanity" to "jackasses", "otherProfanity" to "dickwads", "otherProfanity" to "twatwaffles"
         )
         for ((category, word) in cases) {
             val targets = WordMatcher.normalizedTargetSet(WordCategories.words(category))

@@ -41,7 +41,9 @@ class AppShellTest {
     fun launchesOnLibraryWithWordmarkAndFourTabs() {
         launch()
         compose.onNodeWithTag("brandWordmark").assertIsDisplayed()
-        listOf("Library", "Queue", "Discover", "Settings").forEach { compose.onNodeWithTag("tab$it").assertIsDisplayed() }
+        listOf("Library", "Queue", "Discover", "Settings").forEach {
+            compose.onNodeWithTag("tab$it").assertIsDisplayed()
+        }
         compose.onNodeWithTag("tabLibrary").assertIsSelected()
         compose.onNodeWithText("Garden Hour").assertIsDisplayed()
         compose.onNodeWithText("History").assertIsDisplayed()
@@ -103,7 +105,11 @@ class AppShellTest {
     @Test
     fun miniPlayerOpensPlayerAndTranscript() {
         val now = PreviewData.nowPlaying()
-        val fake = FakePodWash(nowPlaying = now, transcripts = mapOf(now.key to TranscriptContent.Ready(PreviewData.transcript)))
+        val fake =
+            FakePodWash(
+                nowPlaying = now,
+                transcripts = mapOf(now.key to TranscriptContent.Ready(PreviewData.transcript))
+            )
         launch(fake)
         compose.onNodeWithText("Winter Pruning Basics").performClick()
         compose.onNodeWithTag("playerScreen").assertIsDisplayed()
@@ -122,17 +128,32 @@ class AppShellTest {
         compose.onNodeWithText("Mark as Played").performClick()
         compose.onNodeWithText("Marked as played").assertIsDisplayed()
         compose.onNodeWithText("Undo").performClick()
-        assertEquals(listOf("setPlayed:a1:true", "setPlayed:a1:false"), fake.calls.filter { it.startsWith("setPlayed") })
+        assertEquals(
+            listOf("setPlayed:a1:true", "setPlayed:a1:false"),
+            fake.calls.filter {
+                it.startsWith("setPlayed")
+            }
+        )
     }
 
     @Test
     fun activityStripOpensRecoveryForFailures() {
-        val failure = PreparationFailure("f1", PreviewData.episodes[4].key, FailureReason.Local, "Lighthouse Keepers", "PW-PREP-LOCAL", canPlayOriginal = true)
+        val failure =
+            PreparationFailure(
+                "f1",
+                PreviewData.episodes[4].key,
+                FailureReason.Local,
+                "Lighthouse Keepers",
+                "PW-PREP-LOCAL",
+                canPlayOriginal = true
+            )
         val fake = launch(
             FakePodWash(
                 failures = listOf(failure),
-                active = listOf(ActivityItem("d", ActivityKind.Download, "Seed Catalog Season", "Downloading · 42%", 0.42)),
-            ),
+                active = listOf(
+                    ActivityItem("d", ActivityKind.Download, "Seed Catalog Season", "Downloading · 42%", 0.42)
+                )
+            )
         )
         compose.onNodeWithTag("activityStrip").assertIsDisplayed()
         compose.onNodeWithText("Local preparation failed: Lighthouse Keepers").performClick()

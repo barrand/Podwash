@@ -21,20 +21,24 @@ fun key(id: String, feedUrl: String = FEED) = EpisodeKey(feedUrl, id)
 
 fun inMemoryDatabase(): PodWashDatabase = Room.inMemoryDatabaseBuilder(
     ApplicationProvider.getApplicationContext<Context>(),
-    PodWashDatabase::class.java,
+    PodWashDatabase::class.java
 ).allowMainThreadQueries().build()
 
 fun podcast(feedUrl: String = FEED, title: String = "Show") = PodcastEntity(
-    feedUrl = feedUrl, title = title, artworkUrl = null, description = null, author = null,
-    collectionId = null, subscribedAt = 1,
+    feedUrl = feedUrl,
+    title = title,
+    artworkUrl = null,
+    description = null,
+    author = null,
+    collectionId = null,
+    subscribedAt = 1
 )
 
-fun episode(id: String, feedUrl: String = FEED, pubDate: Long? = 1_000L, title: String = "Episode $id") =
-    EpisodeEntity(
-        feedUrl = feedUrl, episodeId = id, title = title, pubDate = pubDate, artworkUrl = null,
-        showNotes = null, audioUrl = "https://x/$id.mp3", enclosureLengthBytes = null, enclosureType = null,
-        durationSeconds = null, link = null, firstSeenAt = 1,
-    )
+fun episode(id: String, feedUrl: String = FEED, pubDate: Long? = 1_000L, title: String = "Episode $id") = EpisodeEntity(
+    feedUrl = feedUrl, episodeId = id, title = title, pubDate = pubDate, artworkUrl = null,
+    showNotes = null, audioUrl = "https://x/$id.mp3", enclosureLengthBytes = null, enclosureType = null,
+    durationSeconds = null, link = null, firstSeenAt = 1
+)
 
 suspend fun PodWashDatabase.seed(feedUrl: String = FEED, vararg ids: String) {
     podcasts().insert(podcast(feedUrl))

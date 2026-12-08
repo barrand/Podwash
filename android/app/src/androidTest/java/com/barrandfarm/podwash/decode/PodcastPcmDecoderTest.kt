@@ -1,14 +1,13 @@
 package com.barrandfarm.podwash.decode
 
-import com.barrandfarm.podwash.analysis.decode.PodcastPcmDecoder
-import com.barrandfarm.podwash.analysis.decode.UnsupportedAudioException
-
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import androidx.test.platform.app.InstrumentationRegistry
 import com.barrandfarm.podwash.FixtureAudio
+import com.barrandfarm.podwash.analysis.decode.PodcastPcmDecoder
+import com.barrandfarm.podwash.analysis.decode.UnsupportedAudioException
 import com.barrandfarm.podwash.core.audio.Pcm16Sink
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -55,7 +54,10 @@ class PodcastPcmDecoderTest {
 
     @Before
     fun setUp() {
-        dir = File(instrumentation.targetContext.cacheDir, "decode-test").apply { deleteRecursively(); mkdirs() }
+        dir = File(instrumentation.targetContext.cacheDir, "decode-test").apply {
+            deleteRecursively()
+            mkdirs()
+        }
     }
 
     @After
@@ -139,7 +141,8 @@ class PodcastPcmDecoderTest {
         var c = 0.0
         for (i in from until to) {
             val w = 2 * PI * hz * i / rate
-            s += x[i] * sin(w); c += x[i] * cos(w)
+            s += x[i] * sin(w)
+            c += x[i] * cos(w)
         }
         val n = (to - from).toDouble()
         val a = 2 * s / n
@@ -182,7 +185,11 @@ class PodcastPcmDecoderTest {
                         } else {
                             val shorts = buffer.asShortBuffer()
                             for (i in 0 until frames) {
-                                val v = (amplitude * 32767 * sin(2 * PI * hz * (frame + i) / rate)).roundToInt().toShort()
+                                val v = (
+                                    amplitude * 32767 * sin(
+                                        2 * PI * hz * (frame + i) / rate
+                                    )
+                                    ).roundToInt().toShort()
                                 repeat(channels) { shorts.put(v) }
                             }
                             codec.queueInputBuffer(index, 0, frames * 2 * channels, timeUs, 0)

@@ -57,7 +57,8 @@ class AsrBenchmarkActivity : Activity() {
         super.onCreate(savedInstanceState)
         // Production path: enqueue the analysis worker on a file under files/bench/source.
         intent.getStringExtra(ExtraWorkerEpisode)?.let { episodeId ->
-            val audio = File(filesDir, "bench/source/${File(requireNotNull(intent.getStringExtra(ExtraWorkerAudio))).name}")
+            val audio =
+                File(filesDir, "bench/source/${File(requireNotNull(intent.getStringExtra(ExtraWorkerAudio))).name}")
             val words = File(filesDir, "bench/words.txt").takeIf(File::isFile)?.readLines()
                 ?.map(String::trim)?.filter(String::isNotEmpty)?.toSet() ?: emptySet()
             if (intent.getBooleanExtra(ExtraWorkerCancel, false)) {
@@ -130,7 +131,7 @@ class AsrBenchmarkService : Service() {
     private fun notification(): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel("asr-benchmark", "ASR benchmark", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel("asr-benchmark", "ASR benchmark", NotificationManager.IMPORTANCE_LOW)
         )
         return Notification.Builder(this, "asr-benchmark")
             .setSmallIcon(android.R.drawable.stat_sys_download)
@@ -152,9 +153,12 @@ private class AsrBenchmarkRun(private val context: Context, private val runId: S
         val result = JSONObject().put("run_id", runId).put("vosk_version", VoskVersion)
             .put("process_start_uptime_ms", Process.getStartUptimeMillis())
             .put("service_start_uptime_ms", SystemClock.uptimeMillis())
-            .put("device", JSONObject()
-                .put("model", Build.MODEL).put("display_id", Build.DISPLAY)
-                .put("sdk", Build.VERSION.SDK_INT).put("soc", Build.SOC_MODEL))
+            .put(
+                "device",
+                JSONObject()
+                    .put("model", Build.MODEL).put("display_id", Build.DISPLAY)
+                    .put("sdk", Build.VERSION.SDK_INT).put("soc", Build.SOC_MODEL)
+            )
         val sampler = Sampler().also { it.start() }
         result.put("start", snapshot())
         try {
@@ -202,12 +206,22 @@ private class AsrBenchmarkRun(private val context: Context, private val runId: S
             val targets = File(bench, "words.txt").readLines().map(String::trim).filter(String::isNotEmpty).toSet()
             val intervals = MuteIntervals.build(words, targets)
             at = mark("intervals_ms", at)
-            writeAtomically(File(runDir, "transcript.json"), JSONArray(words.map {
-                JSONObject().put("word", it.word).put("start", it.start).put("end", it.end)
-            }).toString())
-            writeAtomically(File(runDir, "intervals.json"), JSONArray(intervals.map {
-                JSONObject().put("start", it.start).put("end", it.end)
-            }).toString())
+            writeAtomically(
+                File(runDir, "transcript.json"),
+                JSONArray(
+                    words.map {
+                        JSONObject().put("word", it.word).put("start", it.start).put("end", it.end)
+                    }
+                ).toString()
+            )
+            writeAtomically(
+                File(runDir, "intervals.json"),
+                JSONArray(
+                    intervals.map {
+                        JSONObject().put("start", it.start).put("end", it.end)
+                    }
+                ).toString()
+            )
             mark("persist_ms", at)
             val elapsedMs = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
 
@@ -269,6 +283,7 @@ private class AsrBenchmarkRun(private val context: Context, private val runId: S
 
     private inner class Sampler {
         @Volatile var decodedBytes = 0
+
         @Volatile private var stopped = false
         private lateinit var worker: Thread
         private var count = 0
@@ -311,10 +326,12 @@ private class AsrBenchmarkRun(private val context: Context, private val runId: S
                 val battery = batteryTempC()
                 maxPssKb = maxOf(maxPssKb, pss)
                 maxBatteryC = maxOf(maxBatteryC, battery)
-                timeline.put(JSONObject().put("t_s", tick).put("rss_kb", rss).put("pss_kb", pss)
-                    .put("decoded_bytes", decodedBytes).put("thermal_status", power.currentThermalStatus)
-                    .put("headroom", if (headroom.isNaN()) JSONObject.NULL else headroom)
-                    .put("battery_temp_c", battery).put("interactive", power.isInteractive))
+                timeline.put(
+                    JSONObject().put("t_s", tick).put("rss_kb", rss).put("pss_kb", pss)
+                        .put("decoded_bytes", decodedBytes).put("thermal_status", power.currentThermalStatus)
+                        .put("headroom", if (headroom.isNaN()) JSONObject.NULL else headroom)
+                        .put("battery_temp_c", battery).put("interactive", power.isInteractive)
+                )
             }
         }
 

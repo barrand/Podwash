@@ -34,7 +34,7 @@ data class AppSettings(
     val cloudConsentPrompted: Boolean = false,
     /** Explicit consent to the current disclosure; never inferred from the toggle. */
     val cloudConsentGranted: Boolean = false,
-    val automaticPreparationNoticeDismissed: Boolean = false,
+    val automaticPreparationNoticeDismissed: Boolean = false
 ) {
     /** iOS `canUseCloudTranscriptProcessing`. */
     val canUseCloudProcessing: Boolean get() = cloudProcessingEnabled && cloudConsentGranted

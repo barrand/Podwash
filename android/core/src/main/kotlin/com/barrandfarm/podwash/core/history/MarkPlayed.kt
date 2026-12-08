@@ -12,7 +12,7 @@ data class MarkPlayedReceipt(
     val key: EpisodeKey,
     val previousPlayed: Boolean,
     val history: MarkPlayedUndo?,
-    val queue: QueueUndo.Removal?,
+    val queue: QueueUndo.Removal?
 )
 
 /**
@@ -28,7 +28,7 @@ data class MarkPlayedReceipt(
 class MarkPlayedAction(
     private val stores: ListeningStores,
     private val clock: Clock = Clock.SYSTEM,
-    private val newActionId: () -> String = { UUID.randomUUID().toString() },
+    private val newActionId: () -> String = { UUID.randomUUID().toString() }
 ) {
     suspend fun markPlayed(key: EpisodeKey): MarkPlayedReceipt = stores.transactions.inTransaction {
         val previousPlayed = stores.states.state(key).isPlayed
@@ -40,7 +40,11 @@ class MarkPlayedAction(
         var historyUndo: MarkPlayedUndo? = null
         if (episode != null) {
             val (row, undo) = ListeningHistory.markPlayed(
-                existing, episode, podcast?.title ?: existing?.showTitle ?: "", newActionId(), clock.now(),
+                existing,
+                episode,
+                podcast?.title ?: existing?.showTitle ?: "",
+                newActionId(),
+                clock.now()
             )
             stores.history.update(key) { row }
             historyUndo = undo
@@ -58,7 +62,9 @@ class MarkPlayedAction(
         // A completion after the mark (e.g. a finished replay) owns the row and the played flag now.
         val supersededByLaterRun = receipt.history != null &&
             stores.history.entry(receipt.key)?.completedRunId != receipt.history.actionId
-        receipt.history?.let { undo -> stores.history.update(receipt.key) { ListeningHistory.undoMarkPlayed(it, undo) } }
+        receipt.history?.let { undo ->
+            stores.history.update(receipt.key) { ListeningHistory.undoMarkPlayed(it, undo) }
+        }
         if (!supersededByLaterRun) {
             stores.states.update(receipt.key) { if (it.isPlayed) it.copy(isPlayed = receipt.previousPlayed) else it }
         }

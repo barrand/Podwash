@@ -26,7 +26,7 @@ class PlaybackDependencies(
     val jumpBackMs: Long = 15_000,
     val jumpForwardMs: Long = 15_000,
     /** Opened when the notification or Auto's now-playing is tapped (the player screen). */
-    val sessionActivity: PendingIntent? = null,
+    val sessionActivity: PendingIntent? = null
 ) {
     /** Implemented by the app's `Application` class. */
     interface Provider {

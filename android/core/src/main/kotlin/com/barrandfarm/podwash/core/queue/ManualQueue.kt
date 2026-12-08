@@ -32,7 +32,10 @@ object ManualQueue {
         return listOf(QueueEntry(key, resolved)) + normalized(entries).filter { it.key != key }
     }
 
-    fun remove(entries: List<QueueEntry>, key: EpisodeKey): List<QueueEntry> = normalized(entries).filter { it.key != key }
+    fun remove(entries: List<QueueEntry>, key: EpisodeKey): List<QueueEntry> = normalized(entries).filter {
+        it.key !=
+            key
+    }
 
     /** Moves [key] to [toIndex] (clamped). Unknown keys leave the queue unchanged. */
     fun move(entries: List<QueueEntry>, key: EpisodeKey, toIndex: Int): List<QueueEntry> {

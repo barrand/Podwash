@@ -58,7 +58,7 @@ data class IntervalCacheKey(
     val targetWords: Set<String>,
     val asrModelId: String,
     val segmenterVersion: String,
-    val skipPreset: SkipPreset,
+    val skipPreset: SkipPreset
 ) {
     val wordFingerprint: String get() = CleaningCacheKeys.wordFingerprint(targetWords)
 
@@ -90,10 +90,11 @@ data class IntervalCacheKey(
 data class TranscriptRevision(
     val audioRevision: String,
     val asrModelId: String,
-    val format: Int = CleaningCacheKeys.TRANSCRIPT_FORMAT_VERSION,
+    val format: Int = CleaningCacheKeys.TRANSCRIPT_FORMAT_VERSION
 ) {
     /** The stored words may stand in for recognition of [current]. */
-    fun isReusableFor(current: TranscriptRevision): Boolean = isDisplayableFor(current) && asrModelId == current.asrModelId
+    fun isReusableFor(current: TranscriptRevision): Boolean =
+        isDisplayableFor(current) && asrModelId == current.asrModelId
 
     /**
      * The stored words may be shown for [current]: same audio and a known format. A new

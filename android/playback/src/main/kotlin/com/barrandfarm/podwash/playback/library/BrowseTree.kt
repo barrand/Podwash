@@ -12,7 +12,7 @@ data class BrowseNode(
     val browsable: Boolean,
     val playable: Boolean,
     /** Set on episode nodes. */
-    val episode: PlaybackEpisode? = null,
+    val episode: PlaybackEpisode? = null
 )
 
 /**
@@ -28,15 +28,12 @@ data class BrowseNode(
  * Ids are prefixed strings, so an episode id from any branch resolves the same way
  * ([episodeIdOf]) and the session can turn a browsed item into a playable one.
  */
-class BrowseTree(
-    private val library: PlaybackLibrary,
-    private val labels: Labels = Labels(),
-) {
+class BrowseTree(private val library: PlaybackLibrary, private val labels: Labels = Labels()) {
     data class Labels(
         val root: String = "PodWash",
         val library: String = "Library",
         val queue: String = "Up Next",
-        val recent: String = "Recent",
+        val recent: String = "Recent"
     )
 
     val root: BrowseNode get() = BrowseNode(ROOT, labels.root, browsable = true, playable = false)
@@ -45,7 +42,7 @@ class BrowseTree(
     fun tabs(): List<BrowseNode> = listOf(
         BrowseNode(LIBRARY, labels.library, browsable = true, playable = false),
         BrowseNode(QUEUE, labels.queue, browsable = true, playable = false),
-        BrowseNode(RECENT, labels.recent, browsable = true, playable = false),
+        BrowseNode(RECENT, labels.recent, browsable = true, playable = false)
     )
 
     /** Children of [parentId], or `null` if the id is unknown. */
@@ -57,7 +54,7 @@ class BrowseTree(
                 title = podcast.title,
                 artworkUri = podcast.artworkUri,
                 browsable = true,
-                playable = false,
+                playable = false
             )
         }
         parentId == QUEUE -> library.queue().map(::episodeNode)
@@ -88,7 +85,7 @@ class BrowseTree(
         artworkUri = episode.artworkUri,
         browsable = false,
         playable = true,
-        episode = episode,
+        episode = episode
     )
 
     companion object {

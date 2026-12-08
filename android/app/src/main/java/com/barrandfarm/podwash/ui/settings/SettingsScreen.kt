@@ -1,6 +1,5 @@
 package com.barrandfarm.podwash.ui.settings
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -77,28 +77,38 @@ fun SettingsScreen(state: SettingsUiState, viewModel: SettingsViewModel, modifie
     LazyColumn(modifier.fillMaxSize().testTag("settingsList")) {
         section("Cleaning defaults")
         item {
-            ChoiceRow("Default cleaning action", CensorMode.entries, s.censorMode, { it.name }, viewModel::setCensorMode)
+            ChoiceRow("Default cleaning action", CensorMode.entries, s.censorMode, {
+                it.name
+            }, viewModel::setCensorMode)
             ChoiceRow("Mute overlay sound", MuteOverlay.entries, s.overlay, { it.name }, viewModel::setOverlay)
             SpeedRow(s.defaultSpeed, viewModel::setDefaultSpeed)
         }
 
         section("Ads")
         item {
-            SwitchRow("Skip ads", "Skips or mutes segments that seem like ads.", s.skipAds, viewModel::onSkipAdsToggled, tag = "skipAdsSwitch")
+            SwitchRow(
+                "Skip ads",
+                "Skips or mutes segments that seem like ads.",
+                s.skipAds,
+                viewModel::onSkipAdsToggled,
+                tag = "skipAdsSwitch"
+            )
             SwitchRow(
                 "Use cloud ad detection",
                 "Sends the text from your on-device transcript—not audio—to identify ads.",
                 s.cloudAdDetection,
                 viewModel::onCloudDetectionToggled,
-                tag = "cloudDetectionSwitch",
+                tag = "cloudDetectionSwitch"
             )
             if (s.skipAds) {
-                ChoiceRow("Ads action", listOf(CensorMode.Skip, CensorMode.Mute), s.adsAction, { it.name }, viewModel::setAdsAction)
+                ChoiceRow("Ads action", listOf(CensorMode.Skip, CensorMode.Mute), s.adsAction, {
+                    it.name
+                }, viewModel::setAdsAction)
             }
             Text(
                 "Choose what PodWash skips",
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
             )
         }
         item {
@@ -109,8 +119,16 @@ fun SettingsScreen(state: SettingsUiState, viewModel: SettingsViewModel, modifie
                             headlineContent = { Text(presetTitle(preset)) },
                             supportingContent = { Text(presetDetail(preset)) },
                             leadingContent = { RadioButton(selected = s.adPreset == preset, onClick = null) },
-                            trailingContent = if (preset != AdRemovalPreset.Obvious) ({ AssistChip(onClick = {}, label = { Text("Experimental") }, enabled = false) }) else null,
-                            modifier = Modifier.selectable(selected = s.adPreset == preset, role = Role.RadioButton) { viewModel.setAdPreset(preset) },
+                            trailingContent = if (preset !=
+                                AdRemovalPreset.Obvious
+                            ) {
+                                ({ AssistChip(onClick = {}, label = { Text("Experimental") }, enabled = false) })
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.selectable(selected = s.adPreset == preset, role = Role.RadioButton) {
+                                viewModel.setAdPreset(preset)
+                            }
                         )
                     }
                 }
@@ -123,24 +141,40 @@ fun SettingsScreen(state: SettingsUiState, viewModel: SettingsViewModel, modifie
                 headlineContent = { Text(category.title) },
                 leadingContent = { Checkbox(checked = category.enabled, onCheckedChange = null) },
                 modifier = Modifier
-                    .toggleable(value = category.enabled, role = Role.Checkbox) { viewModel.setCategory(category.id, it) }
-                    .testTag("category_${category.id}"),
+                    .toggleable(value = category.enabled, role = Role.Checkbox) {
+                        viewModel.setCategory(category.id, it)
+                    }
+                    .testTag("category_${category.id}")
             )
         }
 
         section("Custom words")
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = state.customWordDraft,
                     onValueChange = viewModel::onDraftChange,
                     label = { Text("Custom word") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Done
+                    ),
                     keyboardActions = KeyboardActions(onDone = { viewModel.addCustomWord() }),
-                    modifier = Modifier.weight(1f).testTag("customWordField"),
+                    modifier = Modifier.weight(1f).testTag("customWordField")
                 )
-                Button(onClick = viewModel::addCustomWord, enabled = state.canAddCustomWord, modifier = Modifier.heightIn(min = 48.dp)) { Text("Add") }
+                Button(
+                    onClick = viewModel::addCustomWord,
+                    enabled = state.canAddCustomWord,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Add")
+                }
             }
             if (s.customWords.isEmpty()) {
                 Text("No custom words", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -150,22 +184,36 @@ fun SettingsScreen(state: SettingsUiState, viewModel: SettingsViewModel, modifie
             ListItem(
                 headlineContent = { Text(word) },
                 trailingContent = {
-                    IconButton(onClick = { viewModel.removeCustomWord(word) }, modifier = Modifier.size(48.dp).semantics { contentDescription = "Remove custom word $word" }) {
+                    IconButton(
+                        onClick = {
+                            viewModel.removeCustomWord(word)
+                        },
+                        modifier = Modifier.size(48.dp).semantics {
+                            contentDescription =
+                                "Remove custom word $word"
+                        }
+                    ) {
                         Icon(Icons.Filled.Delete, contentDescription = null)
                     }
-                },
+                }
             )
         }
 
         section("Episode behavior")
         item {
-            SwitchRow("Smart autoplay", "When Up Next is empty, continues across subscriptions.", s.smartAutoplay, viewModel::setSmartAutoplay, tag = "smartAutoplaySwitch")
+            SwitchRow(
+                "Smart autoplay",
+                "When Up Next is empty, continues across subscriptions.",
+                s.smartAutoplay,
+                viewModel::setSmartAutoplay,
+                tag = "smartAutoplaySwitch"
+            )
             SwitchRow(
                 "Keep episodes ready automatically",
                 "Prepares your next two choices. Automatic downloads use Wi-Fi.",
                 s.keepEpisodesReady,
                 viewModel::setKeepEpisodesReady,
-                tag = "keepReadySwitch",
+                tag = "keepReadySwitch"
             )
         }
 
@@ -175,7 +223,7 @@ fun SettingsScreen(state: SettingsUiState, viewModel: SettingsViewModel, modifie
                 "Learn how PodWash handles information or get help.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
             LinkRow("Privacy Policy") { uri.openUri(PRIVACY_URL) }
             LinkRow("Contact Support") { uri.openUri(SUPPORT_URL) }
@@ -183,7 +231,9 @@ fun SettingsScreen(state: SettingsUiState, viewModel: SettingsViewModel, modifie
 
         section("Build")
         item {
-            ListItem(headlineContent = { Text("Build") }, supportingContent = { Text(s.buildId) }, modifier = Modifier.testTag("buildId"))
+            ListItem(headlineContent = {
+                Text("Build")
+            }, supportingContent = { Text(s.buildId) }, modifier = Modifier.testTag("buildId"))
         }
     }
     if (state.consentRequested) {
@@ -197,7 +247,7 @@ private fun LazyListScope.section(title: String) {
             title,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp).semantics { heading() },
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp).semantics { heading() }
         )
     }
 }
@@ -208,7 +258,7 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChan
         headlineContent = { Text(title) },
         supportingContent = subtitle?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
-        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange).testTag(tag),
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange).testTag(tag)
     )
 }
 
@@ -222,7 +272,7 @@ private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (
                     selected = option == selected,
                     onClick = { onSelect(option) },
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                    modifier = Modifier.semantics { contentDescription = "$title: ${label(option)}" },
+                    modifier = Modifier.semantics { contentDescription = "$title: ${label(option)}" }
                 ) { Text(label(option)) }
             }
         }
@@ -236,11 +286,16 @@ private fun SpeedRow(speed: Float, onSelect: (Float) -> Unit) {
         ListItem(
             headlineContent = { Text("Default playback speed") },
             trailingContent = { Text(speedLabel(speed)) },
-            modifier = Modifier.clickable(onClickLabel = "Change default playback speed") { open = true }.testTag("defaultSpeedRow"),
+            modifier = Modifier.clickable(onClickLabel = "Change default playback speed") {
+                open = true
+            }.testTag("defaultSpeedRow")
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             SupportedSpeeds.forEach { option ->
-                DropdownMenuItem(text = { Text(speedLabel(option)) }, onClick = { open = false; onSelect(option) })
+                DropdownMenuItem(text = { Text(speedLabel(option)) }, onClick = {
+                    open = false
+                    onSelect(option)
+                })
             }
         }
     }
@@ -251,6 +306,6 @@ private fun LinkRow(title: String, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
-        modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open in browser", onClick = onClick),
+        modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open in browser", onClick = onClick)
     )
 }

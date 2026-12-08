@@ -35,10 +35,8 @@ class RoomTransactionRunner(private val db: PodWashDatabase) : TransactionRunner
     override suspend fun <T> inTransaction(block: suspend () -> T): T = db.withTransaction { block() }
 }
 
-class RoomPodcastRepository(
-    private val db: PodWashDatabase,
-    private val clock: Clock = Clock.System,
-) : PodcastRepository {
+class RoomPodcastRepository(private val db: PodWashDatabase, private val clock: Clock = Clock.System) :
+    PodcastRepository {
     private val podcasts = db.podcasts()
     private val episodes = db.episodes()
 
@@ -85,16 +83,13 @@ class RoomPodcastRepository(
     }
 }
 
-class RoomEpisodeStateRepository(
-    private val db: PodWashDatabase,
-    private val clock: Clock = Clock.System,
-) : EpisodeStateRepository {
+class RoomEpisodeStateRepository(private val db: PodWashDatabase, private val clock: Clock = Clock.System) :
+    EpisodeStateRepository {
     private val dao = db.episodeState()
 
-    override fun observeState(key: EpisodeKey): Flow<EpisodeState> =
-        dao.observe(key.feedUrl, key.episodeId)
-            .map { it?.toModel() ?: EpisodeState.initial(key) }
-            .distinctUntilChanged()
+    override fun observeState(key: EpisodeKey): Flow<EpisodeState> = dao.observe(key.feedUrl, key.episodeId)
+        .map { it?.toModel() ?: EpisodeState.initial(key) }
+        .distinctUntilChanged()
 
     override fun observeStates(): Flow<Map<EpisodeKey, EpisodeState>> =
         dao.observeAll().map { rows -> rows.associate { row -> row.toModel().let { it.key to it } } }
@@ -135,7 +130,7 @@ class RoomQueueRepository(private val db: PodWashDatabase) : QueueRepository {
             dao.insertAll(
                 next.mapIndexed { index, entry ->
                     QueueEntryEntity(entry.key.feedUrl, entry.key.episodeId, index, entry.intent.name)
-                },
+                }
             )
             next
         }
@@ -176,8 +171,9 @@ class RoomSessionRepository(private val db: PodWashDatabase) : SessionRepository
 
 /** The two queue-relevant switches, stored in the app's DataStore settings. */
 class DataStoreListeningSettingsRepository(private val settings: SettingsRepository) : ListeningSettingsRepository {
-    override fun observeSettings(): Flow<ListeningSettings> =
-        settings.settings.map { ListeningSettings(it.smartAutoplayEnabled, it.autoDownloadEnabled) }.distinctUntilChanged()
+    override fun observeSettings(): Flow<ListeningSettings> = settings.settings.map {
+        ListeningSettings(it.smartAutoplayEnabled, it.autoDownloadEnabled)
+    }.distinctUntilChanged()
 
     override suspend fun settings(): ListeningSettings =
         settings.current().let { ListeningSettings(it.smartAutoplayEnabled, it.autoDownloadEnabled) }
@@ -187,7 +183,10 @@ class DataStoreListeningSettingsRepository(private val settings: SettingsReposit
         settings.update { app ->
             val next = transform(ListeningSettings(app.smartAutoplayEnabled, app.autoDownloadEnabled))
             result = next
-            app.copy(smartAutoplayEnabled = next.smartAutoplayEnabled, autoDownloadEnabled = next.automaticPreparationEnabled)
+            app.copy(
+                smartAutoplayEnabled = next.smartAutoplayEnabled,
+                autoDownloadEnabled = next.automaticPreparationEnabled
+            )
         }
         return result
     }
@@ -201,5 +200,5 @@ fun roomListeningStores(db: PodWashDatabase, settings: SettingsRepository, clock
         history = RoomHistoryRepository(db),
         session = RoomSessionRepository(db),
         settings = DataStoreListeningSettingsRepository(settings),
-        transactions = RoomTransactionRunner(db),
+        transactions = RoomTransactionRunner(db)
     )

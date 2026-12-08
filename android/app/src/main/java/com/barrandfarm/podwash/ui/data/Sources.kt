@@ -117,5 +117,5 @@ class UiSources(
     val transcripts: TranscriptSource,
     val settings: SettingsSource,
     val history: HistorySource,
-    val activity: ActivitySource,
+    val activity: ActivitySource
 )

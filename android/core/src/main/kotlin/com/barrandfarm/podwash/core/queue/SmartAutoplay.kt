@@ -13,7 +13,7 @@ data class SmartOrderEpisode(
     val publishedAt: Instant,
     val isPlayed: Boolean = false,
     val positionSeconds: Double = 0.0,
-    val dismissedFromAutoplay: Boolean = false,
+    val dismissedFromAutoplay: Boolean = false
 ) {
     companion object {
         fun of(episode: Episode, state: EpisodeState?) = SmartOrderEpisode(
@@ -22,7 +22,7 @@ data class SmartOrderEpisode(
             publishedAt = episode.publishedAt,
             isPlayed = state?.isPlayed ?: false,
             positionSeconds = state?.positionSeconds ?: 0.0,
-            dismissedFromAutoplay = state?.dismissedFromAutoplay ?: false,
+            dismissedFromAutoplay = state?.dismissedFromAutoplay ?: false
         )
     }
 }
@@ -33,11 +33,15 @@ data class SmartOrderShow(
     val title: String,
     val isBinge: Boolean,
     val lastHeardAt: Instant?,
-    val episodes: List<SmartOrderEpisode>,
+    val episodes: List<SmartOrderEpisode>
 ) {
     companion object {
         /** Builds shows from the catalog; episodes of other feeds are ignored. */
-        fun build(podcasts: List<Podcast>, episodes: List<Episode>, states: Map<EpisodeKey, EpisodeState>): List<SmartOrderShow> {
+        fun build(
+            podcasts: List<Podcast>,
+            episodes: List<Episode>,
+            states: Map<EpisodeKey, EpisodeState>
+        ): List<SmartOrderShow> {
             val byFeed = episodes.groupBy { it.key.feedUrl }
             return podcasts.map { p ->
                 SmartOrderShow(
@@ -45,7 +49,7 @@ data class SmartOrderShow(
                     title = p.title,
                     isBinge = p.isBinge,
                     lastHeardAt = p.lastHeardAt,
-                    episodes = byFeed[p.feedUrl].orEmpty().map { SmartOrderEpisode.of(it, states[it.key]) },
+                    episodes = byFeed[p.feedUrl].orEmpty().map { SmartOrderEpisode.of(it, states[it.key]) }
                 )
             }
         }
@@ -53,12 +57,7 @@ data class SmartOrderShow(
 }
 
 /** A predicted autoplay row ("Coming up"). */
-data class ComingUpItem(
-    val key: EpisodeKey,
-    val episodeTitle: String,
-    val podcastTitle: String,
-    val isBinge: Boolean,
-) {
+data class ComingUpItem(val key: EpisodeKey, val episodeTitle: String, val podcastTitle: String, val isBinge: Boolean) {
     val feedUrl: String get() = key.feedUrl
 }
 
@@ -83,7 +82,7 @@ class SmartOrderEngine(val activeBingeFeedUrl: String? = null) {
         count: Int,
         shows: List<SmartOrderShow>,
         currentKey: EpisodeKey?,
-        excluding: Set<EpisodeKey> = emptySet(),
+        excluding: Set<EpisodeKey> = emptySet()
     ): List<ComingUpItem> {
         if (count <= 0) return emptyList()
         var working = shows
@@ -133,8 +132,11 @@ class SmartOrderEngine(val activeBingeFeedUrl: String? = null) {
         return results
     }
 
-    fun next(shows: List<SmartOrderShow>, currentKey: EpisodeKey?, excluding: Set<EpisodeKey> = emptySet()): ComingUpItem? =
-        peek(1, shows, currentKey, excluding).firstOrNull()
+    fun next(
+        shows: List<SmartOrderShow>,
+        currentKey: EpisodeKey?,
+        excluding: Set<EpisodeKey> = emptySet()
+    ): ComingUpItem? = peek(1, shows, currentKey, excluding).firstOrNull()
 
     companion object {
         /** Size of the visible autoplay forecast and of the preparation target. */
@@ -144,9 +146,11 @@ class SmartOrderEngine(val activeBingeFeedUrl: String? = null) {
 
         private val oldestFirst = compareBy<SmartOrderEpisode>({ it.publishedAt }, { it.key.episodeId })
 
-        fun bingeQueue(show: SmartOrderShow): List<SmartOrderEpisode> = show.episodes.filter(::isEligible).sortedWith(oldestFirst)
+        fun bingeQueue(show: SmartOrderShow): List<SmartOrderEpisode> =
+            show.episodes.filter(::isEligible).sortedWith(oldestFirst)
 
-        fun latestEligible(show: SmartOrderShow): SmartOrderEpisode? = show.episodes.filter(::isEligible).maxWithOrNull(oldestFirst)
+        fun latestEligible(show: SmartOrderShow): SmartOrderEpisode? =
+            show.episodes.filter(::isEligible).maxWithOrNull(oldestFirst)
 
         private val byTitle = compareBy<SmartOrderShow, String>(String.CASE_INSENSITIVE_ORDER) { it.title }
 
@@ -181,12 +185,18 @@ data class UpcomingSelection(val key: EpisodeKey, val origin: UpcomingOrigin)
  */
 data class PlaybackPlan(val manual: List<EpisodeKey>, val autoplay: List<ComingUpItem>) {
     companion object {
-        fun build(manualQueue: List<EpisodeKey>, forecast: List<ComingUpItem>, smartAutoplayEnabled: Boolean): PlaybackPlan {
+        fun build(
+            manualQueue: List<EpisodeKey>,
+            forecast: List<ComingUpItem>,
+            smartAutoplayEnabled: Boolean
+        ): PlaybackPlan {
             val seen = HashSet<EpisodeKey>()
             val manual = manualQueue.filter { seen.add(it) }
             val auto = if (smartAutoplayEnabled) {
                 forecast.filter { seen.add(it.key) }.take(SmartOrderEngine.FORECAST_COUNT)
-            } else emptyList()
+            } else {
+                emptyList()
+            }
             return PlaybackPlan(manual, auto)
         }
     }
@@ -205,7 +215,7 @@ object UpcomingSelectionPolicy {
         manualQueue: List<EpisodeKey>,
         predictions: List<ComingUpItem>,
         automaticPreparationEnabled: Boolean,
-        suppressedAutomatic: Set<EpisodeKey> = emptySet(),
+        suppressedAutomatic: Set<EpisodeKey> = emptySet()
     ): List<UpcomingSelection> {
         val seen = HashSet<EpisodeKey>()
         currentKey?.let { seen += it }

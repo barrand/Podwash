@@ -29,14 +29,18 @@ class ListeningHistoryTest {
         val rows = listOf(
             row(FEED_A, "old", Instant.parse("2026-08-10T12:00:00Z")),
             row(FEED_A, "undated", null),
-            row(FEED_A, "today", Instant.parse("2026-08-24T05:00:00Z")),     // 01:00 local, today
-            row(FEED_B, "lateYesterday", Instant.parse("2026-08-24T03:30:00Z")), // 23:30 local, yesterday
+            row(FEED_A, "today", Instant.parse("2026-08-24T05:00:00Z")), // 01:00 local, today
+            row(FEED_B, "lateYesterday", Instant.parse("2026-08-24T03:30:00Z")) // 23:30 local, yesterday
         )
         val groups = HistoryGrouping.group(rows, zone, now)
         assertEquals(
-            listOf(HistorySection.Today, HistorySection.Yesterday, HistorySection.Day(LocalDate.of(2026, 8, 10)),
-                HistorySection.PreviouslyMarkedPlayed),
-            groups.map { it.section },
+            listOf(
+                HistorySection.Today,
+                HistorySection.Yesterday,
+                HistorySection.Day(LocalDate.of(2026, 8, 10)),
+                HistorySection.PreviouslyMarkedPlayed
+            ),
+            groups.map { it.section }
         )
         assertEquals(listOf("lateYesterday"), groups[1].entries.map { it.key.episodeId })
     }
@@ -51,7 +55,13 @@ class ListeningHistoryTest {
         val e = episode(FEED_A, "ep", 1)
         val first = ListeningHistory.recordCompletion(null, e, "Show", "run-1", Instant.parse("2026-08-01T00:00:00Z"))!!
         assertNull(ListeningHistory.recordCompletion(first, e, "Show", "run-1", Instant.parse("2026-08-09T00:00:00Z")))
-        val replay = ListeningHistory.recordCompletion(first, e, "Show", "run-2", Instant.parse("2026-08-09T00:00:00Z"))!!
+        val replay = ListeningHistory.recordCompletion(
+            first,
+            e,
+            "Show",
+            "run-2",
+            Instant.parse("2026-08-09T00:00:00Z")
+        )!!
         assertEquals(first.key, replay.key)
         assertEquals(Instant.parse("2026-08-09T00:00:00Z"), replay.completedAt)
     }
@@ -59,7 +69,7 @@ class ListeningHistoryTest {
     private fun library() = TestLibrary(
         listOf(Podcast(FEED_A, "Alpha")),
         listOf(episode(FEED_A, "ep", 1), episode(FEED_A, "other", 2)),
-        queue = listOf(QueueEntry(key(FEED_A, "other")), QueueEntry(key(FEED_A, "ep"))),
+        queue = listOf(QueueEntry(key(FEED_A, "other")), QueueEntry(key(FEED_A, "ep")))
     )
 
     @Test fun markPlayedThenUndoRestoresEverythingButKeepsLaterQueueChanges() = runBlocking {
@@ -82,7 +92,9 @@ class ListeningHistoryTest {
         val lib = library()
         val k = key(FEED_A, "ep")
         val earlier = Instant.parse("2026-07-01T00:00:00Z")
-        lib.history.update(k) { HistoryEntry(k, "Title ep", "Alpha", Instant.EPOCH, completedAt = earlier, completedRunId = "old") }
+        lib.history.update(k) {
+            HistoryEntry(k, "Title ep", "Alpha", Instant.EPOCH, completedAt = earlier, completedRunId = "old")
+        }
         val action = MarkPlayedAction(lib.stores, lib.clock) { "mark-1" }
         action.undo(action.markPlayed(k))
         assertEquals(earlier, lib.history.entry(k)!!.completedAt)

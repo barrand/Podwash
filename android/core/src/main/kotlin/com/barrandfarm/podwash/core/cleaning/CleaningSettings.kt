@@ -38,8 +38,8 @@ enum class SkipPreset(val rawValue: String, val enabledReasons: Set<ContentReaso
             ContentReason.UNDERWRITING,
             ContentReason.CROSS_SHOW_PROMO,
             ContentReason.PUBLISHER_PROMO,
-            ContentReason.MEMBERSHIP_APPEAL,
-        ),
+            ContentReason.MEMBERSHIP_APPEAL
+        )
     ),
     MOST("most", ContentReason.entries.toSet());
 
@@ -77,7 +77,7 @@ data class CleaningSettings(
     val defaultPlaybackRate: Float = PlaybackRates.DEFAULT,
     val unrelatedContentEnabled: Boolean = false,
     val unrelatedContentAction: CensorAction = CensorAction.SKIP,
-    val skipPreset: SkipPreset = SkipPreset.OBVIOUS,
+    val skipPreset: SkipPreset = SkipPreset.OBVIOUS
 ) {
     /** Enabled IDs, sorted, as iOS persists them. */
     val sortedEnabledCategoryIds: List<String> get() = enabledCategoryIds.sorted()
@@ -112,6 +112,6 @@ data class CleaningSettings(
     fun sanitized(): CleaningSettings = copy(
         enabledCategoryIds = enabledCategoryIds.filterTo(LinkedHashSet()) { it in WordCategories.allIds },
         customWords = customWords.map(WordMatcher::normalize).filter(String::isNotEmpty).distinct(),
-        defaultPlaybackRate = PlaybackRates.nearest(defaultPlaybackRate),
+        defaultPlaybackRate = PlaybackRates.nearest(defaultPlaybackRate)
     )
 }

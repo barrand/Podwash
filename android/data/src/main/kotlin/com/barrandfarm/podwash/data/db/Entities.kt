@@ -29,7 +29,7 @@ data class PodcastEntity(
     val cleaningEnabled: Boolean = true,
     /** Binge shows play oldest first (ADR-029). */
     val isBinge: Boolean = false,
-    val lastHeardAt: Long? = null,
+    val lastHeardAt: Long? = null
 )
 
 /** Feed-owned metadata. A refresh rewrites it; listener state lives in [EpisodeStateEntity]. */
@@ -41,10 +41,10 @@ data class PodcastEntity(
             entity = PodcastEntity::class,
             parentColumns = ["feedUrl"],
             childColumns = ["feedUrl"],
-            onDelete = ForeignKey.CASCADE,
-        ),
+            onDelete = ForeignKey.CASCADE
+        )
     ],
-    indices = [Index("pubDate")],
+    indices = [Index("pubDate")]
 )
 data class EpisodeEntity(
     val feedUrl: String,
@@ -60,7 +60,7 @@ data class EpisodeEntity(
     val enclosureType: String?,
     val durationSeconds: Double?,
     val link: String?,
-    val firstSeenAt: Long,
+    val firstSeenAt: Long
 )
 
 /**
@@ -86,7 +86,7 @@ data class EpisodeStateEntity(
     val preparationFailure: String?,
     val explicitPreparationRequested: Boolean,
     val automaticPreparationSuppressed: Boolean,
-    val updatedAt: Long,
+    val updatedAt: Long
 )
 
 @Entity(tableName = "queue_entries", primaryKeys = ["feedUrl", "episodeId"], indices = [Index("sortOrder")])
@@ -96,7 +96,7 @@ data class QueueEntryEntity(
     /** Dense 0-based order; rewritten as a whole on every update. */
     val sortOrder: Int,
     /** `core.model.QueueIntent` name. */
-    val intent: String,
+    val intent: String
 )
 
 /** `core.model.HistoryEntry`: one row per episode per feed, with its own display copy. */
@@ -109,7 +109,7 @@ data class HistoryEntity(
     val publishedAt: Long,
     val audioUrl: String?,
     val completedAt: Long?,
-    val completedRunId: String?,
+    val completedRunId: String?
 )
 
 /** The single now-playing session (ADR-027); [id] is always [SINGLETON_ID]. */
@@ -119,7 +119,7 @@ data class SessionEntity(
     val feedUrl: String,
     val episodeId: String,
     val playbackRunId: String?,
-    val isReplay: Boolean,
+    val isReplay: Boolean
 ) {
     companion object {
         const val SINGLETON_ID = 0
@@ -143,7 +143,7 @@ data class AnalysisJobEntity(
     val failureReason: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
-    val completedAt: Long? = null,
+    val completedAt: Long? = null
 )
 
 enum class AnalysisJobStatus { Queued, Running, Completed, Failed, Cancelled }
@@ -171,7 +171,7 @@ data class DownloadEntity(
     val failureReason: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
-    val completedAt: Long? = null,
+    val completedAt: Long? = null
 )
 
 enum class DownloadStatus { Queued, Downloading, Completed, Failed }
@@ -184,9 +184,9 @@ enum class DownloadStatus { Queued, Downloading, Completed, Failed }
             entity = PodcastEntity::class,
             parentColumns = ["feedUrl"],
             childColumns = ["feedUrl"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-    ],
+            onDelete = ForeignKey.CASCADE
+        )
+    ]
 )
 data class FeedRefreshStateEntity(
     @PrimaryKey val feedUrl: String,
@@ -197,7 +197,7 @@ data class FeedRefreshStateEntity(
     val consecutiveFailures: Int = 0,
     val retryAfter: Long? = null,
     /** [FeedRefreshFailure] name of the last failure. */
-    val failureCategory: String? = null,
+    val failureCategory: String? = null
 )
 
 /** Episodes are keyed per feed, so a guid repeated by another show is not a failure. */

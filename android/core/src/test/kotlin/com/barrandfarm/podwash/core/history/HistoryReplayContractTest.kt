@@ -25,7 +25,7 @@ import org.junit.Test
 /** Executes `contracts/phase0/history-replay.v1.json` against the Android rules. */
 class HistoryReplayContractTest {
     private val contract = JSONObject(
-        File(File(requireNotNull(System.getProperty("podwash.contracts"))), "phase0/history-replay.v1.json").readText(),
+        File(File(requireNotNull(System.getProperty("podwash.contracts"))), "phase0/history-replay.v1.json").readText()
     )
     private val given = contract.getJSONObject("given")
     private val entryJson = given.getJSONObject("queueEntry")
@@ -37,16 +37,32 @@ class HistoryReplayContractTest {
     private fun library(replayReady: Boolean): TestLibrary {
         assertEquals("historyReplay", entryJson.getString("intent"))
         val podcasts = listOf(Podcast(replayKey.feedUrl, "Test Feed"), Podcast(previous.feedUrl, "Other"))
-        val episodes = listOf(episode(replayKey.feedUrl, replayKey.episodeId, 1), episode(previous.feedUrl, previous.episodeId, 2))
+        val episodes =
+            listOf(episode(replayKey.feedUrl, replayKey.episodeId, 1), episode(previous.feedUrl, previous.episodeId, 2))
         val played = EpisodeState(replayKey, positionSeconds = resume, isPlayed = true).let {
-            if (replayReady) it.copy(download = DownloadState.Downloaded, preparation = PreparationState.Ready)
-            else it.copy(download = DownloadState.Downloaded, preparation = PreparationState.Preparing)
+            if (replayReady) {
+                it.copy(download = DownloadState.Downloaded, preparation = PreparationState.Ready)
+            } else {
+                it.copy(download = DownloadState.Downloaded, preparation = PreparationState.Preparing)
+            }
         }
-        val lib = TestLibrary(podcasts, episodes, listOf(played), listOf(QueueEntry(replayKey, QueueIntent.REPLAY)),
-            ListeningSettings(smartAutoplayEnabled = false))
+        val lib = TestLibrary(
+            podcasts,
+            episodes,
+            listOf(played),
+            listOf(QueueEntry(replayKey, QueueIntent.REPLAY)),
+            ListeningSettings(smartAutoplayEnabled = false)
+        )
         runBlocking {
             lib.history.update(replayKey) {
-                HistoryEntry(replayKey, "Title", "Test Feed", Instant.EPOCH, completedAt = lastCompleted, completedRunId = "first-run")
+                HistoryEntry(
+                    replayKey,
+                    "Title",
+                    "Test Feed",
+                    Instant.EPOCH,
+                    completedAt = lastCompleted,
+                    completedRunId = "first-run"
+                )
             }
             lib.session.set(NowPlayingSession(previous, "previous-run"))
         }
@@ -92,7 +108,9 @@ class HistoryReplayContractTest {
                     }
                     assertTrue(staged.startsFromBeginning)
                 }
-                "playbackAcceptsExactQueuedReplay" -> assertTrue(lib.advancer.accept(requireNotNull(staged), "replay-run"))
+                "playbackAcceptsExactQueuedReplay" -> assertTrue(
+                    lib.advancer.accept(requireNotNull(staged), "replay-run")
+                )
                 "replayNaturallyFinishes" -> {
                     lib.clock.now = Instant.parse(t.getString("at"))
                     lib.advancer.onPlaybackEnded(replayKey, 1800.0, "replay-run")

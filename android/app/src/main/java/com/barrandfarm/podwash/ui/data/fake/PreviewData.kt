@@ -22,7 +22,7 @@ object PreviewData {
 
     val shows = listOf(
         Show(FEED_A, "Garden Hour", "Green Thumb Media", episodeCount = 3),
-        Show(FEED_B, "History Walks", "Footpath Audio", episodeCount = 2),
+        Show(FEED_B, "History Walks", "Footpath Audio", episodeCount = 2)
     )
 
     private val day = LocalDate.of(2026, 12, 1)
@@ -31,31 +31,51 @@ object PreviewData {
         Episode(
             EpisodeKey(FEED_A, "a1"), "Winter Pruning Basics", "Garden Hour", day, 2_400.0,
             readiness = Readiness.ReadyOffline, hasLocalAudio = true, hasTranscript = true,
-            cleaningSummary = CleaningSummary(mutedWordCount = 4, adCount = 2, adDurationSeconds = 90.0),
+            cleaningSummary = CleaningSummary(mutedWordCount = 4, adCount = 2, adDurationSeconds = 90.0)
         ),
         Episode(
-            EpisodeKey(FEED_A, "a2"), "Seed Catalog Season", "Garden Hour", day.minusDays(7), 1_800.0,
-            readiness = Readiness.Downloading(0.42), isCancellable = true,
+            EpisodeKey(FEED_A, "a2"),
+            "Seed Catalog Season",
+            "Garden Hour",
+            day.minusDays(7),
+            1_800.0,
+            readiness = Readiness.Downloading(0.42),
+            isCancellable = true
         ),
         Episode(
-            EpisodeKey(FEED_A, "a3"), "Composting 101", "Garden Hour", day.minusDays(14), 2_100.0,
-            isPlayed = true,
+            EpisodeKey(FEED_A, "a3"),
+            "Composting 101",
+            "Garden Hour",
+            day.minusDays(14),
+            2_100.0,
+            isPlayed = true
         ),
         Episode(
-            EpisodeKey(FEED_B, "b1"), "The Old Mill Road", "History Walks", day.minusDays(2), 3_000.0,
-            readiness = Readiness.DownloadedNotPrepared, hasLocalAudio = true,
+            EpisodeKey(FEED_B, "b1"),
+            "The Old Mill Road",
+            "History Walks",
+            day.minusDays(2),
+            3_000.0,
+            readiness = Readiness.DownloadedNotPrepared,
+            hasLocalAudio = true
         ),
         Episode(
-            EpisodeKey(FEED_B, "b2"), "Lighthouse Keepers", "History Walks", day.minusDays(9), 2_700.0,
-            readiness = Readiness.PreparationFailed, hasLocalAudio = true, canPlayOriginal = true,
-        ),
+            EpisodeKey(FEED_B, "b2"),
+            "Lighthouse Keepers",
+            "History Walks",
+            day.minusDays(9),
+            2_700.0,
+            readiness = Readiness.PreparationFailed,
+            hasLocalAudio = true,
+            canPlayOriginal = true
+        )
     )
 
     val catalog = listOf(
         CatalogShow(FEED_A, "Garden Hour", "Green Thumb Media"),
         CatalogShow(FEED_B, "History Walks", "Footpath Audio"),
         CatalogShow("https://example.com/science.xml", "Science Shorts", "Lab Notes"),
-        CatalogShow("https://example.com/cooking.xml", "Weeknight Kitchen", "Pan & Pot"),
+        CatalogShow("https://example.com/cooking.xml", "Weeknight Kitchen", "Pan & Pot")
     )
 
     val settings = SettingsState(
@@ -65,9 +85,9 @@ object PreviewData {
             WordCategory("godsName", "God's name in vain", false),
             WordCategory("otherProfanity", "Other profanity", false),
             WordCategory("racialSlurs", "Racial slurs", true),
-            WordCategory("sWord", "S-word", true),
+            WordCategory("sWord", "S-word", true)
         ),
-        buildId = "dev",
+        buildId = "dev"
     )
 
     fun nowPlaying(episode: Episode = episodes.first()) = NowPlaying(
@@ -80,14 +100,16 @@ object PreviewData {
         analysis = AnalysisChrome.Complete,
         muteSpans = listOf(TimeSpan(300.0, 301.0), TimeSpan(1_200.0, 1_200.8)),
         adSpans = listOf(TimeSpan(0.0, 30.0), TimeSpan(1_500.0, 1_560.0)),
-        hasTranscript = episode.hasTranscript,
+        hasTranscript = episode.hasTranscript
     )
 
     /** A short transcript with timestamps every few words. */
     val transcript: List<TranscriptWord> = buildList {
-        val text = ("Welcome back to the show. Today we are talking about pruning in winter. " +
-            "This segment is brought to you by our sponsor. Back to the garden, cut above the bud. " +
-            "Do not cut too close or the darn branch will split. That is all for today.").split(" ")
+        val text = (
+            "Welcome back to the show. Today we are talking about pruning in winter. " +
+                "This segment is brought to you by our sponsor. Back to the garden, cut above the bud. " +
+                "Do not cut too close or the darn branch will split. That is all for today."
+            ).split(" ")
         var t = 0.0
         text.forEachIndexed { index, word ->
             val kind = when {

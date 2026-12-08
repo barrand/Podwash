@@ -48,10 +48,7 @@ import java.util.Locale
 private val dateFormat = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
 /** Row-level callbacks. The row body itself never starts playback or preparation. */
-class EpisodeRowCallbacks(
-    val onPrimary: (Episode, PrimaryAction) -> Unit,
-    val onMenu: (Episode, MenuAction) -> Unit,
-)
+class EpisodeRowCallbacks(val onPrimary: (Episode, PrimaryAction) -> Unit, val onMenu: (Episode, MenuAction) -> Unit)
 
 /**
  * The one shared episode row for Library, Queue and History
@@ -65,11 +62,14 @@ fun EpisodeRow(
     callbacks: EpisodeRowCallbacks,
     modifier: Modifier = Modifier,
     isNowPlaying: Boolean = false,
-    showControls: Boolean = true,
+    showControls: Boolean = true
 ) {
     val presentation = presentReadiness(episode.readiness)
     val metadata = when (context) {
-        RowContext.Library -> listOfNotNull(episode.publishedOn?.format(dateFormat), if (episode.isPlayed) "Played" else null)
+        RowContext.Library -> listOfNotNull(
+            episode.publishedOn?.format(dateFormat),
+            if (episode.isPlayed) "Played" else null
+        )
             .joinToString(" · ")
         RowContext.Queue, RowContext.History -> episode.showTitle.ifBlank { "Podcast" }
     }
@@ -85,10 +85,14 @@ fun EpisodeRow(
                 fontWeight = if (episode.isPlayed) FontWeight.Normal else FontWeight.SemiBold,
                 color = if (episode.isPlayed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 maxLines = if (stacked) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis
             )
             if (metadata.isNotEmpty()) {
-                Text(metadata, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    metadata,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             StatusLine(status, presentation.tone)
             cleaningSummaryText(episode)?.let { summary ->
@@ -96,7 +100,7 @@ fun EpisodeRow(
                     summary,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { contentDescription = "Cleaning summary: $summary" },
+                    modifier = Modifier.semantics { contentDescription = "Cleaning summary: $summary" }
                 )
             }
         }
@@ -107,11 +111,16 @@ fun EpisodeRow(
             MoreMenu(episode, context, isNowPlaying, onSelect = { callbacks.onMenu(episode, it) })
         }
     }
-    val rowModifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("episodeRow_${episode.key.episodeId}")
+    val rowModifier = modifier.fillMaxWidth().padding(
+        horizontal = 16.dp,
+        vertical = 8.dp
+    ).testTag("episodeRow_${episode.key.episodeId}")
     if (stacked) {
         Column(rowModifier) {
             text(Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { controls() }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                controls()
+            }
         }
     } else {
         Row(rowModifier, verticalAlignment = Alignment.CenterVertically) {
@@ -139,7 +148,12 @@ private fun StatusLine(status: String, tone: StatusTone) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-        Text(status, style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.testTag("episodeStatus"))
+        Text(
+            status,
+            style = MaterialTheme.typography.bodySmall,
+            color = color,
+            modifier = Modifier.testTag("episodeStatus")
+        )
     }
 }
 
@@ -155,19 +169,21 @@ private fun PrimarySlotControl(presentation: ReadinessPresentation, onAction: (P
             }
             FilledTonalIconButton(
                 onClick = { onAction(slot.action) },
-                modifier = Modifier.size(48.dp).semantics { contentDescription = "$label $title" },
+                modifier = Modifier.size(48.dp).semantics { contentDescription = "$label $title" }
             ) { Icon(icon, contentDescription = null) }
         }
         PrimarySlot.Waiting -> Box(
             Modifier.size(48.dp).semantics { contentDescription = presentation.status },
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center
         ) { Icon(Icons.Filled.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         is PrimarySlot.Progress -> Box(
             Modifier.size(48.dp).semantics { contentDescription = presentation.status },
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center
         ) {
             if (slot.fraction != null) {
-                CircularProgressIndicator(progress = { slot.fraction }, modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                CircularProgressIndicator(progress = {
+                    slot.fraction
+                }, modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
             } else {
                 CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
             }
@@ -181,19 +197,22 @@ private fun MoreMenu(episode: Episode, context: RowContext, isNowPlaying: Boolea
     Box {
         IconButton(
             onClick = { open = true },
-            modifier = Modifier.size(48.dp).semantics { contentDescription = "More actions for ${episode.title}" },
+            modifier = Modifier.size(48.dp).semantics { contentDescription = "More actions for ${episode.title}" }
         ) { Icon(Icons.Outlined.MoreVert, contentDescription = null) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             menuActions(episode, context, isNowPlaying).forEach { action ->
                 val label = if (action == MenuAction.PlayNext && episode.inUpNext) "Play Next" else action.label
                 DropdownMenuItem(
                     text = {
-                        Text(label, color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            label,
+                            color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                        )
                     },
                     onClick = {
                         open = false
                         onSelect(action)
-                    },
+                    }
                 )
             }
         }

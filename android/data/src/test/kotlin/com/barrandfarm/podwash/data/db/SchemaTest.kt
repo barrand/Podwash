@@ -43,8 +43,8 @@ class SchemaTest {
             listOf(
                 episode("old", pubDate = 10),
                 episode("undated", pubDate = null).copy(firstSeenAt = 50),
-                episode("new", pubDate = 90),
-            ),
+                episode("new", pubDate = 90)
+            )
         )
         assertEquals(listOf("new", "undated", "old"), db.episodes().getForPodcast(FEED).map { it.episodeId })
     }
@@ -85,7 +85,7 @@ class SchemaTest {
         val text = schema.readText()
         listOf(
             "podcasts", "episodes", "episode_state", "queue_entries", "listening_history",
-            "now_playing_session", "analysis_jobs", "downloads", "feed_refresh_state",
+            "now_playing_session", "analysis_jobs", "downloads", "feed_refresh_state"
         ).forEach { assertTrue(it, text.contains("\"tableName\": \"$it\"")) }
     }
 }

@@ -41,21 +41,26 @@ fun TranscriptScreen(
     state: TranscriptUiState,
     onUserScroll: () -> Unit,
     onFollow: () -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier
 ) {
     when (state) {
         TranscriptUiState.Loading -> LoadingState("Loading transcript", modifier)
         TranscriptUiState.Unavailable -> EmptyState(
             "No transcript yet",
             "A transcript appears after PodWash prepares this episode.",
-            modifier = modifier.testTag("transcriptUnavailable"),
+            modifier = modifier.testTag("transcriptUnavailable")
         )
         is TranscriptUiState.Ready -> ReadyTranscript(state, onUserScroll, onFollow, modifier)
     }
 }
 
 @Composable
-private fun ReadyTranscript(state: TranscriptUiState.Ready, onUserScroll: () -> Unit, onFollow: () -> Unit, modifier: Modifier) {
+private fun ReadyTranscript(
+    state: TranscriptUiState.Ready,
+    onUserScroll: () -> Unit,
+    onFollow: () -> Unit,
+    modifier: Modifier
+) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.activeBlockIndex)
     val userScroll = rememberUpdatedState(onUserScroll)
     LaunchedEffect(listState) {
@@ -64,7 +69,12 @@ private fun ReadyTranscript(state: TranscriptUiState.Ready, onUserScroll: () -> 
     LaunchedEffect(state.activeBlockIndex, state.isFollowing) {
         if (state.isFollowing) listState.animateScrollToItem(state.activeBlockIndex)
     }
-    Box(modifier.fillMaxSize().testTag("transcript.view").semantics { followMode = if (state.isFollowing) "on" else "off" }) {
+    Box(
+        modifier.fillMaxSize().testTag("transcript.view").semantics {
+            followMode =
+                if (state.isFollowing) "on" else "off"
+        }
+    ) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("transcriptList")) {
             items(state.blocks, key = { it.index }) { block ->
                 TranscriptBlockView(block, state.activeWordIndex, state.positionSeconds)
@@ -76,7 +86,7 @@ private fun ReadyTranscript(state: TranscriptUiState.Ready, onUserScroll: () -> 
                 icon = { Icon(Icons.Filled.VerticalAlignBottom, contentDescription = null) },
                 text = { Text("Follow") },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).testTag("transcript.snapToFollow")
-                    .semantics { contentDescription = "Follow transcript" },
+                    .semantics { contentDescription = "Follow transcript" }
             )
         }
     }
@@ -98,8 +108,14 @@ private fun TranscriptBlockView(block: TranscriptBlock, activeWordIndex: Int, po
             }
             val style = SpanStyle(
                 color = color,
-                background = if (global == activeWordIndex) BrandColors.Primary.copy(alpha = 0.25f) else Color.Unspecified,
-                textDecoration = if (word.kind == WordKind.SkippedAd) TextDecoration.LineThrough else null,
+                background = if (global ==
+                    activeWordIndex
+                ) {
+                    BrandColors.Primary.copy(alpha = 0.25f)
+                } else {
+                    Color.Unspecified
+                },
+                textDecoration = if (word.kind == WordKind.SkippedAd) TextDecoration.LineThrough else null
             )
             withStyle(style) { append(word.text) }
             if (i < block.words.lastIndex) append(' ')
@@ -114,7 +130,18 @@ private fun TranscriptBlockView(block: TranscriptBlock, activeWordIndex: Int, po
         if (a > 0) append(". $a words in a skipped ad")
     }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("transcriptBlock_${block.index}")) {
-        Text(formatClock(block.start), style = MaterialTheme.typography.labelMedium, color = onSurface.copy(alpha = 0.6f))
-        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { contentDescription = description })
+        Text(
+            formatClock(block.start),
+            style = MaterialTheme.typography.labelMedium,
+            color = onSurface.copy(alpha = 0.6f)
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.semantics {
+                contentDescription =
+                    description
+            }
+        )
     }
 }

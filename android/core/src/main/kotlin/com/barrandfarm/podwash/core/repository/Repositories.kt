@@ -144,5 +144,5 @@ data class ListeningStores(
     val history: HistoryRepository,
     val session: SessionRepository,
     val settings: ListeningSettingsRepository,
-    val transactions: TransactionRunner = TransactionRunner.NONE,
+    val transactions: TransactionRunner = TransactionRunner.NONE
 )

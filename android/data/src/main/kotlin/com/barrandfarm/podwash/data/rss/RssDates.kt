@@ -15,7 +15,7 @@ object RssDates {
         "UT" to "+0000", "UTC" to "+0000", "GMT" to "+0000", "Z" to "+0000",
         "EST" to "-0500", "EDT" to "-0400", "CST" to "-0600", "CDT" to "-0500",
         "MST" to "-0700", "MDT" to "-0600", "PST" to "-0800", "PDT" to "-0700",
-        "BST" to "+0100", "CET" to "+0100", "CEST" to "+0200", "AEST" to "+1000",
+        "BST" to "+0100", "CET" to "+0100", "CEST" to "+0200", "AEST" to "+1000"
     )
 
     // [EEE, ]d MMM yyyy HH:mm[:ss] Z

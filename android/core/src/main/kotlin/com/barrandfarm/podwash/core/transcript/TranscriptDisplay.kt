@@ -15,7 +15,7 @@ data class TranscriptWordDisplay(
     /** The word overlaps an applied unrelated-content skip. Never also [listened]. */
     val skippedAd: Boolean,
     /** The word overlaps an applied profanity mute (the seek bar's red markers). */
-    val profanityMuted: Boolean,
+    val profanityMuted: Boolean
 )
 
 /** A sentence-bounded run of words with a display start time. */
@@ -23,7 +23,7 @@ data class TranscriptParagraph(
     val firstWordIndex: Int,
     val lastWordIndex: Int,
     val startSeconds: Int,
-    val formattedStartTimestamp: String,
+    val formattedStartTimestamp: String
 )
 
 /**
@@ -35,7 +35,7 @@ data class TranscriptRenderBlock(
     val firstWordIndex: Int,
     val lastWordIndex: Int,
     val showsParagraphHeader: Boolean,
-    val endsParagraph: Boolean,
+    val endsParagraph: Boolean
 ) {
     val id: String get() = "transcript.renderBlock.$firstWordIndex"
 }
@@ -52,7 +52,7 @@ class TranscriptViewModel private constructor(
     /** Whole seconds of the scroll target on open. */
     val scrollAnchorSeconds: Int,
     /** Word index to scroll to on open. */
-    val scrollAnchorIndex: Int,
+    val scrollAnchorIndex: Int
 ) {
     val wordCount: Int get() = words.size
 
@@ -71,9 +71,12 @@ class TranscriptViewModel private constructor(
         fun make(
             transcript: List<TimedWord>,
             intervals: List<CensorInterval>,
-            playbackPosition: Double,
+            playbackPosition: Double
         ): TranscriptViewModel {
-            val skips = intervals.filter { it.source == IntervalSource.UNRELATED_CONTENT && it.action == CensorAction.SKIP }
+            val skips = intervals.filter {
+                it.source == IntervalSource.UNRELATED_CONTENT &&
+                    it.action == CensorAction.SKIP
+            }
             val mutes = intervals.filter { it.source == IntervalSource.PROFANITY && it.action == CensorAction.MUTE }
             val displays = transcript.mapIndexed { index, word ->
                 val skipped = skips.any { it.overlaps(word.start, word.end) }
@@ -82,7 +85,7 @@ class TranscriptViewModel private constructor(
                     word = word,
                     listened = isListened(word, skipped, playbackPosition),
                     skippedAd = skipped,
-                    profanityMuted = mutes.any { it.overlaps(word.start, word.end) },
+                    profanityMuted = mutes.any { it.overlaps(word.start, word.end) }
                 )
             }
             val (anchorIndex, anchorSeconds) = scrollAnchor(transcript, playbackPosition)
@@ -103,7 +106,7 @@ class TranscriptViewModel private constructor(
                 listenedCount = displays.count { it.listened },
                 skippedAdCount = displays.count { it.skippedAd },
                 scrollAnchorSeconds = anchorSeconds,
-                scrollAnchorIndex = anchorIndex,
+                scrollAnchorIndex = anchorIndex
             )
         }
 
@@ -140,7 +143,7 @@ class TranscriptViewModel private constructor(
         /** Cuts paragraphs into blocks of at most [maximumWordsPerBlock] words. */
         fun renderBlocks(
             paragraphs: List<TranscriptParagraph>,
-            maximumWordsPerBlock: Int = MAXIMUM_WORDS_PER_RENDER_BLOCK,
+            maximumWordsPerBlock: Int = MAXIMUM_WORDS_PER_RENDER_BLOCK
         ): List<TranscriptRenderBlock> {
             val limit = maxOf(1, maximumWordsPerBlock)
             val result = ArrayList<TranscriptRenderBlock>()
@@ -153,7 +156,7 @@ class TranscriptViewModel private constructor(
                         firstWordIndex = first,
                         lastWordIndex = last,
                         showsParagraphHeader = first == paragraph.firstWordIndex,
-                        endsParagraph = last == paragraph.lastWordIndex,
+                        endsParagraph = last == paragraph.lastWordIndex
                     )
                     first = last + 1
                 }
@@ -184,7 +187,8 @@ class TranscriptViewModel private constructor(
             return TranscriptParagraph(first, last, startSeconds, formatStartTimestamp(startSeconds))
         }
 
-        private fun endsSentence(word: String): Boolean = word.trim().lastOrNull()?.let { it == '.' || it == '?' || it == '!' } ?: false
+        private fun endsSentence(word: String): Boolean =
+            word.trim().lastOrNull()?.let { it == '.' || it == '?' || it == '!' } ?: false
 
         /** Swift `round`: halves go away from zero (Kotlin's `round` goes to even). */
         internal fun roundHalfAwayFromZero(value: Double): Int =
