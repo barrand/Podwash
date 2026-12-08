@@ -1,0 +1,60 @@
+name: contracts
+
+# Shared contract and backend changes: backend tests plus the Android contract
+# suite. The iOS contract suite (CloudAdSpanClientTests, IntervalBuilderTests,
+# …) runs in test.yml, whose push filter also includes contracts/** and
+# backend/**, so a contract change is checked by both clients and the backend.
+on:
+  push:
+    paths:
+      - "contracts/**"
+      - "backend/**"
+      - ".github/workflows/contracts.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      # Live provider smoke tests (test_live_jev) stay opt-in and are not run.
+      - name: Backend tests
+        run: PYTHONPATH=backend python -m unittest backend.tests.test_main
+
+  android-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Gradle configures every module, including the Android ones.
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # :core holds the Kotlin contract tests (Phase0ContractTest,
+      # AdSpanContractTest); it is pure JVM and needs no Android SDK.
+      - name: Android contract suite
+        run: scripts/verify-android.sh focused :core:test
