@@ -109,7 +109,8 @@ object AppModule {
         player = ControllerPlaybackPort(controller),
         network = ConnectivityNetworkMonitor(context),
         scope = scope,
-        buildId = "${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_STAMP}, ${BuildConfig.GIT_SHA})"
+        buildId = "${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_STAMP}, ${BuildConfig.GIT_SHA})",
+        dismissals = data.activityDismissals
     )
 
     @Provides

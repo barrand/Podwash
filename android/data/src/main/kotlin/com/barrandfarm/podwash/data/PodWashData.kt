@@ -6,6 +6,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.barrandfarm.podwash.core.repository.ListeningStores
+import com.barrandfarm.podwash.data.activity.ActivityDismissals
+import com.barrandfarm.podwash.data.activity.RoomActivityDismissals
 import com.barrandfarm.podwash.data.db.PodWashDatabase
 import com.barrandfarm.podwash.data.download.DownloadForegroundInfo
 import com.barrandfarm.podwash.data.download.DownloadPaths
@@ -71,6 +73,9 @@ class PodWashData(
         RoomFeedRepository(database, OkHttpFeedFetcher(http), clock = clock, removalListener = downloads)
     }
     val analysisJobs: AnalysisJobRepository by lazy { RoomAnalysisJobRepository(database, clock) }
+
+    /** Activity failures the listener dismissed. */
+    val activityDismissals: ActivityDismissals by lazy { RoomActivityDismissals(database, clock) }
 
     val workerFactory: WorkerFactory = object : WorkerFactory() {
         override fun createWorker(

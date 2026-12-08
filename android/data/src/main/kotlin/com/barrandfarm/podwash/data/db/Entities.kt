@@ -1,5 +1,6 @@
 package com.barrandfarm.podwash.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -167,6 +168,12 @@ data class DownloadEntity(
     val sha256: String? = null,
     /** Only automatic downloads wait for an unmetered network. */
     val requireUnmetered: Boolean = false,
+    /**
+     * Started by the "keep two ready" window rather than the listener (schema v2). Only
+     * these are cancelled when the episode leaves the window.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val automatic: Boolean = false,
     val attempts: Int = 0,
     val failureReason: String? = null,
     val createdAt: Long,
@@ -175,6 +182,19 @@ data class DownloadEntity(
 )
 
 enum class DownloadStatus { Queued, Downloading, Completed, Failed }
+
+/**
+ * A preparation failure the listener dismissed from Activity (schema v2). It stays hidden
+ * while the same failure ([diagnosticCode]) persists; a new failure of the episode shows.
+ */
+@Entity(tableName = "activity_dismissals")
+data class ActivityDismissalEntity(
+    /** The Activity failure id (the app's episode id). */
+    @PrimaryKey val failureId: String,
+    /** `PreparationRecovery.diagnosticCode` of the dismissed failure, e.g. `PW-PREP-DOWNLOAD`. */
+    val diagnosticCode: String,
+    val dismissedAt: Long
+)
 
 /** iOS `FeedRefreshMetadata`, one row per subscription. */
 @Entity(

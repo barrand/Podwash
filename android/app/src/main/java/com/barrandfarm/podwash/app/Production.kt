@@ -68,9 +68,12 @@ class RepositoryFeedOps(private val feeds: FeedRepository) : FeedOps {
         .map { list -> list.mapNotNull { p -> p.author?.let { p.feedUrl to it } }.toMap() }
         .distinctUntilChanged()
 
+    /** Discover rows carry the iTunes collection id; the directory's title and artwork win (iOS). */
     override suspend fun subscribe(show: CatalogShow) {
-        // The directory's ID is not carried by Discover rows; the feed supplies the rest.
-        feeds.subscribe(show.feedUrl, null)
+        val from = show.collectionId?.let {
+            PodcastSearchResult(it, show.title, show.feedUrl, show.artworkUrl, show.author.ifBlank { null })
+        }
+        feeds.subscribe(show.feedUrl, from)
     }
 
     override suspend fun unsubscribe(feedUrl: String) = feeds.unsubscribe(feedUrl)
@@ -86,7 +89,8 @@ class ITunesCatalog(private val client: ITunesClient) : Catalog {
     override suspend fun top(): List<CatalogShow> = client.topCharts().map { it.toCatalog() }
     override suspend fun search(term: String): List<CatalogShow> = client.search(term).map { it.toCatalog() }
 
-    private fun PodcastSearchResult.toCatalog() = CatalogShow(feedUrl, title, author.orEmpty(), artworkUrl)
+    private fun PodcastSearchResult.toCatalog() =
+        CatalogShow(feedUrl, title, author.orEmpty(), artworkUrl, collectionId = collectionId)
 }
 
 class ConnectivityNetworkMonitor(context: Context) : NetworkMonitor {

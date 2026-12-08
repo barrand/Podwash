@@ -10,6 +10,7 @@ import com.barrandfarm.podwash.core.model.Podcast
 import com.barrandfarm.podwash.core.model.PreparationFailureReason
 import com.barrandfarm.podwash.core.model.PreparationState
 import com.barrandfarm.podwash.core.repository.ListeningStores
+import com.barrandfarm.podwash.ui.data.CleaningSummary
 import com.barrandfarm.podwash.ui.data.Episode as UiEpisode
 import com.barrandfarm.podwash.ui.data.Readiness
 import java.time.ZoneId
@@ -26,7 +27,9 @@ data class CatalogSnapshot(
     val states: Map<EpisodeKey, EpisodeState>,
     val queued: Set<EpisodeKey>,
     /** Episodes the automatic readiness window owns (waiting, not "not downloaded"). */
-    val windowOwned: Set<EpisodeKey>
+    val windowOwned: Set<EpisodeKey>,
+    /** Cached cleaning summaries of prepared episodes ([CleaningSummaries]). */
+    val summaries: Map<EpisodeKey, CleaningSummary> = emptyMap()
 ) {
     fun state(key: EpisodeKey) = states[key] ?: EpisodeState.initial(key)
 
@@ -36,7 +39,8 @@ data class CatalogSnapshot(
             podcasts[key.feedUrl],
             state(key),
             key in queued,
-            key in windowOwned
+            key in windowOwned,
+            cleaningSummary = summaries[key]
         )
     }
 
@@ -49,7 +53,8 @@ data class CatalogSnapshot(
 object EpisodeRows {
     fun snapshots(
         stores: ListeningStores,
-        windowOwned: Flow<Set<EpisodeKey>> = flowOf(emptySet())
+        windowOwned: Flow<Set<EpisodeKey>> = flowOf(emptySet()),
+        summaries: Flow<Map<EpisodeKey, CleaningSummary>> = flowOf(emptyMap())
     ): Flow<CatalogSnapshot> = combine(
         stores.podcasts.observePodcasts(),
         stores.podcasts.observeAllEpisodes(),
@@ -64,7 +69,7 @@ object EpisodeRows {
             queued = queue.map { it.key }.toSet(),
             windowOwned = owned
         )
-    }.distinctUntilChanged()
+    }.combine(summaries) { snap, cached -> snap.copy(summaries = cached) }.distinctUntilChanged()
 
     fun row(
         episode: Episode,
@@ -72,7 +77,8 @@ object EpisodeRows {
         state: EpisodeState,
         inUpNext: Boolean,
         windowOwned: Boolean,
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        cleaningSummary: CleaningSummary? = null
     ): UiEpisode {
         val owner = windowOwned || state.explicitPreparationRequested
         val readiness = EpisodeReadinessResolver.resolve(state, hasActiveWorkOwner = owner)
@@ -86,7 +92,7 @@ object EpisodeRows {
             durationSeconds = state.durationSeconds ?: episode.durationSeconds ?: 0.0,
             isPlayed = state.isPlayed,
             readiness = readiness.toUi(),
-            cleaningSummary = null,
+            cleaningSummary = cleaningSummary?.takeIf { prep == PreparationState.Ready },
             hasTranscript = prep == PreparationState.Ready,
             inUpNext = inUpNext,
             hasLocalAudio = downloaded,

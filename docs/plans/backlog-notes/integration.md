@@ -72,12 +72,42 @@ the way, and what still needs a device or a decision from you.
 - **Tapping the notification** opens MainActivity but not the player screen.
 - **Analysis files** are not namespaced per fixture run (downloads, the database and
   settings are).
-- **Rows** have no cleaning summary (`cleaningSummary = null`).
-- **Subscribing** from Discover passes no iTunes `collectionId`.
-- **Mark Played** does not delete the audio after the undo window.
-- **Unsubscribe** does not delete the show's analysis files.
-- **Automatic downloads** that leave the "keep two ready" window are not cancelled.
-- **Activity dismissals** are kept in memory only.
+
+## Library and storage housekeeping
+
+Closed after the integration pass (iOS behavior unless noted):
+
+- **Mark Played** keeps the audio through the Undo window, then deletes the download and its
+  analysis files (`StoresEpisodeActions` → `PreparationCoordinator.discardPlayed`). As on iOS
+  (`commitQueueMutation`) nothing is deleted if Undo ran, the episode is no longer played, it is
+  the current or replaying episode, or it has an explicit preparation request. The adapter
+  waits the shell's snackbar time plus one second, so a late Undo still finds the audio. No
+  automatic suppression is set: a played episode is not an automatic pick anyway.
+  *Difference:* if the process dies inside the window the audio stays (iOS behaves the same).
+- **Unsubscribe** cancels analysis work and deletes the analysis files of every episode of the
+  show (catalog and listener state), then `FeedRepository.unsubscribe` deletes the downloads,
+  state, queue entries and analysis records. History is kept. Analysis goes first so a late
+  status cannot recreate state rows for the removed show.
+- **Automatic downloads** still in flight when their episode leaves the "keep two ready"
+  window (or Keep Episodes Ready is turned off) are cancelled and their partial files removed.
+  Never cancelled: downloads the listener started, explicit requests, the current episode,
+  and finished downloads. Ownership is the new `downloads.automatic` column. A listener
+  Download/Prepare of an episode the window is already fetching takes the transfer over (no
+  longer automatic, no Wi-Fi wait; WorkManager re-enqueues and the worker resumes from the
+  partial file). A Retry also makes the download the listener's. Downloads that existed
+  before the schema change count as the listener's.
+- **Activity dismissals** persist in Room (`activity_dismissals`, schema v2, `Migrations.MIGRATION_1_2`,
+  `MigrationsTest`). *Difference from the in-memory version:* a dismissal hides one failure
+  (its diagnostic code). When the episode recovers or fails differently it is forgotten, so a
+  later failure shows again. Retry clears it too.
+- **Rows** show the cleaning summary (ADR-025) for Ready episodes: committed intervals from
+  `EpisodeAnalysis.readResult` through `:core`'s `CleaningSummaryModel`. `CleaningSummaries`
+  reads each result once (off the main thread) when the episode becomes Ready and caches it in
+  memory; leaving Ready (re-analysis, removed download, unsubscribe) evicts it. The cache is
+  per process, so the first list after launch reads one file per prepared episode.
+- **Discover** rows carry the iTunes `collectionId`, and subscribing passes it (with the
+  directory's title, artwork and author) to `FeedRepository.subscribe`, as iOS does. A show
+  without one (none today) subscribes from the feed alone.
 
 ## Check on a device
 
@@ -95,6 +125,20 @@ None of this has run on a phone (the phone was busy with benchmarks).
    episodes download only on Wi-Fi.
 7. Change the word list: downloaded episodes re-prepare without re-downloading.
 8. The ASR benchmark (`:asrbench`) still runs and does not schedule feed refresh.
+9. Mark a downloaded, prepared episode as played: it stays downloaded for about 6 seconds,
+   then the row shows Not Downloaded and the file is gone from `files/downloads`. Repeat and
+   tap Undo: the audio stays.
+10. Unsubscribe from a show with a prepared episode: its files under `files/downloads` and
+    its analysis directory are gone, and History still lists its episodes.
+11. With Keep Episodes Ready on and Wi-Fi off, let two automatic downloads wait, then queue
+    two other episodes: the waiting downloads disappear from Activity and leave no `.part`
+    file. Tap Download on an episode the window is fetching, then push it out of the window:
+    it keeps downloading (and now runs on cellular).
+12. Dismiss a failure in Activity, force-stop and reopen: it stays dismissed.
+13. A prepared episode's row shows "N profanity · N ads · X min ads"; change the word list and
+    the summary disappears while it re-prepares, then returns.
+14. Upgrade over a build with database v1 holding a download in progress: the app opens and
+    the download continues (migration 1→2).
 
 ## Needs you
 

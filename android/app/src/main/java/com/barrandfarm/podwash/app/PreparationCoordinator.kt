@@ -14,6 +14,7 @@ import com.barrandfarm.podwash.core.queue.PreparationPlanner
 import com.barrandfarm.podwash.core.queue.PreparationRecoveryPolicy
 import com.barrandfarm.podwash.core.queue.QueueAdvancer
 import com.barrandfarm.podwash.core.repository.ListeningStores
+import com.barrandfarm.podwash.data.db.DownloadStatus
 import com.barrandfarm.podwash.data.download.DownloadRepository
 import com.barrandfarm.podwash.data.settings.AppSettings
 import com.barrandfarm.podwash.data.settings.SettingsRepository
@@ -49,6 +50,10 @@ import kotlinx.coroutines.sync.withLock
  *   mirrored into `EpisodeState.preparation`, so readiness, queue handoffs and the UI follow.
  * - A changed word list re-runs analysis of prepared downloads; the committed transcript is
  *   reused, so only intervals are rebuilt.
+ *
+ * - An automatic download still in flight when its episode leaves the window (and is not
+ *   the current episode or an explicit request) is cancelled and its partial file removed.
+ *   Downloads the listener started are never cancelled here.
  *
  * Failed automatic downloads are not retried here: only a listener Retry restarts them.
  */
@@ -139,13 +144,45 @@ class PreparationCoordinator(
                 PreparationAction.NONE, PreparationAction.IN_PROGRESS, PreparationAction.NEEDS_ATTENTION -> Unit
             }
         }
+        cancelAutomaticOutside(next, states, currentKey)
         mutablePlan.value = next
         onPreparationChanged()
+    }
+
+    /** Automatic transfers the plan no longer wants: stop them and drop the partial file. */
+    private suspend fun cancelAutomaticOutside(
+        plan: PreparationPlan,
+        states: Map<EpisodeKey, EpisodeState>,
+        currentKey: EpisodeKey?
+    ) {
+        val wanted = plan.keys.toSet()
+        val candidates = states.values.filter {
+            it.download is DownloadState.Downloading &&
+                !it.explicitPreparationRequested &&
+                it.key !in wanted &&
+                it.key != currentKey
+        }.map { it.key }.toSet()
+        if (candidates.isEmpty()) return
+        val inFlight = setOf(DownloadStatus.Queued.name, DownloadStatus.Downloading.name)
+        for (record in downloads.observeAll().first()) {
+            val key = EpisodeKey(record.feedUrl, record.episodeId)
+            if (record.automatic && record.status in inFlight && key in candidates) downloads.cancel(key)
+        }
     }
 
     /** Explicit Download / Add & Prepare: may use cellular, not limited to the window. */
     suspend fun requestExplicit(key: EpisodeKey) {
         stores.states.update(key) { it.requestExplicitPreparation() }
+        // The window may already be fetching it: the listener now owns that transfer.
+        if (stores.states.state(key).download is DownloadState.Downloading) {
+            try {
+                downloads.enqueue(key, automatic = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IllegalArgumentException) {
+                // Unknown episode: the plan reports it.
+            }
+        }
         replan()
     }
 
@@ -188,13 +225,37 @@ class PreparationCoordinator(
      * Remove Download: deletes the audio and its analysis files. An automatically prepared
      * episode is suppressed so the window does not fetch it again (core `automaticPreparationSuppressed`).
      */
-    suspend fun removeDownload(key: EpisodeKey) {
+    suspend fun removeDownload(key: EpisodeKey) = discard(key, suppressAutomatic = true)
+
+    /**
+     * After Mark as Played's Undo window (iOS `commitQueueMutation`): deletes the audio and
+     * its analysis files. A played episode is not an automatic pick, so nothing is suppressed.
+     */
+    suspend fun discardPlayed(key: EpisodeKey) = discard(key, suppressAutomatic = false)
+
+    /**
+     * Unsubscribe: cancels analysis work and deletes the analysis files of [keys]. Call it
+     * before the feed's state rows are deleted, so no late status recreates them. The
+     * downloads go with the feed (`:data`'s `FeedRemovalListener`).
+     */
+    suspend fun forgetAnalysis(keys: Collection<EpisodeKey>) {
+        for (key in keys) {
+            stopWatching(key)
+            analysis.delete(key)
+        }
+    }
+
+    private suspend fun discard(key: EpisodeKey, suppressAutomatic: Boolean) {
         stopWatching(key)
         // Suppress first: removing the file changes the state, which replans at once.
         stores.states.update(key) {
             it.copy(
                 preparation = PreparationState.NotRequested,
-                automaticPreparationSuppressed = !it.explicitPreparationRequested,
+                automaticPreparationSuppressed = if (suppressAutomatic) {
+                    !it.explicitPreparationRequested
+                } else {
+                    it.automaticPreparationSuppressed
+                },
                 explicitPreparationRequested = false
             )
         }

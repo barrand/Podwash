@@ -181,3 +181,18 @@ interface FeedRefreshStateDao {
     @Upsert
     suspend fun upsert(state: FeedRefreshStateEntity)
 }
+
+@Dao
+interface ActivityDismissalDao {
+    @Query("SELECT * FROM activity_dismissals")
+    fun observeAll(): Flow<List<ActivityDismissalEntity>>
+
+    @Upsert
+    suspend fun upsert(dismissal: ActivityDismissalEntity)
+
+    @Query("DELETE FROM activity_dismissals WHERE failureId = :failureId")
+    suspend fun delete(failureId: String)
+
+    @Query("DELETE FROM activity_dismissals WHERE failureId IN (:failureIds)")
+    suspend fun deleteAll(failureIds: List<String>)
+}

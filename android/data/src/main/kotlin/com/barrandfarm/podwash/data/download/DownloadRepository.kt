@@ -31,7 +31,9 @@ interface DownloadRepository : FeedRemovalListener {
     /**
      * Queues a download of the episode's current enclosure. [automatic]
      * downloads wait for an unmetered network when [requireUnmeteredForAutomatic].
-     * A download already queued, running or complete is left alone.
+     * A download already queued, running or complete is left alone, except that a
+     * listener request (`automatic = false`) takes over an automatic one in flight: it
+     * is no longer automatic and no longer waits for Wi-Fi.
      */
     suspend fun enqueue(
         key: EpisodeKey,
@@ -43,7 +45,10 @@ interface DownloadRepository : FeedRemovalListener {
     /** Stops a download and discards its partial file. A completed download is kept. */
     suspend fun cancel(key: EpisodeKey)
 
-    /** Re-queues a failed download, resuming from any partial file. */
+    /**
+     * Re-queues a failed download, resuming from any partial file. A Retry is the
+     * listener's, so the download is no longer automatic (its network rule is kept).
+     */
     suspend fun retry(key: EpisodeKey): DownloadEntity?
 
     /** Deletes the audio file and the download record. Position and played state are kept. */
@@ -78,12 +83,25 @@ class WorkManagerDownloadRepository(
         requireUnmeteredForAutomatic: Boolean,
         expectedSha256: String?
     ): DownloadEntity {
+        var takenOverFromWifiWait = false
         val record = db.withTransaction {
             val episode = db.episodes().get(key.feedUrl, key.episodeId)
                 ?: throw IllegalArgumentException("Unknown episode $key")
             val url = episode.audioUrl ?: throw IllegalArgumentException("Episode $key has no enclosure")
             val existing = dao.get(key.feedUrl, key.episodeId)
-            if (existing != null && existing.status != DownloadStatus.Failed.name) return@withTransaction existing
+            if (existing != null && existing.status != DownloadStatus.Failed.name) {
+                if (automatic || !existing.automatic || existing.status == DownloadStatus.Completed.name) {
+                    return@withTransaction existing
+                }
+                // The listener asked for an episode the window was already fetching.
+                takenOverFromWifiWait = existing.requireUnmetered
+                return@withTransaction existing.copy(
+                    automatic = false,
+                    requireUnmetered = false,
+                    updatedAt = clock.now()
+                )
+                    .also { dao.upsert(it) }
+            }
             val now = clock.now()
             DownloadEntity(
                 feedUrl = key.feedUrl,
@@ -95,6 +113,7 @@ class WorkManagerDownloadRepository(
                 totalBytes = existing?.totalBytes,
                 expectedSha256 = expectedSha256,
                 requireUnmetered = automatic && requireUnmeteredForAutomatic,
+                automatic = automatic,
                 attempts = existing?.attempts ?: 0,
                 createdAt = existing?.createdAt ?: now,
                 updatedAt = now
@@ -103,7 +122,11 @@ class WorkManagerDownloadRepository(
                 states.update(key) { s -> s.copy(download = DownloadState.Downloading(null)) }
             }
         }
-        if (record.status == DownloadStatus.Queued.name) schedule(record, ExistingWorkPolicy.KEEP)
+        when {
+            // Drop the Wi-Fi constraint; the worker resumes from the partial file.
+            takenOverFromWifiWait -> schedule(record, ExistingWorkPolicy.REPLACE)
+            record.status == DownloadStatus.Queued.name -> schedule(record, ExistingWorkPolicy.KEEP)
+        }
         return dao.get(key.feedUrl, key.episodeId) ?: record
     }
 
@@ -123,7 +146,12 @@ class WorkManagerDownloadRepository(
         val queued = db.withTransaction {
             val record = dao.get(key.feedUrl, key.episodeId)
                 ?.takeIf { it.status == DownloadStatus.Failed.name } ?: return@withTransaction null
-            record.copy(status = DownloadStatus.Queued.name, failureReason = null, updatedAt = clock.now()).also {
+            record.copy(
+                status = DownloadStatus.Queued.name,
+                failureReason = null,
+                automatic = false,
+                updatedAt = clock.now()
+            ).also {
                 dao.upsert(it)
                 states.update(key) { s -> s.copy(download = DownloadState.Downloading(null)) }
             }

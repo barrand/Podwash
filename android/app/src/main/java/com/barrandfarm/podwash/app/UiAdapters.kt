@@ -9,6 +9,7 @@ import com.barrandfarm.podwash.core.history.MarkPlayedReceipt
 import com.barrandfarm.podwash.core.model.DownloadState
 import com.barrandfarm.podwash.core.model.Episode
 import com.barrandfarm.podwash.core.model.EpisodeKey
+import com.barrandfarm.podwash.core.model.EpisodeState
 import com.barrandfarm.podwash.core.model.PreparationFailureReason
 import com.barrandfarm.podwash.core.model.PreparationState
 import com.barrandfarm.podwash.core.model.QueueEntry
@@ -16,6 +17,7 @@ import com.barrandfarm.podwash.core.queue.ManualQueue
 import com.barrandfarm.podwash.core.queue.PreparationRecoveryPolicy
 import com.barrandfarm.podwash.core.queue.QueueAdvancer
 import com.barrandfarm.podwash.core.repository.ListeningStores
+import com.barrandfarm.podwash.data.activity.ActivityDismissals
 import com.barrandfarm.podwash.data.settings.AppSettings
 import com.barrandfarm.podwash.data.settings.SettingsRepository
 import com.barrandfarm.podwash.playback.timer.SleepTimerRequest
@@ -50,17 +52,22 @@ import com.barrandfarm.podwash.ui.data.TranscriptContent
 import com.barrandfarm.podwash.ui.data.TranscriptSource
 import com.barrandfarm.podwash.ui.data.TranscriptWord
 import com.barrandfarm.podwash.ui.data.WordKind
+import com.barrandfarm.podwash.ui.shell.ShellViewModel
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -79,7 +86,8 @@ import kotlinx.coroutines.launch
 class StoresLibrarySource(
     private val stores: ListeningStores,
     private val catalog: StateFlow<CatalogSnapshot>,
-    private val feeds: FeedOps
+    private val feeds: FeedOps,
+    private val preparation: PreparationCoordinator
 ) : LibrarySource {
     private val failedFeeds = MutableStateFlow<Set<String>>(emptySet())
 
@@ -128,7 +136,14 @@ class StoresLibrarySource(
         false
     }
 
+    /**
+     * Removes the show, its downloads (`:data`), its listener state and its analysis files.
+     * History is kept (data-layer decision).
+     */
     override suspend fun unsubscribe(feedUrl: String) {
+        val keys = stores.podcasts.observeAllEpisodes().first().map { it.key }.filter { it.feedUrl == feedUrl } +
+            stores.states.observeStates().first().keys.filter { it.feedUrl == feedUrl }
+        preparation.forgetAnalysis(keys.toSet())
         feeds.unsubscribe(feedUrl)
         failedFeeds.update { it - feedUrl }
     }
@@ -139,10 +154,15 @@ class StoresEpisodeActions(
     private val preparation: PreparationCoordinator,
     private val playback: PlaybackCoordinator,
     private val markPlayed: MarkPlayedAction,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    /** How long after Mark as Played the audio is kept for Undo; outlasts the shell's snackbar. */
+    private val undoWindowMs: Long = MARK_PLAYED_COMMIT_DELAY_MS
 ) : EpisodeActions {
     /** Mark-as-Played receipts for the shell's 5-second Undo. */
     private val receipts = ConcurrentHashMap<EpisodeKey, MarkPlayedReceipt>()
+
+    /** Audio deletions waiting for the Undo window to close. */
+    private val pendingCommits = ConcurrentHashMap<EpisodeKey, Job>()
 
     override fun download(key: UiKey) = launch { preparation.requestExplicit(key.toCore()) }
 
@@ -165,7 +185,9 @@ class StoresEpisodeActions(
         val core = key.toCore()
         if (played) {
             receipts[core] = markPlayed.markPlayed(core)
+            scheduleCommit(core)
         } else {
+            pendingCommits.remove(core)?.cancel()
             val receipt = receipts.remove(core)
             if (receipt != null) {
                 markPlayed.undo(receipt)
@@ -177,12 +199,36 @@ class StoresEpisodeActions(
 
     override fun removeDownload(key: UiKey) = launch { preparation.removeDownload(key.toCore()) }
 
+    /**
+     * iOS `commitQueueMutation`: once Undo can no longer happen, delete the audio and its
+     * analysis if the episode is still played, is not the current (or replaying) episode,
+     * and has no explicit preparation request. A process death inside the window keeps it.
+     */
+    private fun scheduleCommit(key: EpisodeKey) {
+        pendingCommits.remove(key)?.cancel()
+        pendingCommits[key] = scope.launch {
+            delay(undoWindowMs)
+            receipts.remove(key)
+            pendingCommits.remove(key)
+            val state = stores.states.state(key)
+            val current = stores.session.session()?.key
+            if (state.isPlayed && current != key && !state.explicitPreparationRequested) {
+                preparation.discardPlayed(key)
+            }
+        }
+    }
+
     override fun addToUpNext(key: UiKey) = launch { stores.queue.update { ManualQueue.add(it, key.toCore()) } }
 
     override fun removeFromUpNext(key: UiKey) = launch { stores.queue.update { ManualQueue.remove(it, key.toCore()) } }
 
     private fun launch(block: suspend () -> Unit) {
         scope.launch { block() }
+    }
+
+    companion object {
+        /** The shell's Undo snackbar time plus a second of slack. */
+        const val MARK_PLAYED_COMMIT_DELAY_MS = ShellViewModel.UNDO_TIMEOUT_MILLIS + 1_000L
     }
 }
 
@@ -483,9 +529,19 @@ class StoresHistorySource(
 class StoresActivitySource(
     private val catalog: StateFlow<CatalogSnapshot>,
     private val preparation: PreparationCoordinator,
-    private val actions: EpisodeActions
+    private val actions: EpisodeActions,
+    private val dismissals: ActivityDismissals,
+    private val scope: CoroutineScope
 ) : ActivitySource {
-    private val dismissed = MutableStateFlow<Set<String>>(emptySet())
+    init {
+        // A dismissal hides one failure. Once the episode recovers or fails differently,
+        // forget it so a later failure shows. Wait for the first loaded catalog.
+        scope.launch {
+            combine(catalog.filter { it !== CatalogSnapshot.EMPTY }, dismissals.dismissed) { snap, hidden ->
+                hidden.filter { (id, code) -> failureCode(snap, id) != code }.keys
+            }.collect { stale -> dismissals.clear(stale) }
+        }
+    }
 
     override val active: Flow<List<ActivityItem>> = combine(catalog, preparation.analysisProgress) { snap, progress ->
         snap.states.values.sortedBy { it.key.toString() }.mapNotNull { state ->
@@ -511,15 +567,13 @@ class StoresActivitySource(
         }
     }.distinctUntilChanged()
 
-    override val failures: Flow<List<PreparationFailure>> = combine(catalog, dismissed) { snap, hidden ->
+    override val failures: Flow<List<PreparationFailure>> = combine(catalog, dismissals.dismissed) { snap, hidden ->
         snap.states.values.sortedBy { it.key.toString() }.mapNotNull { state ->
             val id = EpisodeIds.encode(state.key)
-            if (id in hidden) return@mapNotNull null
-            val reason = (state.preparation as? PreparationState.NeedsAttention)?.reason
-                ?: PreparationFailureReason.DownloadFailed.takeIf { state.download is DownloadState.Failed }
-                ?: return@mapNotNull null
+            val reason = failureReason(state) ?: return@mapNotNull null
             val downloaded = state.download == DownloadState.Downloaded
             val recovery = PreparationRecoveryPolicy.recovery(reason, downloaded)
+            if (hidden[id] == recovery.diagnosticCode) return@mapNotNull null
             PreparationFailure(
                 id = id,
                 key = state.key.toUi(),
@@ -537,13 +591,28 @@ class StoresActivitySource(
     }.distinctUntilChanged()
 
     override fun retry(failureId: String) {
-        dismissed.update { it - failureId }
+        scope.launch { dismissals.clear(listOf(failureId)) }
         EpisodeIds.decode(failureId)?.let { actions.retry(it.toUi()) }
     }
 
-    override fun dismiss(failureId: String) = dismissed.update { it + failureId }
+    override fun dismiss(failureId: String) {
+        val code = failureCode(catalog.value, failureId) ?: return
+        scope.launch { dismissals.dismiss(failureId, code) }
+    }
 
     override fun playOriginal(failureId: String) {
         EpisodeIds.decode(failureId)?.let { actions.playOriginal(it.toUi()) }
+    }
+
+    private fun failureReason(state: EpisodeState): PreparationFailureReason? =
+        (state.preparation as? PreparationState.NeedsAttention)?.reason
+            ?: PreparationFailureReason.DownloadFailed.takeIf { state.download is DownloadState.Failed }
+
+    /** The diagnostic code of the episode's current failure, or null when it is not failing. */
+    private fun failureCode(snap: CatalogSnapshot, failureId: String): String? {
+        val key = EpisodeIds.decode(failureId) ?: return null
+        val state = snap.states[key] ?: return null
+        val reason = failureReason(state) ?: return null
+        return PreparationRecoveryPolicy.recovery(reason, state.download == DownloadState.Downloaded).diagnosticCode
     }
 }

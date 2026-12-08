@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import com.barrandfarm.podwash.core.history.MarkPlayedAction
 import com.barrandfarm.podwash.core.queue.QueueAdvancer
 import com.barrandfarm.podwash.core.repository.ListeningStores
+import com.barrandfarm.podwash.data.activity.ActivityDismissals
+import com.barrandfarm.podwash.data.activity.InMemoryActivityDismissals
 import com.barrandfarm.podwash.data.download.DownloadRepository
 import com.barrandfarm.podwash.data.settings.SettingsRepository
 import com.barrandfarm.podwash.playback.PlaybackDependencies
@@ -29,7 +31,9 @@ class AppGraph(
     val player: PlaybackPort,
     val network: NetworkMonitor,
     val scope: CoroutineScope,
-    val buildId: String
+    val buildId: String,
+    /** Activity failures the listener dismissed; Room in the app, in memory in tests. */
+    val dismissals: ActivityDismissals = InMemoryActivityDismissals()
 ) {
     val advancer = QueueAdvancer(stores)
     val markPlayed = MarkPlayedAction(stores)
@@ -47,8 +51,11 @@ class AppGraph(
         onPreparationChanged = { playback.resumePending() }
     )
 
-    val catalog: StateFlow<CatalogSnapshot> = EpisodeRows.snapshots(stores, preparation.windowOwned)
-        .stateIn(scope, SharingStarted.Eagerly, CatalogSnapshot.EMPTY)
+    val cleaningSummaries = CleaningSummaries(stores.states, analysis, scope)
+
+    val catalog: StateFlow<CatalogSnapshot> =
+        EpisodeRows.snapshots(stores, preparation.windowOwned, cleaningSummaries.summaries)
+            .stateIn(scope, SharingStarted.Eagerly, CatalogSnapshot.EMPTY)
 
     val censorSpans = AnalysisCensorSpans(analysis, settings.settings, overrides)
     val library = StoresPlaybackLibrary(stores, downloads)
@@ -57,7 +64,7 @@ class AppGraph(
     val actions = StoresEpisodeActions(stores, preparation, playback, markPlayed, scope)
 
     val ui = UiSources(
-        library = StoresLibrarySource(stores, catalog, feeds),
+        library = StoresLibrarySource(stores, catalog, feeds, preparation),
         actions = actions,
         discover = CatalogDiscoverSource(catalog, directory, feeds),
         queue = StoresQueueSource(stores, catalog, advancer, scope),
@@ -65,7 +72,7 @@ class AppGraph(
         transcripts = AnalysisTranscriptSource(analysis, settings.settings),
         settings = RepositorySettingsSource(settings, buildId, scope),
         history = StoresHistorySource(stores, catalog),
-        activity = StoresActivitySource(catalog, preparation, actions)
+        activity = StoresActivitySource(catalog, preparation, actions, dismissals, scope)
     )
 
     fun playbackDependencies(sessionActivity: PendingIntent?) = PlaybackDependencies(

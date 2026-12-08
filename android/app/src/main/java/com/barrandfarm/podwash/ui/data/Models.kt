@@ -62,7 +62,14 @@ data class Episode(
 )
 
 /** Searchable catalog entry from Discover (iTunes top charts / search). */
-data class CatalogShow(val feedUrl: String, val title: String, val author: String, val artworkUrl: String? = null)
+data class CatalogShow(
+    val feedUrl: String,
+    val title: String,
+    val author: String,
+    val artworkUrl: String? = null,
+    /** iTunes collection id, stored with the subscription. */
+    val collectionId: Long? = null
+)
 
 /** A labeled span on the seek bar in seconds. */
 data class TimeSpan(val start: Double, val end: Double)
