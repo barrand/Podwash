@@ -1,7 +1,8 @@
 package com.barrandfarm.podwash.analysis
 
-import com.barrandfarm.podwash.core.MuteIntervals
 import com.barrandfarm.podwash.core.TimedWord
+import com.barrandfarm.podwash.core.cleaning.CleaningCacheKeys
+import com.barrandfarm.podwash.core.cleaning.IntervalBuilder
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -9,11 +10,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-data class AnalysisRequest(
-    val episodeId: String,
-    val source: PcmSource,
-    val configuredWords: Set<String>,
-)
+data class AnalysisRequest(val episodeId: String, val source: PcmSource, val configuredWords: Set<String>)
 
 data class AnalysisConfig(
     /** Bytes fed to the recognizer per call: 0.25 s, as in Phase 0 and the long benchmark. */
@@ -23,7 +20,7 @@ data class AnalysisConfig(
     /** Free space required before decoding starts. */
     val minFreeBytesToStart: Long = 64L shl 20,
     /** Free space to leave beyond the serialized artifacts when committing. */
-    val commitHeadroomBytes: Long = 8L shl 20,
+    val commitHeadroomBytes: Long = 8L shl 20
 )
 
 enum class StorageStage { Start, Checkpoint, Commit }
@@ -46,7 +43,11 @@ fun interface AnalysisProgress {
 }
 
 /**
- * Transcribes one episode and commits its transcript and mute intervals.
+ * Transcribes one episode and commits its transcript and censor intervals.
+ *
+ * A committed transcript is reused when the audio fingerprint and the engine's model both match;
+ * if the word list matches too, the committed result is returned without writing anything. A new
+ * word list rebuilds only the intervals.
  *
  * Decoding resumes from the last checkpoint, so a recreated process or a retry repeats at most
  * [AnalysisConfig.checkpointEveryBytes] of audio plus one utterance. Words are only checkpointed at
@@ -63,12 +64,9 @@ class AnalysisJob(
     private val engine: SpeechRecognizerEngine,
     private val storage: StorageProbe,
     private val config: AnalysisConfig = AnalysisConfig(),
-    private val progress: AnalysisProgress = AnalysisProgress { _, _ -> },
+    private val progress: AnalysisProgress = AnalysisProgress { _, _ -> }
 ) {
-    suspend fun run(
-        request: AnalysisRequest,
-        discardPartialsOnCancel: () -> Boolean = { true },
-    ): AnalysisOutcome {
+    suspend fun run(request: AnalysisRequest, discardPartialsOnCancel: () -> Boolean = { true }): AnalysisOutcome {
         val episode = request.episodeId
         val directory = store.jobDirectory(episode)
         var committing = false
@@ -80,18 +78,22 @@ class AnalysisJob(
             }
 
             val source = request.source
+            val wordFingerprint = CleaningCacheKeys.wordFingerprint(request.configuredWords)
             val committed = store.readCommitted(episode)
-            val words = if (committed?.sourceFingerprint == source.fingerprint) {
-                // Same audio, possibly a different word list: reuse the transcript.
-                committed.words
-            } else {
-                decode(request)
+                ?.takeIf { it.sourceFingerprint == source.fingerprint && it.asrModelId == engine.modelId }
+            if (committed != null && committed.wordFingerprint == wordFingerprint) {
+                store.discardPartials(episode)
+                return AnalysisOutcome.Completed(committed)
             }
+            // Same audio and model, different word list: reuse the transcript.
+            val words = committed?.words ?: decode(request)
 
             val pending = store.prepare(
                 source.fingerprint,
                 words,
-                MuteIntervals.build(words, request.configuredWords),
+                IntervalBuilder.buildIntervals(words, request.configuredWords),
+                engine.modelId,
+                wordFingerprint
             )
             val required = pending.sizeBytes + config.commitHeadroomBytes
             val free = storage.availableBytes(directory)
@@ -126,8 +128,10 @@ class AnalysisJob(
         val episode = request.episodeId
         val source = request.source
         val bytesPerSecond = source.sampleRate * 2.0
+        // Words from another model must not be resumed, so the checkpoint is keyed by both.
+        val resumeKey = "${source.fingerprint}|${engine.modelId}"
         val checkpoint = store.readCheckpoint(episode)?.takeIf {
-            it.sourceFingerprint == source.fingerprint &&
+            it.sourceFingerprint == resumeKey &&
                 it.resumeByteOffset <= source.totalBytes &&
                 it.resumeByteOffset % 2 == 0L
         }
@@ -153,7 +157,7 @@ class AnalysisJob(
                         words += pending
                         pending.clear()
                         if (position - lastCheckpoint >= config.checkpointEveryBytes) {
-                            store.writeCheckpoint(episode, Checkpoint(source.fingerprint, position, words))
+                            store.writeCheckpoint(episode, Checkpoint(resumeKey, position, words))
                             lastCheckpoint = position
                         }
                     }
@@ -165,7 +169,7 @@ class AnalysisJob(
             }
         }
         // Keep the finished decode, so a commit that fails for space does not cost a re-decode.
-        store.writeCheckpoint(episode, Checkpoint(source.fingerprint, source.totalBytes, words))
+        store.writeCheckpoint(episode, Checkpoint(resumeKey, source.totalBytes, words))
         return words
     }
 }

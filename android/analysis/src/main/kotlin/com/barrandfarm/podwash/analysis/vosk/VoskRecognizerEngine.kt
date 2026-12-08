@@ -26,6 +26,8 @@ import org.vosk.Recognizer
 class VoskRecognizerEngine(private val modelDirectory: File) : SpeechRecognizerEngine, AutoCloseable {
     private var model: Model? = null
 
+    override val modelId: String = "vosk:${modelDirectory.name}"
+
     @Synchronized
     override fun open(sampleRate: Int, startSeconds: Double): RecognizerSession {
         val loaded = model ?: run {
@@ -68,7 +70,7 @@ class VoskRecognizerEngine(private val modelDirectory: File) : SpeechRecognizerE
                 TimedWord(
                     token.getValue("word").jsonPrimitive.content,
                     token.getValue("start").jsonPrimitive.double + offset,
-                    token.getValue("end").jsonPrimitive.double + offset,
+                    token.getValue("end").jsonPrimitive.double + offset
                 )
             }
         }

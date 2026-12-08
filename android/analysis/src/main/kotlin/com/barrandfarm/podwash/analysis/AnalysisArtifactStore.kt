@@ -1,7 +1,8 @@
 package com.barrandfarm.podwash.analysis
 
-import com.barrandfarm.podwash.core.MuteInterval
 import com.barrandfarm.podwash.core.TimedWord
+import com.barrandfarm.podwash.core.cleaning.CensorInterval
+import com.barrandfarm.podwash.core.cleaning.CleaningJson
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -24,11 +25,20 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 
-/** A transcript and its mute intervals, as committed for one version of an episode's audio. */
+/**
+ * A transcript and its censor intervals, as committed for one version of an episode's audio.
+ *
+ * [asrModelId] says which recognizer produced [words]; [wordFingerprint] is the normalized word
+ * list the [intervals] were built from (`CleaningCacheKeys.wordFingerprint`). Intervals are stored
+ * in the shared iOS JSON form with action `mute`; playback applies the user's current action with
+ * `IntervalBuilder.applyActions`, so changing the action never needs re-analysis.
+ */
 data class CommittedArtifacts(
     val sourceFingerprint: String,
     val words: List<TimedWord>,
-    val intervals: List<MuteInterval>,
+    val intervals: List<CensorInterval>,
+    val asrModelId: String,
+    val wordFingerprint: String
 )
 
 /** Decoding progress that survives the process: words before [resumeByteOffset] are final. */
@@ -38,7 +48,7 @@ data class Checkpoint(val sourceFingerprint: String, val resumeByteOffset: Long,
 class PendingCommit internal constructor(
     internal val artifacts: CommittedArtifacts,
     internal val transcript: ByteArray,
-    internal val intervals: ByteArray,
+    internal val intervals: ByteArray
 ) {
     val sizeBytes: Long get() = transcript.size.toLong() + intervals.size
 }
@@ -76,10 +86,10 @@ class AnalysisArtifactStore(private val root: File) {
         CommittedArtifacts(
             sourceFingerprint = marker.string("source"),
             words = parse(transcript).getValue("words").jsonArray.map(::decodeWord),
-            intervals = parse(intervals).getValue("intervals").jsonArray.map {
-                val o = it.jsonObject
-                MuteInterval(o.double("start"), o.double("end"))
-            },
+            intervals = CleaningJson.decodeIntervals(parse(intervals).getValue("intervals").toString())
+                ?: throw IOException("Unreadable intervals"),
+            asrModelId = marker.string("asr_model"),
+            wordFingerprint = marker.string("word_fingerprint")
         )
     } catch (_: Exception) {
         // Missing, truncated, tampered with or from another format: not committed.
@@ -92,7 +102,7 @@ class AnalysisArtifactStore(private val root: File) {
         Checkpoint(
             sourceFingerprint = json.string("source"),
             resumeByteOffset = json.long("resume_byte_offset").also { require(it >= 0) },
-            words = json.getValue("words").jsonArray.map(::decodeWord),
+            words = json.getValue("words").jsonArray.map(::decodeWord)
         )
     } catch (_: Exception) {
         null
@@ -108,21 +118,25 @@ class AnalysisArtifactStore(private val root: File) {
         writeAtomically(File(jobDirectory(episodeId), CHECKPOINT), json.toString().toByteArray())
     }
 
-    fun prepare(sourceFingerprint: String, words: List<TimedWord>, intervals: List<MuteInterval>): PendingCommit {
+    fun prepare(
+        sourceFingerprint: String,
+        words: List<TimedWord>,
+        intervals: List<CensorInterval>,
+        asrModelId: String,
+        wordFingerprint: String
+    ): PendingCommit {
         val transcript = buildJsonObject {
             put("format", FORMAT)
             put("words", encodeWords(words))
         }
         val intervalJson = buildJsonObject {
             put("format", FORMAT)
-            put("intervals", buildJsonArray {
-                intervals.forEach { add(buildJsonObject { put("start", it.start); put("end", it.end) }) }
-            })
+            put("intervals", Json.parseToJsonElement(CleaningJson.encodeIntervals(intervals)))
         }
         return PendingCommit(
-            CommittedArtifacts(sourceFingerprint, words, intervals),
+            CommittedArtifacts(sourceFingerprint, words, intervals, asrModelId, wordFingerprint),
             transcript.toString().toByteArray(),
-            intervalJson.toString().toByteArray(),
+            intervalJson.toString().toByteArray()
         )
     }
 
@@ -139,10 +153,15 @@ class AnalysisArtifactStore(private val root: File) {
                 put("format", FORMAT)
                 put("generation", current + 1)
                 put("source", pending.artifacts.sourceFingerprint)
-                put("files", buildJsonObject {
-                    put("transcript", describe(pending.transcript))
-                    put("intervals", describe(pending.intervals))
-                })
+                put("asr_model", pending.artifacts.asrModelId)
+                put("word_fingerprint", pending.artifacts.wordFingerprint)
+                put(
+                    "files",
+                    buildJsonObject {
+                        put("transcript", describe(pending.transcript))
+                        put("intervals", describe(pending.intervals))
+                    }
+                )
             }
             writeAtomically(File(dir, MARKER), marker.toString().toByteArray())
         } catch (error: Throwable) {
@@ -181,9 +200,10 @@ class AnalysisArtifactStore(private val root: File) {
         dir.walkBottomUp().filter { it.isFile && it.name.endsWith(TMP) }.forEach { it.delete() }
     }
 
-    private fun generations(dir: File): List<Long> =
-        dir.listFiles()?.mapNotNull { it.name.removePrefix("gen-").takeIf { _ -> it.name.startsWith("gen-") }?.toLongOrNull() }
-            ?: emptyList()
+    private fun generations(dir: File): List<Long> = dir.listFiles()?.mapNotNull {
+        it.name.removePrefix("gen-").takeIf { _ -> it.name.startsWith("gen-") }?.toLongOrNull()
+    }
+        ?: emptyList()
 
     private fun describe(bytes: ByteArray) = buildJsonObject {
         put("bytes", bytes.size)
@@ -198,7 +218,15 @@ class AnalysisArtifactStore(private val root: File) {
     }
 
     private fun encodeWords(words: List<TimedWord>): JsonArray = buildJsonArray {
-        words.forEach { add(buildJsonObject { put("word", it.word); put("start", it.start); put("end", it.end) }) }
+        words.forEach {
+            add(
+                buildJsonObject {
+                    put("word", it.word)
+                    put("start", it.start)
+                    put("end", it.end)
+                }
+            )
+        }
     }
 
     private fun decodeWord(element: kotlinx.serialization.json.JsonElement): TimedWord {
@@ -207,7 +235,8 @@ class AnalysisArtifactStore(private val root: File) {
     }
 
     internal companion object {
-        const val FORMAT = 1
+        /** 2: intervals carry action and source; the marker names the model and word list. */
+        const val FORMAT = 2
         const val MARKER = "commit.json"
         const val TRANSCRIPT = "transcript.json"
         const val INTERVALS = "intervals.json"
@@ -235,7 +264,12 @@ class AnalysisArtifactStore(private val root: File) {
                     out.fd.sync()
                 }
                 try {
-                    Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    Files.move(
+                        temp.toPath(),
+                        target.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING
+                    )
                 } catch (_: AtomicMoveNotSupportedException) {
                     throw IOException("Atomic rename is not supported for $target")
                 }

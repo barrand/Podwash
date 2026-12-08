@@ -18,6 +18,13 @@ interface SpeechRecognizerEngine {
      * @throws RecognizerUnavailableException if the model is missing or cannot be loaded.
      */
     fun open(sampleRate: Int, startSeconds: Double): RecognizerSession
+
+    /**
+     * Identifies the engine and model, for example `vosk:vosk-model-small-en-us-0.15`. Stored
+     * with the transcript: words from another model are never reused for analysis or resumed
+     * from a checkpoint (ADR-022 §3).
+     */
+    val modelId: String
 }
 
 interface RecognizerSession : AutoCloseable {

@@ -1,6 +1,6 @@
 package com.barrandfarm.podwash.analysis
 
-import com.barrandfarm.podwash.core.MuteIntervals
+import com.barrandfarm.podwash.core.cleaning.IntervalBuilder
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.Job
@@ -54,7 +54,7 @@ class AnalysisJobTest {
         val artifacts = (outcome as AnalysisOutcome.Completed).artifacts
         assertEquals(60, artifacts.words.size)
         assertEquals(listOf("wa", "wb", "wc", "wa"), artifacts.words.take(4).map { it.word })
-        assertEquals(MuteIntervals.build(artifacts.words, targets), artifacts.intervals)
+        assertEquals(IntervalBuilder.buildIntervals(artifacts.words, targets), artifacts.intervals)
         assertEquals(20, artifacts.intervals.size)
         assertEquals(artifacts, store().readCommitted(episode))
         assertNull("checkpoint is removed once committed", store().readCheckpoint(episode))
@@ -213,7 +213,43 @@ class AnalysisJobTest {
         val outcome = job(engine).run(request(words = setOf("wc"))) as AnalysisOutcome.Completed
 
         assertTrue("no decode for the same audio", engine.openedAtSeconds.isEmpty())
-        assertEquals(MuteIntervals.build(baseline.words, setOf("wc")), outcome.artifacts.intervals)
+        assertEquals(IntervalBuilder.buildIntervals(baseline.words, setOf("wc")), outcome.artifacts.intervals)
         assertEquals(outcome.artifacts, store().readCommitted(episode))
+    }
+
+    @Test fun sameAudioModelAndWordsReturnsCommittedResultWithoutWriting() = runBlocking {
+        val first = job(FakeRecognizerEngine()).run(request()) as AnalysisOutcome.Completed
+        val marker = File(store().jobDirectory(episode), "commit.json")
+        val before = marker.lastModified() to marker.readText()
+        val engine = FakeRecognizerEngine()
+
+        val again = job(engine).run(request()) as AnalysisOutcome.Completed
+
+        assertTrue(engine.openedAtSeconds.isEmpty())
+        assertEquals(first.artifacts, again.artifacts)
+        assertEquals(before, marker.lastModified() to marker.readText())
+    }
+
+    @Test fun differentModelRecognizesAgain() = runBlocking {
+        job(FakeRecognizerEngine()).run(request())
+        val engine = FakeRecognizerEngine(modelId = "fake-model-2")
+
+        val outcome = job(engine).run(request()) as AnalysisOutcome.Completed
+
+        assertEquals(listOf(0.0), engine.openedAtSeconds)
+        assertEquals("fake-model-2", outcome.artifacts.asrModelId)
+    }
+
+    @Test fun checkpointFromADifferentModelIsDiscarded() = runBlocking {
+        try {
+            job(FakeRecognizerEngine(dieOnChunk = 125)).run(request())
+        } catch (_: SimulatedProcessDeath) {
+        }
+
+        val engine = FakeRecognizerEngine(modelId = "fake-model-2")
+        job(engine).run(request())
+
+        assertEquals(listOf(0.0), engine.openedAtSeconds)
+        assertEquals(200, engine.chunksFed)
     }
 }

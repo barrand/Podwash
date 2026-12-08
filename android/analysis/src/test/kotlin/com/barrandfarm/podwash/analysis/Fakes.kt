@@ -44,6 +44,7 @@ class FakeRecognizerEngine(
     private val dieOnChunk: Int? = null,
     private val modelMissing: Boolean = false,
     private val onChunk: (Int) -> Unit = {},
+    override val modelId: String = "fake-model-1"
 ) : SpeechRecognizerEngine {
     val openedAtSeconds = mutableListOf<Double>()
     var chunksFed = 0
