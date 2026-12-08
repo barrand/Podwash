@@ -107,6 +107,13 @@ class FakeDownloads(private val stores: ListeningStores, private val directory: 
     ): DownloadEntity {
         val episode = stores.podcasts.episode(key) ?: throw IllegalArgumentException("Unknown episode $key")
         val url = episode.audioUrl ?: throw IllegalArgumentException("No enclosure")
+        val existing = records.value[key]
+        if (existing != null) {
+            // As in :data: a listener request takes over an automatic transfer.
+            val taken = if (!automatic) existing.copy(automatic = false, requireUnmetered = false) else existing
+            records.update { it + (key to taken) }
+            return taken
+        }
         enqueued += Enqueued(key, automatic, automatic && requireUnmeteredForAutomatic)
         stores.states.update(key) { it.copy(download = DownloadState.Downloading(null)) }
         val record =
@@ -116,6 +123,8 @@ class FakeDownloads(private val stores: ListeningStores, private val directory: 
                 url,
                 DownloadStatus.Queued.name,
                 null,
+                requireUnmetered = automatic && requireUnmeteredForAutomatic,
+                automatic = automatic,
                 createdAt = 0,
                 updatedAt = 0
             )
@@ -126,16 +135,21 @@ class FakeDownloads(private val stores: ListeningStores, private val directory: 
     suspend fun complete(key: EpisodeKey): File {
         val file = File(directory ?: File(System.getProperty("java.io.tmpdir")), "fake-${key.episodeId}.mp3")
         files[key] = file
+        records.update { r -> r[key]?.let { r + (key to it.copy(status = DownloadStatus.Completed.name)) } ?: r }
         stores.states.update(key) { it.copy(download = DownloadState.Downloaded) }
         return file
     }
 
-    suspend fun fail(key: EpisodeKey) = stores.states.update(key) {
-        it.copy(download = DownloadState.Failed("network"))
+    suspend fun fail(key: EpisodeKey) {
+        records.update { r -> r[key]?.let { r + (key to it.copy(status = DownloadStatus.Failed.name)) } ?: r }
+        stores.states.update(key) { it.copy(download = DownloadState.Failed("network")) }
     }
+
+    fun record(key: EpisodeKey): DownloadEntity? = records.value[key]
 
     override suspend fun cancel(key: EpisodeKey) {
         cancelled += key
+        records.update { it - key }
         stores.states.update(key) { it.copy(download = DownloadState.NotDownloaded) }
     }
 
@@ -144,6 +158,7 @@ class FakeDownloads(private val stores: ListeningStores, private val directory: 
     override suspend fun remove(key: EpisodeKey) {
         removed += key
         files.remove(key)
+        records.update { it - key }
         stores.states.update(key) { it.copy(download = DownloadState.NotDownloaded) }
     }
 

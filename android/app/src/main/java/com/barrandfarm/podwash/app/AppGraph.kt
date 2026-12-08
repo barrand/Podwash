@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import com.barrandfarm.podwash.core.history.MarkPlayedAction
 import com.barrandfarm.podwash.core.queue.QueueAdvancer
 import com.barrandfarm.podwash.core.repository.ListeningStores
+import com.barrandfarm.podwash.data.activity.ActivityDismissals
+import com.barrandfarm.podwash.data.activity.InMemoryActivityDismissals
 import com.barrandfarm.podwash.data.download.DownloadRepository
 import com.barrandfarm.podwash.data.settings.SettingsRepository
 import com.barrandfarm.podwash.playback.PlaybackDependencies
@@ -31,7 +33,9 @@ class AppGraph(
     val scope: CoroutineScope,
     val buildId: String,
     /** Optional cloud ad detection; [NoCloudAds] leaves playback and cleaning exactly as without it. */
-    val cloud: CloudAds = NoCloudAds
+    val cloud: CloudAds = NoCloudAds,
+    /** Activity failures the listener dismissed; Room in the app, in memory in tests. */
+    val dismissals: ActivityDismissals = InMemoryActivityDismissals()
 ) {
     val advancer = QueueAdvancer(stores)
     val markPlayed = MarkPlayedAction(stores)
@@ -50,8 +54,11 @@ class AppGraph(
         cloud = cloud
     )
 
-    val catalog: StateFlow<CatalogSnapshot> = EpisodeRows.snapshots(stores, preparation.windowOwned)
-        .stateIn(scope, SharingStarted.Eagerly, CatalogSnapshot.EMPTY)
+    val cleaningSummaries = CleaningSummaries(stores.states, analysis, scope)
+
+    val catalog: StateFlow<CatalogSnapshot> =
+        EpisodeRows.snapshots(stores, preparation.windowOwned, cleaningSummaries.summaries)
+            .stateIn(scope, SharingStarted.Eagerly, CatalogSnapshot.EMPTY)
 
     val censorSpans = AnalysisCensorSpans(analysis, settings.settings, overrides) { cloud.segments(it) }
     val consentGate = CloudConsentGate(cloud)
@@ -62,7 +69,7 @@ class AppGraph(
     val actions = StoresEpisodeActions(stores, preparation, playback, markPlayed, scope, consentGate)
 
     val ui = UiSources(
-        library = StoresLibrarySource(stores, catalog, feeds, cloud),
+        library = StoresLibrarySource(stores, catalog, feeds, preparation, cloud),
         actions = actions,
         discover = CatalogDiscoverSource(catalog, directory, feeds),
         queue = StoresQueueSource(stores, catalog, advancer, scope),
@@ -70,7 +77,7 @@ class AppGraph(
         transcripts = AnalysisTranscriptSource(analysis, settings.settings) { cloud.segments(it) },
         settings = RepositorySettingsSource(settings, buildId, scope, cloud, consentGate),
         history = StoresHistorySource(stores, catalog),
-        activity = StoresActivitySource(catalog, preparation, actions)
+        activity = StoresActivitySource(catalog, preparation, actions, dismissals, scope)
     )
 
     fun playbackDependencies(sessionActivity: PendingIntent?) = PlaybackDependencies(
