@@ -28,6 +28,7 @@ import com.barrandfarm.podwash.analysis.AnalysisRequest
 import com.barrandfarm.podwash.analysis.SourceUnavailableException
 import com.barrandfarm.podwash.analysis.StorageProbe
 import com.barrandfarm.podwash.analysis.decode.DecodedAudioCache
+import com.barrandfarm.podwash.analysis.model.SpeechModelDelivery
 import com.barrandfarm.podwash.analysis.vosk.VoskRecognizerEngine
 import java.io.File
 import java.io.IOException
@@ -71,6 +72,13 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         val store = AnalysisArtifactStore(File(applicationContext.filesDir, STORE_DIRECTORY))
         val diagnostics = Diagnostics(store, episodeId, runAttemptCount)
         diagnostics.checkpointBytesAtStart = store.readCheckpoint(episodeId)?.resumeByteOffset ?: 0
+
+        // The speech model is downloaded on first use: start that and wait for it, rather than fail.
+        if (!SpeechModelDelivery.isInstalled(applicationContext)) {
+            SpeechModelDelivery.ensureInstalled(applicationContext)
+            diagnostics.write("model_not_installed", started)
+            return Result.retry()
+        }
 
         try {
             setForeground(foregroundInfo(percent = null))
