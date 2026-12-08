@@ -81,7 +81,56 @@ the way, and what still needs a device or a decision from you.
 
 ## Check on a device
 
-None of this has run on a phone (the phone was busy with benchmarks).
+### First on-device run (December 8, OnePlus 9, debug build of `d190c5c3`)
+
+Ran with the real NPR *Up First* feed over Wi-Fi, on USB power.
+
+- **Passed.**
+  - Launch shows the empty Library.
+  - Discover loads popular shows (in about 15 s).
+  - Subscribing downloads and cleans the newest episode automatically: 13
+    minutes of MP3 in 62 s, with a 6 s decode and 2,499 words.
+  - The custom word "trump" re-prepared the downloaded episode in 144 ms
+    (intervals only) and produced 6 mute spans.
+  - Playback starts, and Bluetooth (AVRCP) receives the metadata.
+  - The mini and full players draw the 6 spans on the timeline.
+  - Force-stop and relaunch restores the episode paused at 0:24.
+  - Play Next downloads and cleans the episode (57 s, 11 spans), and it
+    shows "Ready to play offline" in Up Next.
+  - Seeking to the last 4 s and letting the episode end hands off to the Up
+    Next episode, and the finished one appears in History (Today) marked
+    Played.
+- **Not checked.**
+  - The notification permission prompt: it was already granted on this
+    phone.
+  - Wi-Fi-only automatic downloads.
+  - The benchmark entry point.
+  - An M4A episode.
+  - Whether the mute is audible: the phone volume was at zero. That is part
+    of the listening sign-off.
+- **Bugs found.**
+  1. The full player doesn't fit a 1080×2400 screen. The play button is cut
+     off at the bottom, and every control below it (speed, skip, transcript)
+     is unreachable, because the screen doesn't scroll.
+  2. Show and episode artwork never loads; a placeholder icon shows
+     everywhere, including the mini player and Now Playing.
+  3. On the episode row, the Play button doesn't switch to Pause while that
+     episode is playing.
+  4. Dragging the mini player's position bar doesn't seek. It may be
+     display-only by design, in which case it shouldn't look draggable.
+  5. In Settings, the Custom word field is hidden behind the keyboard and
+     isn't scrolled into view. With keyboard autocorrect, a previously typed
+     word was added as part of the phrase "memphis trump".
+  6. Each custom-word edit commits a new analysis generation (`gen-4` after
+     three edits). That's harmless, but it is several rewrites in a row.
+  7. `last-run.json` reports `decode_streamed: true` for an intervals-only
+     re-preparation that decoded nothing.
+  8. `trimmed_priming_frames` is 0 for NPR's MP3s. Either the files declare
+     no encoder delay or the extractor doesn't report it. The mute-alignment
+     listening check still applies.
+  9. An empty `decoded/` folder is left in each job directory after commit.
+
+Original checklist:
 
 1. First launch on API 33+ asks for notifications; refusing still lets downloads run.
 2. Subscribe from Discover, download an episode: the Downloads notification shows
