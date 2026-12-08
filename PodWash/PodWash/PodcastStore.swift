@@ -233,13 +233,23 @@ nonisolated final class PodcastStore: @unchecked Sendable {
     ) throws {
         try context.performAndWait {
             let key = feedURL.absoluteString
+            let existingPodcast = self.fetchPodcast(feedURLString: key) ?? self.fetchLegacyUnkeyedPodcast()
+            let incomingIDs = feed.episodes.map(\.id).filter { !$0.isEmpty }
+            let conflictRequest = CDEpisode.fetchRequest()
+            conflictRequest.predicate = NSPredicate(format: "id IN %@", incomingIDs)
+            let matchingRows = incomingIDs.isEmpty ? [] : try self.context.fetch(conflictRequest)
+            // Playback and caches share a global episode ID. Reject a collision
+            // before it can replace another show's episode and played state.
+            guard matchingRows.allSatisfy({ row in
+                guard let owner = row.podcast else { return false }
+                return owner == existingPodcast
+            }) else { throw RSSParserError.malformedFeed }
+
             let podcast: CDPodcast
-            if let existing = self.fetchPodcast(feedURLString: key) {
+            if let existing = existingPodcast {
                 podcast = existing
-            } else if let legacy = self.fetchLegacyUnkeyedPodcast() {
                 // Reclaim pre–Slice 22 rows that migrated with empty feedURLString.
-                legacy.feedURLString = key
-                podcast = legacy
+                podcast.feedURLString = key
             } else {
                 podcast = CDPodcast(context: self.context)
                 podcast.feedURLString = key
@@ -255,10 +265,7 @@ nonisolated final class PodcastStore: @unchecked Sendable {
                 podcast.collectionId = NSNumber(value: collectionId)
             }
 
-            // CDEpisode.id is globally unique (ADR-009/014). Drop any existing rows with
-            // these IDs — including this podcast's prior set and collisions left by other
-            // fixture subscriptions — before inserting replacements.
-            let incomingIDs = feed.episodes.map(\.id).filter { !$0.isEmpty }
+            // Preserve state when replacing this show's episode metadata.
             var preservedEpisodeState: [String: (
                 downloadStateRaw: String?,
                 playbackPosition: Double,
@@ -266,9 +273,7 @@ nonisolated final class PodcastStore: @unchecked Sendable {
                 dismissedFromAutoplay: Bool
             )] = [:]
             if !incomingIDs.isEmpty {
-                let conflictRequest = CDEpisode.fetchRequest()
-                conflictRequest.predicate = NSPredicate(format: "id IN %@", incomingIDs)
-                for row in try self.context.fetch(conflictRequest) {
+                for row in matchingRows {
                     if let id = row.id {
                         preservedEpisodeState[id] = (
                             downloadStateRaw: row.downloadStateRaw,

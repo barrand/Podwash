@@ -87,8 +87,11 @@ final class PersistenceMigrationTests: XCTestCase {
         let feed = try FixtureFeedLoader.loadSampleFeed()
         let feedURLA = URL(string: "https://fixture.podwash.tests/migrate-a")!
         let feedURLB = URL(string: "https://fixture.podwash.tests/migrate-b")!
-        try podcastStore.save(feed, feedURL: feedURLA)
-        try podcastStore.save(feed, feedURL: feedURLB)
+        let firstEpisode = try XCTUnwrap(feed.episodes.first)
+        try podcastStore.save(PodcastFeed(title: "Show A", artworkURL: nil, description: nil,
+                                          episodes: [firstEpisode]), feedURL: feedURLA)
+        try podcastStore.save(PodcastFeed(title: "Show B", artworkURL: nil, description: nil,
+                                          episodes: Array(feed.episodes.dropFirst())), feedURL: feedURLB)
 
         try cleaningStore.setChannelCleaning(forFeedURL: feedURLA, enabled: false)
         try cleaningStore.setChannelUnrelatedContent(forFeedURL: feedURLA, enabled: false)

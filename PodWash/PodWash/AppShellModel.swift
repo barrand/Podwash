@@ -16,6 +16,7 @@ struct QueueUndoSnapshot: Equatable {
     let previousPlayedState: Bool
     let previousPlaybackPosition: TimeInterval
     let marksPlayed: Bool
+    var historyUndo: ListeningHistoryStore.MarkUndo? = nil
 }
 
 enum PlayedEpisodeActionState: Equatable {
@@ -2007,7 +2008,7 @@ final class AppShellModel {
 
     func markPlayedWithUndo(episodeID: String) -> QueueUndoSnapshot {
         PodWashAnalytics.action("Queue.markedPlayed")
-        let snapshot = QueueUndoSnapshot(
+        var snapshot = QueueUndoSnapshot(
             episodeID: episodeID,
             previousQueueEntries: queueStore.entries(),
             previousPlayedState: resumeStore.isPlayed(episodeID),
@@ -2015,6 +2016,15 @@ final class AppShellModel {
             marksPlayed: true
         )
         try? resumeStore.setPlayed(true, for: episodeID)
+        if let source = playbackEpisodeLookup(id: episodeID) {
+            do {
+                snapshot.historyUndo = try listeningHistory.recordMarkPlayed(
+                    episode: source.episode, feedURL: source.feedURL, showTitle: source.podcastTitle, at: Date())
+                historyEntries = listeningHistory.entries()
+            } catch {
+                PlaybackDiagnostics.error("Listening history mark played could not be saved")
+            }
+        }
         try? queueStore.remove(episodeID)
         scheduleWarmForComingUp()
         refreshQueuePresentation()
@@ -2032,6 +2042,14 @@ final class AppShellModel {
     }
 
     func restoreQueueMutation(_ snapshot: QueueUndoSnapshot) {
+        if let undo = snapshot.historyUndo {
+            do {
+                try listeningHistory.undoMarkPlayed(undo)
+                historyEntries = listeningHistory.entries()
+            } catch {
+                PlaybackDiagnostics.error("Listening history undo could not be saved")
+            }
+        }
         if snapshot.marksPlayed, resumeStore.isPlayed(snapshot.episodeID) {
             try? resumeStore.setPlayed(snapshot.previousPlayedState, for: snapshot.episodeID)
         }

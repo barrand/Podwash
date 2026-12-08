@@ -17,6 +17,13 @@ struct ListeningHistoryEntry: Identifiable {
 
 @MainActor
 final class ListeningHistoryStore {
+    struct MarkUndo: Equatable {
+        let key: ListeningHistoryEntry.ID
+        let previousDate: Date?
+        let previousRunID: String?
+        let existed: Bool
+        let runID: String
+    }
     nonisolated(unsafe) private let context: NSManagedObjectContext
 
     init(context: NSManagedObjectContext) {
@@ -65,6 +72,28 @@ final class ListeningHistoryStore {
             context.rollback()
             throw error
         }
+    }
+
+    func recordMarkPlayed(episode: Episode, feedURL: URL, showTitle: String, at date: Date) throws -> MarkUndo {
+        let key = ListeningHistoryEntry.ID(feedURL: feedURL, episodeID: episode.id)
+        let existing = try find(key)
+        let runID = UUID().uuidString
+        let undo = MarkUndo(key: key, previousDate: existing?.completedAt,
+                            previousRunID: existing?.completedRunID, existed: existing != nil, runID: runID)
+        _ = try recordCompletion(episode: episode, feedURL: feedURL, showTitle: showTitle,
+                                 runID: runID, at: date, updateProgress: {})
+        return undo
+    }
+
+    func undoMarkPlayed(_ undo: MarkUndo) throws {
+        guard let row = try find(undo.key), row.completedRunID == undo.runID else { return }
+        if undo.existed {
+            row.completedAt = undo.previousDate
+            row.completedRunID = undo.previousRunID
+        } else {
+            context.delete(row)
+        }
+        try context.save()
     }
 
     func entries() -> [ListeningHistoryEntry] {

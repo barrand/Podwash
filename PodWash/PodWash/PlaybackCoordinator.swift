@@ -48,7 +48,8 @@ final class PlaybackCoordinator {
         self.overlayEngine = OverlayEngine(
             player: engine.avPlayer,
             eventRecorder: eventRecorder,
-            assetBundle: overlayAssetBundle
+            assetBundle: overlayAssetBundle,
+            silentPlaybackTime: { [weak engine] in engine?.silentPlaybackTime }
         )
 
         engine.onSeekCompleted = { [weak self] time in

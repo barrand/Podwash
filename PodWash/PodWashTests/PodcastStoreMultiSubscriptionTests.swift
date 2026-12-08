@@ -67,6 +67,23 @@ final class PodcastStoreMultiSubscriptionTests: XCTestCase {
         XCTAssertEqual(store.subscription(forFeedURL: golden.feedURL)?.episodes.count, 5)
     }
 
+    func testSubscribingToFeedWithSharedEpisodeIDPreservesOriginalPlayedEpisode() throws {
+        let persistence = harness.makeController()
+        let context = persistence.viewContext
+        let store = PodcastStore(context: context)
+        let results = try ITunesGoldenFixtures.popularResults()
+        let feed = try FixtureFeedLoader.loadSampleFeed()
+        let episode = try XCTUnwrap(feed.episodes.first)
+        try store.saveSubscription(from: results[0], feed: feed)
+        let resume = ResumePositionStore(context: context)
+        try resume.setPlayed(true, for: episode.id)
+
+        XCTAssertThrowsError(try store.saveSubscription(from: results[1], feed: feed))
+        XCTAssertFalse(store.isSubscribed(feedURL: results[1].feedURL))
+        XCTAssertEqual(store.episodeLookup(id: episode.id)?.feedURL, results[0].feedURL)
+        XCTAssertTrue(resume.isPlayed(episode.id))
+    }
+
     func testUnsubscribeRemovesOnlyRequestedSubscriptionAndReturnsItsEpisodeIDs() throws {
         let persistence = harness.makeController()
         let store = PodcastStore(context: persistence.viewContext, retaining: persistence)

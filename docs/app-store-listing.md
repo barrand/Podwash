@@ -27,6 +27,15 @@
 Promotional text can be changed without submitting a new app version. Recheck
 this statement against the final shipped cloud-consent behavior before use.
 
+## What’s New in 1.4
+
+> Find finished episodes in Library → History. Replay an episode from the
+> beginning, add it to Up Next, or open its saved transcript when available.
+> Episodes you finish or mark as played appear newest first.
+>
+> This update also improves queue responsiveness and fixes an issue that
+> could carry played status from one show to another.
+
 ## Description
 
 Skip the interruptions. PodWash identifies likely ad breaks and moves you past

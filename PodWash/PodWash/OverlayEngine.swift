@@ -18,6 +18,7 @@ final class OverlayEngine {
     /// `nonisolated(unsafe)`: released from `nonisolated deinit` without a MainActor hop.
     private nonisolated(unsafe) let eventRecorder: (any OverlayEventRecording)?
     private let assetBundle: Bundle
+    private let silentPlaybackTime: () -> TimeInterval?
 
     /// `nonisolated(unsafe)`: torn down from `deinit` as well as MainActor methods.
     private nonisolated(unsafe) var boundaryObserverToken: Any?
@@ -44,11 +45,13 @@ final class OverlayEngine {
     init(
         player: AVPlayer,
         eventRecorder: (any OverlayEventRecording)? = nil,
-        assetBundle: Bundle = .main
+        assetBundle: Bundle = .main,
+        silentPlaybackTime: @escaping () -> TimeInterval?
     ) {
         self.player = player
         self.eventRecorder = eventRecorder
         self.assetBundle = assetBundle
+        self.silentPlaybackTime = silentPlaybackTime
         timeControlObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] _, _ in
             Task { @MainActor [weak self] in
                 self?.handleEpisodeTransportChange()
@@ -89,7 +92,7 @@ final class OverlayEngine {
         armSilencePollingIfNeeded()
 
         // If already inside a mute window (e.g. apply mid-playback), start immediately.
-        let now = player.currentTime().seconds
+        let now = Self.silenceOverlayForTests ? silentPlaybackTime() ?? .nan : player.currentTime().seconds
         if let interval = containingInterval(at: now) {
             startOverlay(at: interval.start, interval: interval)
         }
@@ -173,6 +176,7 @@ final class OverlayEngine {
 
     private func armBoundaryObservers() {
         removeBoundaryObserver()
+        guard !Self.silenceOverlayForTests else { return }
 
         var times: [NSValue] = []
         for interval in muteIntervals {
@@ -219,9 +223,7 @@ final class OverlayEngine {
     }
 
     private func pollSilenceOverlayState() {
-        guard !isSeekResyncing, mode != .off else { return }
-        let t = player.currentTime().seconds
-        guard t.isFinite else { return }
+        guard !isSeekResyncing, mode != .off, let t = silentPlaybackTime() else { return }
 
         if let interval = containingInterval(at: t) {
             if !isOverlayActive {
@@ -258,7 +260,10 @@ final class OverlayEngine {
     ) {
         guard !isOverlayActive else { return }
         guard let audioPlayer else { return }
-        guard player.timeControlStatus == .playing else { return }
+        let isPlaying = Self.silenceOverlayForTests
+            ? silentPlaybackTime() != nil
+            : player.timeControlStatus == .playing
+        guard isPlaying else { return }
 
         audioPlayer.currentTime = 0
         if Self.silenceOverlayForTests {
@@ -287,7 +292,7 @@ final class OverlayEngine {
     }
 
     private func handleEpisodeTransportChange() {
-        guard mode != .off else { return }
+        guard !Self.silenceOverlayForTests, mode != .off else { return }
         guard player.timeControlStatus == .playing else {
             audioPlayer?.pause()
             return

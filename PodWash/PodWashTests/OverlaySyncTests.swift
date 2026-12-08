@@ -108,33 +108,13 @@ final class OverlaySyncTests: XCTestCase {
         engine: PlaybackEngine,
         timeout: TimeInterval = 12
     ) async {
-        let reached = expectation(description: "playhead >= \(target)")
-        reached.assertForOverFulfill = false
-        // Guard once on the main queue — do NOT removeTimeObserver inside the
-        // callback (that retained [engine] and triggered PlaybackEngine /
-        // MPNowPlayingInfoCenterUpdater deinit SIGABRT mid-wait). Match
-        // IntervalMuteSkipTests: fulfill once, remove after await / teardown.
-        var didFulfill = false
-        var token: Any?
-        token = engine.avPlayer.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.02, preferredTimescale: 600),
-            queue: .main
-        ) { time in
-            guard time.seconds >= target, !didFulfill else { return }
-            didFulfill = true
-            reached.fulfill()
+        let deadline = ContinuousClock.now + .seconds(timeout)
+        while ContinuousClock.now < deadline {
+            let time = engine.silentPlaybackTime ?? engine.avPlayer.currentTime().seconds
+            if time >= target { return }
+            try? await Task.sleep(for: .milliseconds(20))
         }
-        addTeardownBlock { [engine] in
-            if let observer = token {
-                token = nil
-                engine.avPlayer.removeTimeObserver(observer)
-            }
-        }
-        await fulfillment(of: [reached], timeout: timeout)
-        if let observer = token {
-            token = nil
-            engine.avPlayer.removeTimeObserver(observer)
-        }
+        XCTFail("Playhead did not reach \(target) seconds")
     }
 
     private func waitUntilPastLastBoundary(
@@ -152,7 +132,8 @@ final class OverlaySyncTests: XCTestCase {
         OverlayEngine(
             player: engine.avPlayer,
             eventRecorder: recorder,
-            assetBundle: testAssetBundle()
+            assetBundle: testAssetBundle(),
+            silentPlaybackTime: { [weak engine] in engine?.silentPlaybackTime }
         )
     }
 

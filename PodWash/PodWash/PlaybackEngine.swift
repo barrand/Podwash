@@ -144,6 +144,11 @@ final class PlaybackEngine: PlaybackPausing, PlaybackTransporting, AudioSessionE
         wantsPlayback
     }
 
+    /// The advancing playhead used when host audio is silenced in tests.
+    var silentPlaybackTime: TimeInterval? {
+        silenceWallClockTime()
+    }
+
     /// Accessibility value for the speed control (`"0.75"` … `"3.0"`).
     var rateAccessibilityValue: String {
         Self.accessibilityValue(for: selectedRate)

@@ -4,6 +4,25 @@ import XCTest
 
 @MainActor
 final class ListeningHistoryStoreTests: XCTestCase {
+    func testMarkPlayedSortsByDateAndUndoRestoresHistory() throws {
+        let controller = PersistenceController.inMemory()
+        let history = ListeningHistoryStore(context: controller.viewContext)
+        let episodes = try FixtureFeedLoader.loadSampleFeed().episodes
+        let first = try XCTUnwrap(episodes.first)
+        let second = try XCTUnwrap(episodes.dropFirst().first)
+        let feed = try XCTUnwrap(URL(string: "https://history.example.test/feed"))
+        _ = try history.recordCompletion(episode: first, feedURL: feed, showTitle: "Show",
+                                         runID: "completion", at: Date(timeIntervalSince1970: 100)) {}
+        let undo = try history.recordMarkPlayed(episode: second, feedURL: feed, showTitle: "Show",
+                                                at: Date(timeIntervalSince1970: 200))
+        XCTAssertEqual(history.entries().map(\.episode.id), [second.id, first.id])
+        try history.undoMarkPlayed(undo)
+        XCTAssertEqual(history.entries().map(\.episode.id), [first.id])
+        let prior = try history.recordMarkPlayed(episode: first, feedURL: feed, showTitle: "Show",
+                                                 at: Date(timeIntervalSince1970: 300))
+        try history.undoMarkPlayed(prior)
+        XCTAssertEqual(history.entries().first?.completedAt, Date(timeIntervalSince1970: 100))
+    }
     func testMigratesShippingSQLiteStoreAndImportsPlayedEpisodesOnce() throws {
         let models = try XCTUnwrap(Bundle(for: AppShellModel.self).url(forResource: "PodWash", withExtension: "momd"))
         let version = models.appendingPathComponent("PodWash.mom")
