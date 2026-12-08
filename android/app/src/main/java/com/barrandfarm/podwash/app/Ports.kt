@@ -47,6 +47,9 @@ interface PlaybackPort {
     fun setSpeed(speed: Float)
     fun setSleepTimer(request: SleepTimerRequest)
     fun stop()
+
+    /** Plays the last automatic skip and stops skipping it for this episode. */
+    fun replayLastSkip() {}
 }
 
 /** Subscription changes and refresh (`:data`'s `FeedRepository`). Reads go through `:core` ports. */

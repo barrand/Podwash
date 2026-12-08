@@ -1,6 +1,7 @@
 package com.barrandfarm.podwash.app
 
 import com.barrandfarm.podwash.analysis.work.AnalysisStatus
+import com.barrandfarm.podwash.core.adspans.ContentSegment
 import com.barrandfarm.podwash.core.cleaning.CensorAction
 import com.barrandfarm.podwash.core.cleaning.IntervalSource
 import com.barrandfarm.podwash.core.history.HistoryGrouping
@@ -18,6 +19,8 @@ import com.barrandfarm.podwash.core.queue.QueueAdvancer
 import com.barrandfarm.podwash.core.repository.ListeningStores
 import com.barrandfarm.podwash.data.settings.AppSettings
 import com.barrandfarm.podwash.data.settings.SettingsRepository
+import com.barrandfarm.podwash.playback.PlaybackState
+import com.barrandfarm.podwash.playback.schedule.CensorSpan
 import com.barrandfarm.podwash.playback.timer.SleepTimerRequest
 import com.barrandfarm.podwash.playback.timer.SleepTimerState
 import com.barrandfarm.podwash.ui.data.ActivityItem
@@ -79,7 +82,8 @@ import kotlinx.coroutines.launch
 class StoresLibrarySource(
     private val stores: ListeningStores,
     private val catalog: StateFlow<CatalogSnapshot>,
-    private val feeds: FeedOps
+    private val feeds: FeedOps,
+    private val cloud: CloudAds = NoCloudAds
 ) : LibrarySource {
     private val failedFeeds = MutableStateFlow<Set<String>>(emptySet())
 
@@ -129,7 +133,10 @@ class StoresLibrarySource(
     }
 
     override suspend fun unsubscribe(feedUrl: String) {
+        // Feed removed: its cached ad spans and queued ad checks go too.
+        val keys = catalog.value.episodes.keys.filter { it.feedUrl == feedUrl }
         feeds.unsubscribe(feedUrl)
+        keys.forEach { orNull { cloud.invalidate(it) } }
         failedFeeds.update { it - feedUrl }
     }
 }
@@ -139,14 +146,21 @@ class StoresEpisodeActions(
     private val preparation: PreparationCoordinator,
     private val playback: PlaybackCoordinator,
     private val markPlayed: MarkPlayedAction,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    /** First-use cloud disclosure before an explicit download; null never asks. */
+    private val consentGate: CloudConsentGate? = null
 ) : EpisodeActions {
     /** Mark-as-Played receipts for the shell's 5-second Undo. */
     private val receipts = ConcurrentHashMap<EpisodeKey, MarkPlayedReceipt>()
 
-    override fun download(key: UiKey) = launch { preparation.requestExplicit(key.toCore()) }
+    override fun download(key: UiKey) = launch { explicit(key.toCore()) }
 
-    override fun prepare(key: UiKey) = launch { preparation.requestExplicit(key.toCore()) }
+    override fun prepare(key: UiKey) = launch { explicit(key.toCore()) }
+
+    private suspend fun explicit(key: EpisodeKey) {
+        val gate = consentGate
+        if (gate == null) preparation.requestExplicit(key) else gate.run { preparation.requestExplicit(key) }
+    }
 
     override fun retry(key: UiKey) = launch { preparation.retry(key.toCore()) }
 
@@ -329,7 +343,8 @@ class CoordinatedPlayerSource(
                     }
                         .map { TimeSpan(it.start, it.end) },
                     hasTranscript = preparation == PreparationState.Ready || status is AnalysisStatus.Completed,
-                    upNextCount = snap.queued.count { it != key }
+                    upNextCount = snap.queued.count { it != key },
+                    skippedAdSeconds = loaded?.let { skippedAdSeconds(state) }
                 )
             }
         }
@@ -369,8 +384,25 @@ class CoordinatedPlayerSource(
         scope.launch { playback.next() }
     }
 
+    /** The player's own skip override (`:playback` `SkipEnforcer`, the `SkipOverrides` rules). */
+    override fun replaySkippedAd() = player.replayLastSkip()
+
     private companion object {
         const val JUMP_SECONDS = 15.0
+
+        /** How long after an ad skip the replay offer stays (iOS banner until the segment passes). */
+        const val REPLAY_OFFER_SECONDS = 15.0
+
+        /** Seconds of ad in the last automatic skip, while the playhead is still near where it landed. */
+        fun skippedAdSeconds(state: PlaybackState): Double? {
+            val jump = state.lastSkip ?: return null
+            val ads = jump.spans.filter { it.source == CensorSpan.SOURCE_UNRELATED_CONTENT }
+            if (ads.isEmpty()) return null
+            val landed = jump.toUs / 1_000_000.0
+            val position = state.positionMs / 1000.0
+            if (position < landed - 1.0 || position > landed + REPLAY_OFFER_SECONDS) return null
+            return ads.sumOf { it.durationUs } / 1_000_000.0
+        }
     }
 }
 
@@ -380,23 +412,34 @@ fun SleepTimerState.toUi(): SleepTimer = when (this) {
     is SleepTimerState.Counting -> SleepTimer.Minutes((durationMs / 60_000).toInt(), (remainingMs / 1000).toInt())
 }
 
-class AnalysisTranscriptSource(private val analysis: AnalysisGateway, private val settings: Flow<AppSettings>) :
-    TranscriptSource {
+/**
+ * The committed transcript with muted words and skipped ads marked. Ads come from cloud ad
+ * detection under the listener's skip preset, like the player's yellow bands; a muted word
+ * inside an ad stays marked muted (iOS: red over yellow).
+ */
+class AnalysisTranscriptSource(
+    private val analysis: AnalysisGateway,
+    private val settings: Flow<AppSettings>,
+    private val adSegments: (EpisodeKey) -> Flow<List<ContentSegment>> = { flowOf(emptyList()) }
+) : TranscriptSource {
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun transcript(key: UiKey): Flow<TranscriptContent> {
         val core = key.toCore()
-        return combine(analysis.observe(core), settings) { _, s -> s }
-            .mapLatest { s ->
+        return combine(analysis.observe(core), settings, adSegments(core)) { _, s, ads ->
+            s to ads
+        }
+            .mapLatest { (s, ads) ->
                 val committed = analysis.result(core) ?: return@mapLatest TranscriptContent.Unavailable
-                val intervals = playbackIntervals(committed.intervals, s, PlaybackMode.CLEANED)
+                val intervals = playbackIntervals(withAds(committed.intervals, ads, s), s, PlaybackMode.CLEANED)
                 TranscriptContent.Ready(
                     committed.words.map { word ->
-                        val hit = intervals.firstOrNull { it.overlaps(word.start, word.end) }
+                        val hits = intervals.filter { it.overlaps(word.start, word.end) }
                         val kind = when {
-                            hit == null -> WordKind.Spoken
-                            hit.source == IntervalSource.UNRELATED_CONTENT &&
-                                hit.action == CensorAction.SKIP -> WordKind.SkippedAd
-                            hit.source == IntervalSource.PROFANITY -> WordKind.Muted
+                            hits.any { it.source == IntervalSource.PROFANITY } -> WordKind.Muted
+                            hits.any {
+                                it.source == IntervalSource.UNRELATED_CONTENT && it.action == CensorAction.SKIP
+                            } ->
+                                WordKind.SkippedAd
                             else -> WordKind.Spoken
                         }
                         TranscriptWord(word.word, word.start, word.end, kind)
@@ -408,14 +451,22 @@ class AnalysisTranscriptSource(private val analysis: AnalysisGateway, private va
     }
 }
 
+/**
+ * Settings over `:data`'s repository. Cloud ad detection consent is read and written only
+ * through [CloudAds] (`CloudAdDetection`'s consent store); the `:data` cloud flags are unused.
+ */
 class RepositorySettingsSource(
     private val settingsRepository: SettingsRepository,
     private val buildId: String,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val cloud: CloudAds = NoCloudAds,
+    private val consentGate: CloudConsentGate? = null
 ) : SettingsSource {
-    override val settings: StateFlow<SettingsState> = settingsRepository.settings
-        .map { it.toUi(buildId) }
-        .stateIn(scope, SharingStarted.Eagerly, AppSettings().toUi(buildId))
+    override val settings: StateFlow<SettingsState> =
+        combine(settingsRepository.settings, cloud.consent) { s, consent -> s.toUi(buildId, consent.canUpload) }
+            .stateIn(scope, SharingStarted.Eagerly, AppSettings().toUi(buildId))
+
+    override val cloudConsentPrompt: StateFlow<Boolean> = consentGate?.prompt ?: MutableStateFlow(false)
 
     override fun setCategoryEnabled(id: String, enabled: Boolean) = update {
         it.copy(enabledWordCategories = if (enabled) it.enabledWordCategories + id else it.enabledWordCategories - id)
@@ -441,11 +492,23 @@ class RepositorySettingsSource(
 
     override fun setAdPreset(preset: AdRemovalPreset) = update { it.copy(skipPreset = preset.toData()) }
 
-    override fun setCloudAdDetection(enabled: Boolean) = update {
-        if (enabled) {
-            it.copy(cloudProcessingEnabled = true, cloudConsentPrompted = true, cloudConsentGranted = true)
-        } else {
-            it.copy(cloudProcessingEnabled = false, cloudConsentGranted = false)
+    /** Accept turns Skip Ads on too (iOS `enableCloudAdDetection`); withdraw cancels in-flight checks. */
+    override fun setCloudAdDetection(enabled: Boolean) {
+        scope.launch {
+            if (enabled) {
+                cloud.accept()
+                settingsRepository.update { it.copy(unrelatedContentEnabled = true) }
+            } else {
+                cloud.withdraw()
+            }
+            consentGate?.answered()
+        }
+    }
+
+    override fun declineCloudAdDetection() {
+        scope.launch {
+            cloud.decline()
+            consentGate?.answered()
         }
     }
 

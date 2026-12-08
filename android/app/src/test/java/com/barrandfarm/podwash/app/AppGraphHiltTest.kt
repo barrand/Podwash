@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.barrandfarm.podwash.analysis.work.EpisodeAnalysisWorker
+import com.barrandfarm.podwash.cloud.AdDetectionWorker
+import com.barrandfarm.podwash.cloud.CloudAdDetection
 import com.barrandfarm.podwash.data.PodWashData
 import com.barrandfarm.podwash.data.download.EpisodeDownloadWorker
 import com.barrandfarm.podwash.data.feed.FeedRefreshWorker
@@ -18,9 +21,11 @@ import java.io.File
 import javax.inject.Inject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +46,12 @@ class AppGraphHiltTest {
     @Inject lateinit var sources: UiSources
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    /** The graph creates cloud ad detection, which schedules through WorkManager. */
+    @Before
+    fun initWorkManager() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    }
 
     @After
     fun clearFixture() {
@@ -64,6 +75,19 @@ class AppGraphHiltTest {
         assertTrue(build(FeedRefreshWorker::class.java) is FeedRefreshWorker)
         assertTrue(build(EpisodeDownloadWorker::class.java) is EpisodeDownloadWorker)
         assertTrue(build(EpisodeAnalysisWorker::class.java) is EpisodeAnalysisWorker)
+    }
+
+    @Test
+    fun cloudAdDetectionIsWiredAndItsWorkerCanBeCreated() {
+        hilt.inject()
+        assertTrue(graph.cloud is FacadeCloudAds)
+        // Without google-services.json nothing can be sent, so no disclosure is offered.
+        assertEquals(com.barrandfarm.podwash.BuildConfig.FIREBASE_CONFIGURED, graph.cloud.available)
+        assertNotNull(CloudAdDetection.installedEngine)
+        val worker = TestListenableWorkerBuilder.from(context, AdDetectionWorker::class.java)
+            .setWorkerFactory(WorkerFactories.delegating(data))
+            .build()
+        assertTrue(worker is AdDetectionWorker)
     }
 
     @Test
