@@ -176,7 +176,8 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         )
         val notification = Notification.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Preparing episode")
+            .setContentTitle("Cleaning episode")
+            .apply { inputData.getString(KEY_TITLE)?.let(::setContentText) }
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .apply { if (percent == null) setProgress(0, 0, true) else setProgress(100, percent, false) }
@@ -257,6 +258,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
     companion object {
         const val KEY_EPISODE_ID = "episode_id"
         const val KEY_AUDIO_PATH = "audio_path"
+        const val KEY_TITLE = "title"
 
         /** Legacy: work enqueued before the word list moved to `words.json`. */
         const val KEY_WORDS = "words"
@@ -293,7 +295,13 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
          * input data is limited to 10 KB, which a large custom profile exceeds. A run that is only
          * queued picks up the latest list. Writes a small file; call it off the main thread.
          */
-        fun enqueue(context: Context, episodeId: String, audio: File, words: Set<String>): Operation {
+        fun enqueue(
+            context: Context,
+            episodeId: String,
+            audio: File,
+            words: Set<String>,
+            title: String? = null
+        ): Operation {
             val store = AnalysisArtifactStore(File(context.filesDir, STORE_DIRECTORY))
             val json = kotlinx.serialization.json.buildJsonArray {
                 words.sorted().forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) }
@@ -306,7 +314,9 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                 .setInputData(
                     workDataOf(
                         KEY_EPISODE_ID to episodeId,
-                        KEY_AUDIO_PATH to audio.absolutePath
+                        KEY_AUDIO_PATH to audio.absolutePath,
+                        // Shown in the notification; truncated well under the 10 KB input limit.
+                        KEY_TITLE to title?.take(200)
                     )
                 )
                 .setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build())

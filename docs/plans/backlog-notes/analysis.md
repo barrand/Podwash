@@ -40,5 +40,5 @@ commit. Measurements are in the
   `decode_bench` extra). Enable packing only if the checksums match.
 - Kill during recognition, with deterministic chunks: the word count should
   equal an uninterrupted run's within Vosk's ±5-word run-to-run spread.
-- Notification text and progress while running; it currently says
-  "Preparing episode" with no episode title.
+- Notification text and progress while running: "Cleaning episode" with the
+  episode title passed to `enqueue`.

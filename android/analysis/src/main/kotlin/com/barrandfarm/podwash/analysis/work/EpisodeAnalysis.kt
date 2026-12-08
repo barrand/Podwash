@@ -43,8 +43,8 @@ object EpisodeAnalysis {
     fun analysisId(key: EpisodeKey): String = key.feedUrl + "\n" + key.episodeId
 
     /** Writes a small file; call it off the main thread. */
-    fun enqueue(context: Context, key: EpisodeKey, audio: File, words: Set<String>) {
-        EpisodeAnalysisWorker.enqueue(context, analysisId(key), audio, words)
+    fun enqueue(context: Context, key: EpisodeKey, audio: File, words: Set<String>, title: String? = null) {
+        EpisodeAnalysisWorker.enqueue(context, analysisId(key), audio, words, title)
     }
 
     suspend fun cancel(context: Context, key: EpisodeKey) = EpisodeAnalysisWorker.cancel(context, analysisId(key))
