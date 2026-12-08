@@ -95,7 +95,11 @@ class PodcastPcmDecoder(
             try {
                 codec.configure(trackFormat, null, null, 0)
                 codec.start()
-                val pack = if (mime == MediaFormat.MIMETYPE_AUDIO_MPEG) mp3FramesPerInput.coerceAtLeast(1) else 1
+                val pack = if (mime == MediaFormat.MIMETYPE_AUDIO_MPEG && !packingDisabled) {
+                    mp3FramesPerInput.coerceAtLeast(1)
+                } else {
+                    1
+                }
                 val session = Session(trackFormat, sink, isCancelled, pack)
                 session.run(extractor, codec)
                 return DecodeResult(
@@ -131,6 +135,8 @@ class PodcastPcmDecoder(
         var formatChanges = 0
         var resampleNanos = 0L
         var trimmedFrames = 0L
+        private var fedFrames = 0L
+        private var packingChecked = framesPerInput == 1
         private var primingFrames = trackFormat.encoderDelay()
 
         private var resampler: StreamingResampler? = null
@@ -169,6 +175,7 @@ class PodcastPcmDecoder(
                     } finally {
                         codec.releaseOutputBuffer(index, false)
                     }
+                    if (!packingChecked && fedFrames >= PACKING_CHECK_FRAMES) checkPacking()
                     if (eos) {
                         resampler?.let(::finishResampler)
                         return
@@ -203,6 +210,7 @@ class PodcastPcmDecoder(
                 extractor.advance()
             }
             codec.queueInputBuffer(index, 0, total, time, 0)
+            fedFrames += frames
             return false
         }
 
@@ -257,6 +265,23 @@ class PodcastPcmDecoder(
             resampleNanos += System.nanoTime() - start
         }
 
+        /**
+         * A codec that decodes only the first frame of a packed buffer would drop most of the audio.
+         * After [PACKING_CHECK_FRAMES] compressed frames (about 10 s), the decoded PCM must cover at
+         * least the smallest MP3 frame (576 samples) for each frame fed, allowing for frames still in
+         * the codec. Runs before the analysis's first 30 s checkpoint, so nothing wrong is persisted.
+         */
+        private fun checkPacking() {
+            packingChecked = true
+            val inFlight = PACKING_IN_FLIGHT_BUFFERS.toLong() * framesPerInput
+            if (inputFrames < (fedFrames - inFlight) * MIN_MP3_FRAME_SAMPLES) {
+                packingDisabled = true
+                throw PackedInputUnsupportedException(
+                    "Decoded $inputFrames frames from $fedFrames packed MP3 frames; packing disabled"
+                )
+            }
+        }
+
         /** Frames to drop from the front of a buffer of [frames] while encoder delay remains. */
         private fun skipPriming(frames: Int): Int {
             if (primingFrames <= 0) return 0
@@ -282,6 +307,15 @@ class PodcastPcmDecoder(
 }
 
 private const val MAX_MP3_FRAME_BYTES = 2_881
+private const val MIN_MP3_FRAME_SAMPLES = 576
+private const val PACKING_CHECK_FRAMES = 400L
+private const val PACKING_IN_FLIGHT_BUFFERS = 20
+
+/** Set for the rest of the process once a codec fails the packing check. */
+@Volatile private var packingDisabled = false
+
+/** The codec does not decode packed MP3 input. Retrying decodes one frame per buffer. */
+class PackedInputUnsupportedException(message: String) : java.io.IOException(message)
 
 /** Measured on the OnePlus 9 (Android 14, platform software MP3 decoder); see [PodcastPcmDecoder]. */
 const val DEFAULT_MP3_FRAMES_PER_INPUT = 8
