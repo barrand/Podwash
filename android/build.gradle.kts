@@ -24,6 +24,11 @@ subprojects {
         plugins.withId(id) { unitTests.configure { dependsOn("${module.path}:testDebugUnitTest") } }
     }
     plugins.withId("org.jetbrains.kotlin.jvm") { unitTests.configure { dependsOn("${module.path}:test") } }
+    // verify-android.sh passes a fresh run id so every test task executes and
+    // writes reports for that run; compilation stays cached.
+    tasks.withType<Test>().configureEach {
+        findProperty("podwash.verifyRunId")?.let { inputs.property("podwash.verifyRunId", it) }
+    }
 }
 
 // ---------------------------------------------------------------------------
