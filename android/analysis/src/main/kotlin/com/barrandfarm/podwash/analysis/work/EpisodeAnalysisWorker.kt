@@ -242,7 +242,8 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                 put("decode_ms", decodeNanos / 1e6)
                 put("resample_ms", resampleNanos / 1e6)
                 // Decoding overlaps recognition when streaming, so the two do not sum to elapsed_ms.
-                put("decode_streamed", streaming != null)
+                // False when a committed transcript was reused and nothing was decoded.
+                put("decode_streamed", streaming != null && decodeNanos > 0)
                 put("trimmed_priming_frames", trimmedPrimingFrames)
                 // Non-zero when this attempt resumed recognition from an earlier attempt's checkpoint.
                 put("checkpoint_bytes_at_start", checkpointBytesAtStart)

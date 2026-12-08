@@ -123,12 +123,12 @@ Ran with the real NPR *Up First* feed over Wi-Fi, on USB power.
      word was added as part of the phrase "memphis trump".
   6. Each custom-word edit commits a new analysis generation (`gen-4` after
      three edits). That's harmless, but it is several rewrites in a row.
-  7. `last-run.json` reports `decode_streamed: true` for an intervals-only
+  7. (Fixed.) `last-run.json` reported `decode_streamed: true` for an intervals-only
      re-preparation that decoded nothing.
   8. `trimmed_priming_frames` is 0 for NPR's MP3s. Either the files declare
      no encoder delay or the extractor doesn't report it. The mute-alignment
      listening check still applies.
-  9. An empty `decoded/` folder is left in each job directory after commit.
+  9. (Fixed.) An empty `decoded/` folder was left in each job directory after commit.
 
 Original checklist:
 

@@ -133,6 +133,8 @@ class DecodedAudioCache(
         File(directory, PARTIAL).delete()
         stamp.delete()
         wav.delete()
+        // Leave no empty directory behind once the decode is gone (it is recreated on demand).
+        directory.delete()
     }
 
     private fun isPlainWav(file: File): Boolean = try {
