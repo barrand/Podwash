@@ -1,0 +1,89 @@
+package com.barrandfarm.podwash.app
+
+import android.app.PendingIntent
+import com.barrandfarm.podwash.core.history.MarkPlayedAction
+import com.barrandfarm.podwash.core.queue.QueueAdvancer
+import com.barrandfarm.podwash.core.repository.ListeningStores
+import com.barrandfarm.podwash.data.download.DownloadRepository
+import com.barrandfarm.podwash.data.settings.SettingsRepository
+import com.barrandfarm.podwash.playback.PlaybackDependencies
+import com.barrandfarm.podwash.ui.data.UiSources
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+/**
+ * The app's object graph above the modules, as plain Kotlin so JVM tests build it with fakes.
+ * Hilt (`di.AppModule`) creates one per process from the production ports.
+ */
+class AppGraph(
+    val stores: ListeningStores,
+    val feeds: FeedOps,
+    val directory: Catalog,
+    val downloads: DownloadRepository,
+    val settings: SettingsRepository,
+    val analysis: AnalysisGateway,
+    val player: PlaybackPort,
+    val network: NetworkMonitor,
+    val scope: CoroutineScope,
+    val buildId: String
+) {
+    val advancer = QueueAdvancer(stores)
+    val markPlayed = MarkPlayedAction(stores)
+    val overrides = PlaybackOverrides()
+
+    val playback = PlaybackCoordinator(stores, advancer, player, overrides, scope)
+    val preparation = PreparationCoordinator(
+        stores,
+        advancer,
+        downloads,
+        settings,
+        analysis,
+        network,
+        scope,
+        onPreparationChanged = { playback.resumePending() }
+    )
+
+    val catalog: StateFlow<CatalogSnapshot> = EpisodeRows.snapshots(stores, preparation.windowOwned)
+        .stateIn(scope, SharingStarted.Eagerly, CatalogSnapshot.EMPTY)
+
+    val censorSpans = AnalysisCensorSpans(analysis, settings.settings, overrides)
+    val library = StoresPlaybackLibrary(stores, downloads)
+    val positions = StatesPositionStore(stores, scope)
+
+    val actions = StoresEpisodeActions(stores, preparation, playback, markPlayed, scope)
+
+    val ui = UiSources(
+        library = StoresLibrarySource(stores, catalog, feeds),
+        actions = actions,
+        discover = CatalogDiscoverSource(catalog, directory, feeds),
+        queue = StoresQueueSource(stores, catalog, advancer, scope),
+        player = CoordinatedPlayerSource(stores, catalog, player, playback, censorSpans, analysis, scope),
+        transcripts = AnalysisTranscriptSource(analysis, settings.settings),
+        settings = RepositorySettingsSource(settings, buildId, scope),
+        history = StoresHistorySource(stores, catalog),
+        activity = StoresActivitySource(catalog, preparation, actions)
+    )
+
+    fun playbackDependencies(sessionActivity: PendingIntent?) = PlaybackDependencies(
+        library = library,
+        censorSpans = censorSpans,
+        positions = positions,
+        overlayMode = settings.settings.map { it.overlayMode() }.distinctUntilChanged(),
+        sessionActivity = sessionActivity
+    )
+
+    /**
+     * Launch work: drop download records whose file vanished and resume transfers, restore the
+     * session paused, then start the preparation and playback observers.
+     */
+    suspend fun onLaunch() {
+        downloads.reconcile()
+        playback.restoreSession()
+        playback.start()
+        preparation.start()
+    }
+}
