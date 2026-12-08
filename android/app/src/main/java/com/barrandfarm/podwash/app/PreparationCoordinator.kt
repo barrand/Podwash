@@ -1,6 +1,7 @@
 package com.barrandfarm.podwash.app
 
 import com.barrandfarm.podwash.analysis.work.AnalysisStatus
+import com.barrandfarm.podwash.core.adspans.EpisodeMetadata
 import com.barrandfarm.podwash.core.model.DownloadState
 import com.barrandfarm.podwash.core.model.EpisodeKey
 import com.barrandfarm.podwash.core.model.EpisodeState
@@ -50,6 +51,11 @@ import kotlinx.coroutines.sync.withLock
  * - A changed word list re-runs analysis of prepared downloads; the committed transcript is
  *   reused, so only intervals are rebuilt.
  *
+ * - After local analysis commits, the timed transcript goes to cloud ad detection ([CloudAds])
+ *   when Skip Ads is on and the listener consented. The check's status is mirrored as
+ *   `CheckingAds` → `Ready`, `AdCheckDelayed` or `NeedsAttention(Cloud)`. Without consent or
+ *   Firebase the episode is Ready as soon as local cleaning is, exactly as without the cloud.
+ *
  * Failed automatic downloads are not retried here: only a listener Retry restarts them.
  */
 class PreparationCoordinator(
@@ -61,10 +67,12 @@ class PreparationCoordinator(
     private val network: NetworkMonitor,
     private val scope: CoroutineScope,
     /** Called after preparation state changed, to re-check a held queue handoff. */
-    private val onPreparationChanged: suspend () -> Unit = {}
+    private val onPreparationChanged: suspend () -> Unit = {},
+    private val cloud: CloudAds = NoCloudAds
 ) {
     private val lock = Mutex()
     private val watching = java.util.concurrent.ConcurrentHashMap<EpisodeKey, Job>()
+    private val adWatching = java.util.concurrent.ConcurrentHashMap<EpisodeKey, Job>()
     private val mutablePlan = MutableStateFlow(PreparationPlan(emptyList()))
     private val mutableProgress = MutableStateFlow<Map<EpisodeKey, Int?>>(emptyMap())
 
@@ -88,6 +96,9 @@ class PreparationCoordinator(
             for ((key, state) in stores.states.observeStates().first()) {
                 if (state.preparation == PreparationState.Queued || state.preparation == PreparationState.Preparing) {
                     watch(key)
+                } else if (state.preparation.isAdCheck) {
+                    // The request is idempotent: it keeps the queued job or returns the cached result.
+                    lock.withLock { runAdCheck(key) }
                 }
             }
             combine(
@@ -105,6 +116,14 @@ class PreparationCoordinator(
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { reanalyzePrepared() }
+        }
+        scope.launch {
+            combine(cloud.consent.map { it.canUpload }, settings.settings.map { it.unrelatedContentEnabled }) { a, b ->
+                a && b
+            }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { enabled -> if (enabled) checkAdsForPlanned() }
         }
     }
 
@@ -152,6 +171,14 @@ class PreparationCoordinator(
     /** Listener Retry of a terminal failure. */
     suspend fun retry(key: EpisodeKey) {
         val state = stores.states.state(key)
+        val prep = state.preparation
+        if (prep is PreparationState.NeedsAttention && prep.reason is PreparationFailureReason.Cloud &&
+            state.download == DownloadState.Downloaded
+        ) {
+            // Local cleaning is done; only the ad check runs again.
+            lock.withLock { runAdCheck(key) }
+            return
+        }
         val retried = PreparationRecoveryPolicy.retry(state)
         if (retried != null) {
             stores.states.update(key) { PreparationRecoveryPolicy.retry(it) ?: it }
@@ -169,6 +196,14 @@ class PreparationCoordinator(
         if (state.preparation == PreparationState.Queued || state.preparation == PreparationState.Preparing) {
             analysis.cancel(key)
             stopWatching(key)
+        }
+        if (state.preparation.isAdCheck) {
+            // Local cleaning is complete; stop the ad check and play without ad skipping.
+            stopWatching(key)
+            orNull { cloud.invalidate(key) }
+            stores.states.update(key) {
+                if (it.preparation.isAdCheck) it.copy(preparation = PreparationState.Ready) else it
+            }
         }
         stores.states.update(key) {
             it.copy(
@@ -200,6 +235,7 @@ class PreparationCoordinator(
         }
         downloads.remove(key)
         analysis.delete(key)
+        orNull { cloud.invalidate(key) }
     }
 
     private suspend fun startDownload(key: EpisodeKey, origin: PreparationOrigin, s: AppSettings) {
@@ -251,6 +287,7 @@ class PreparationCoordinator(
 
     private fun stopWatching(key: EpisodeKey) {
         watching.remove(key)?.cancel()
+        adWatching.remove(key)?.cancel()
         mutableProgress.update { it - key }
     }
 
@@ -262,7 +299,7 @@ class PreparationCoordinator(
                 mutableProgress.update { it + (key to status.percent) }
                 PreparationState.Preparing
             }
-            is AnalysisStatus.Completed -> PreparationState.Ready
+            is AnalysisStatus.Completed -> checkAds(key)
             is AnalysisStatus.Failed -> PreparationState.NeedsAttention(PreparationFailureReason.LocalPreparationFailed)
             AnalysisStatus.Cancelled -> PreparationState.NotRequested
         }
@@ -271,5 +308,83 @@ class PreparationCoordinator(
         if (stores.states.state(key).preparation != preparation) {
             stores.states.update(key) { it.copy(preparation = preparation) }
         }
+        if (preparation.isAdCheck) watchAds(key)
     }
+
+    /** Runs (or re-attaches to) the ad check of an episode whose local cleaning is done. */
+    private suspend fun runAdCheck(key: EpisodeKey) {
+        val preparation = checkAds(key)
+        stores.states.update(key) { it.copy(preparation = preparation) }
+        if (preparation.isAdCheck) watchAds(key)
+    }
+
+    /** Local analysis committed: submit the transcript when allowed; the state to show meanwhile. */
+    private suspend fun checkAds(key: EpisodeKey): PreparationState {
+        val words = adCheckTranscript(key) ?: return PreparationState.Ready
+        // The cloud's own files failing must never cost the listener local cleaning.
+        return orNull { cloud.request(key, words, metadata(key)) }?.toPreparation() ?: PreparationState.Ready
+    }
+
+    /** The committed transcript when Skip Ads is on and cloud upload is allowed, else null. */
+    private suspend fun adCheckTranscript(key: EpisodeKey): List<com.barrandfarm.podwash.core.TimedWord>? {
+        if (!cloud.available || !settings.current().unrelatedContentEnabled) return null
+        if (!cloud.currentConsent().canUpload) return null
+        return analysis.result(key)?.words
+    }
+
+    private suspend fun metadata(key: EpisodeKey): EpisodeMetadata {
+        val podcast = stores.podcasts.podcast(key.feedUrl)
+        val episode = stores.podcasts.episode(key)
+        return EpisodeMetadata(
+            showTitle = podcast?.title.orEmpty(),
+            showDescription = podcast?.description.orEmpty(),
+            episodeTitle = episode?.title.orEmpty(),
+            episodeDescription = episode?.showNotes.orEmpty()
+        )
+    }
+
+    /** Mirrors the ad check until it settles; a newer analysis or removal wins over it. */
+    private fun watchAds(key: EpisodeKey) {
+        if (adWatching[key]?.isActive == true) return
+        adWatching[key] = scope.launch {
+            cloud.status(key)
+                .transformWhile { status ->
+                    emit(status)
+                    status.isInFlight
+                }
+                .collect { status ->
+                    val next = status.toPreparation()
+                    stores.states.update(key) {
+                        if (it.preparation.isAdCheck && it.preparation != next) it.copy(preparation = next) else it
+                    }
+                }
+            adWatching.remove(key)
+        }
+    }
+
+    /**
+     * Consent was granted or Skip Ads turned on: check the planned episodes that are already
+     * prepared. Their readiness is not held back; ad bands appear when results arrive.
+     */
+    private suspend fun checkAdsForPlanned() {
+        val keys = (plan.value.requests.map { it.key } + listOfNotNull(stores.session.session()?.key)).distinct()
+        for (key in keys) {
+            val state = stores.states.state(key)
+            if (state.download != DownloadState.Downloaded || state.preparation != PreparationState.Ready) continue
+            val words = adCheckTranscript(key) ?: continue
+            orNull { cloud.request(key, words, metadata(key)) }
+        }
+    }
+}
+
+private val PreparationState.isAdCheck: Boolean
+    get() = this == PreparationState.CheckingAds || this is PreparationState.AdCheckDelayed
+
+/** Runs a cloud call; an I/O or state failure in `:cloud` gives null instead of failing the caller. */
+internal suspend fun <T> orNull(block: suspend () -> T): T? = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
 }

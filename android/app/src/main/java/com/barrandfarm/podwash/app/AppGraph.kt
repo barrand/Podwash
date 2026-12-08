@@ -29,7 +29,9 @@ class AppGraph(
     val player: PlaybackPort,
     val network: NetworkMonitor,
     val scope: CoroutineScope,
-    val buildId: String
+    val buildId: String,
+    /** Optional cloud ad detection; [NoCloudAds] leaves playback and cleaning exactly as without it. */
+    val cloud: CloudAds = NoCloudAds
 ) {
     val advancer = QueueAdvancer(stores)
     val markPlayed = MarkPlayedAction(stores)
@@ -44,26 +46,28 @@ class AppGraph(
         analysis,
         network,
         scope,
-        onPreparationChanged = { playback.resumePending() }
+        onPreparationChanged = { playback.resumePending() },
+        cloud = cloud
     )
 
     val catalog: StateFlow<CatalogSnapshot> = EpisodeRows.snapshots(stores, preparation.windowOwned)
         .stateIn(scope, SharingStarted.Eagerly, CatalogSnapshot.EMPTY)
 
-    val censorSpans = AnalysisCensorSpans(analysis, settings.settings, overrides)
+    val censorSpans = AnalysisCensorSpans(analysis, settings.settings, overrides) { cloud.segments(it) }
+    val consentGate = CloudConsentGate(cloud)
     val library = StoresPlaybackLibrary(stores, downloads)
     val positions = StatesPositionStore(stores, scope)
 
-    val actions = StoresEpisodeActions(stores, preparation, playback, markPlayed, scope)
+    val actions = StoresEpisodeActions(stores, preparation, playback, markPlayed, scope, consentGate)
 
     val ui = UiSources(
-        library = StoresLibrarySource(stores, catalog, feeds),
+        library = StoresLibrarySource(stores, catalog, feeds, cloud),
         actions = actions,
         discover = CatalogDiscoverSource(catalog, directory, feeds),
         queue = StoresQueueSource(stores, catalog, advancer, scope),
         player = CoordinatedPlayerSource(stores, catalog, player, playback, censorSpans, analysis, scope),
-        transcripts = AnalysisTranscriptSource(analysis, settings.settings),
-        settings = RepositorySettingsSource(settings, buildId, scope),
+        transcripts = AnalysisTranscriptSource(analysis, settings.settings) { cloud.segments(it) },
+        settings = RepositorySettingsSource(settings, buildId, scope, cloud, consentGate),
         history = StoresHistorySource(stores, catalog),
         activity = StoresActivitySource(catalog, preparation, actions)
     )

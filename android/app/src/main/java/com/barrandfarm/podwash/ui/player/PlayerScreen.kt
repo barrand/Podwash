@@ -57,6 +57,7 @@ import com.barrandfarm.podwash.ui.components.spokenDuration
 import com.barrandfarm.podwash.ui.data.AnalysisChrome
 import com.barrandfarm.podwash.ui.data.NowPlaying
 import com.barrandfarm.podwash.ui.data.SleepTimer
+import kotlin.math.roundToInt
 
 class PlayerCallbacks(
     val onTogglePlayPause: () -> Unit,
@@ -66,7 +67,9 @@ class PlayerCallbacks(
     val onNext: () -> Unit,
     val onCycleSpeed: () -> Unit,
     val onSleepTimer: (SleepTimer) -> Unit,
-    val onOpenTranscript: () -> Unit
+    val onOpenTranscript: () -> Unit,
+    /** Plays the ad that was just skipped (iOS skip-override banner). */
+    val onReplaySkippedAd: () -> Unit = {}
 )
 
 fun sleepTimerLabel(timer: SleepTimer): String = when (timer) {
@@ -125,6 +128,9 @@ fun PlayerScreen(nowPlaying: NowPlaying?, callbacks: PlayerCallbacks, modifier: 
                 barHeight = 12.dp,
                 testTag = "playback.superSeekBar"
             )
+            nowPlaying.skippedAdSeconds?.let { seconds ->
+                SkippedAdBanner(seconds, callbacks.onReplaySkippedAd)
+            }
             Row(Modifier.fillMaxWidth()) {
                 Text(
                     formatClock(nowPlaying.positionSeconds),
@@ -249,5 +255,18 @@ private fun SleepTimerButton(timer: SleepTimer, onSelect: (SleepTimer) -> Unit) 
                 onSelect(SleepTimer.EndOfEpisode)
             })
         }
+    }
+}
+
+/** iOS `SkipOverrideBanner`: offered right after an ad skip; tapping plays the skipped ad once more. */
+@Composable
+private fun SkippedAdBanner(seconds: Double, onReplay: () -> Unit) {
+    TextButton(
+        onClick = onReplay,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("playback.skippedAdBanner").semantics {
+            contentDescription = "Skipped segment, ${spokenDuration(seconds)}. Double tap to play it."
+        }
+    ) {
+        Text("Skipped ~${seconds.roundToInt()}s — tap to play")
     }
 }

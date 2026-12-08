@@ -61,6 +61,9 @@ class ControllerPlaybackPort(private val controller: PlaybackController) : Playb
     override fun setSpeed(speed: Float) = controller.setSpeed(speed)
     override fun setSleepTimer(request: SleepTimerRequest) = controller.setSleepTimer(request)
     override fun stop() = controller.stop()
+    override fun replayLastSkip() {
+        controller.replayLastSkip()
+    }
 }
 
 class RepositoryFeedOps(private val feeds: FeedRepository) : FeedOps {

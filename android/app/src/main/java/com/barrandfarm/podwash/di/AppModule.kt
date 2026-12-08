@@ -7,10 +7,13 @@ import com.barrandfarm.podwash.BuildConfig
 import com.barrandfarm.podwash.app.AppGraph
 import com.barrandfarm.podwash.app.ConnectivityNetworkMonitor
 import com.barrandfarm.podwash.app.ControllerPlaybackPort
+import com.barrandfarm.podwash.app.FacadeCloudAds
 import com.barrandfarm.podwash.app.ITunesCatalog
 import com.barrandfarm.podwash.app.Notifications
 import com.barrandfarm.podwash.app.RepositoryFeedOps
 import com.barrandfarm.podwash.app.WorkManagerAnalysisGateway
+import com.barrandfarm.podwash.cloud.CloudAdDetection
+import com.barrandfarm.podwash.cloud.CloudConfig
 import com.barrandfarm.podwash.data.Clock
 import com.barrandfarm.podwash.data.PodWashData
 import com.barrandfarm.podwash.data.db.Migrations
@@ -92,12 +95,24 @@ object AppModule {
     @Singleton
     fun playbackController(@ApplicationContext context: Context): PlaybackController = PlaybackController(context)
 
+    /**
+     * Optional cloud ad detection, one per process (its consent DataStore allows no second
+     * instance). The Application creates it in `onCreate` so `AdDetectionWorker` finds the engine.
+     */
+    @Provides
+    @Singleton
+    fun cloudAdDetection(@ApplicationContext context: Context): CloudAdDetection = CloudAdDetection.create(
+        context,
+        CloudConfig(BuildConfig.FIREBASE_CONFIGURED, BuildConfig.APP_CHECK_DEBUG_PROVIDER)
+    )
+
     @Provides
     @Singleton
     fun appGraph(
         @ApplicationContext context: Context,
         data: PodWashData,
         controller: PlaybackController,
+        cloud: CloudAdDetection,
         @AppScope scope: CoroutineScope
     ): AppGraph = AppGraph(
         stores = data.listening,
@@ -109,7 +124,8 @@ object AppModule {
         player = ControllerPlaybackPort(controller),
         network = ConnectivityNetworkMonitor(context),
         scope = scope,
-        buildId = "${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_STAMP}, ${BuildConfig.GIT_SHA})"
+        buildId = "${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_STAMP}, ${BuildConfig.GIT_SHA})",
+        cloud = FacadeCloudAds(cloud, available = BuildConfig.FIREBASE_CONFIGURED)
     )
 
     @Provides

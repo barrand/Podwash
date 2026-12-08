@@ -218,12 +218,10 @@ class UiAdaptersTest {
         assertEquals(CleaningAction.Skip, stored.cleaningAction)
         assertEquals(listOf("heck"), stored.customWords)
         assertTrue(stored.autoDownloadEnabled)
-        assertTrue(stored.cloudConsentGranted && stored.cloudProcessingEnabled)
+        // Consent lives in cloud ad detection only; the :data cloud flags are retired.
+        assertFalse(stored.cloudConsentGranted || stored.cloudProcessingEnabled || stored.cloudConsentPrompted)
         assertEquals(MuteOverlay.Quack, s.settings.value.overlay)
-        assertTrue(s.settings.value.cloudAdDetection)
-
-        s.setCloudAdDetection(false)
-        assertFalse(e.t.settings.current().cloudConsentGranted)
+        assertFalse("no cloud in this graph", s.settings.value.cloudAdDetection)
     }
 
     @Test

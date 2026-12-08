@@ -48,25 +48,85 @@ on for iOS; confirm it applies to the project, not per app).
 3. Expect `Submitting → Polling → Complete` and one `paid_ad` span 1.0–3.0 s.
 4. Then a bounded production smoke request from a Play Internal build (Play Integrity).
 
-## 5. Integration (owned by the `:app` session)
+## 5. Integration into `:app` — done
 
-- `:app` does not depend on `:cloud` yet. Add `implementation(project(":cloud"))`, create
-  the facade once in `Application.onCreate`:
-  `CloudAdDetection.create(this, CloudConfig(BuildConfig.FIREBASE_CONFIGURED, BuildConfig.APP_CHECK_DEBUG_PROVIDER))`.
-  The worker finds it through `CloudAdDetection.installedEngine`.
-- Consent UI: the disclosure calls `accept()` / `decline()`; the Settings toggle calls
-  `withdraw()`. `consent.shouldPrompt` replaces iOS `cloudTranscriptProcessingConsentPrompted`.
-- **Two consent sources exist.** `:data` `SettingsRepository` already persists iOS-shaped
-  `cloudProcessingEnabled` / `cloudConsentPrompted` / `cloudConsentGranted`. `:cloud`'s
-  `CloudConsentStore` is the one the upload path reads. Decide: make the UI read and write
-  only `CloudAdDetection` and retire the `:data` flags, or mirror them. Until then they can
-  disagree.
-- Playback: `skipIntervals(episode, preset)` + `AdSkipSpans.combine(profanity, ads)`;
-  replay uses `SkipOverrides.override(interval)` then a seek to its start.
-- Call `invalidate(episode)` when the audio revision changes, the download is deleted, or
-  the feed is removed. Preset changes need no call: filtering is local.
-- Map `CloudAdStatus.Delayed` → `PreparationState.AdCheckDelayed`, `Failed(category)` →
-  `NeedsAttention(Cloud(category))`.
+`:app` depends on `:cloud` and cloud ad detection works end to end in code. JVM tests use a fake
+(`FakeCloudAds`); nothing here has run on a device or against the backend (that is §4).
+
+What is wired:
+
+- **Creation.** `di/AppModule` provides one `CloudAdDetection` per process with
+  `CloudConfig(BuildConfig.FIREBASE_CONFIGURED, BuildConfig.APP_CHECK_DEBUG_PROVIDER)`.
+  `PodWashApplication.onCreate` creates it first in the main process, so `AdDetectionWorker`
+  finds `installedEngine`. `AppGraph` sees it through the `app.CloudAds` port
+  (`FacadeCloudAds`; `NoCloudAds` when there is no cloud). R8 checks now also require
+  `AdDetectionWorker` and its `(Context, WorkerParameters)` constructor.
+- **Consent (decided).** The UI reads and writes only `CloudAdDetection`. `:data`'s
+  `cloudProcessingEnabled` / `cloudConsentPrompted` / `cloudConsentGranted` are no longer read
+  or written by the app. They stay in `SettingsRepository` unused (removing them is a `:data`
+  change for later). There is no migration because no Android build has shipped.
+  - Settings toggle on → disclosure → **Turn On Ad Skips** = `accept()` and Skip Ads on;
+    **Not now** = `decline()`. Toggle off = `withdraw()` (in-flight checks stop, cached spans
+    stay usable, Skip Ads turns off).
+  - First-use disclosure (iOS `requestCloudConsentBeforeDownload`): while
+    `consent.shouldPrompt`, an explicit Download / Prepare waits for the answer
+    (`CloudConsentGate`), and either answer releases it. It is not shown when the build has no
+    Firebase configuration, because nothing could be sent.
+- **Upload after analysis.** When local analysis commits, `PreparationCoordinator` submits
+  the committed timed transcript and RSS metadata, but only when Skip Ads is on, the build is
+  configured and consent is granted. Turning consent or Skip Ads on later checks the planned
+  episodes and the current episode that are already prepared, without holding back their
+  readiness.
+- **Preparation states** (`CloudAdStatus.toPreparation()`): Queued, Submitting, Polling and
+  RateLimited map to `CheckingAds`; `Delayed` maps to `AdCheckDelayed`; `Failed(category)` maps
+  to `NeedsAttention(Cloud(category))`. `Complete`, `ConsentRequired`, `Unavailable` and
+  `CloudDisabled` map to `Ready`, so local cleaning alone is never held back. Retry on a cloud
+  failure re-runs only the ad check. Cancel during a check stops it and leaves the episode
+  Ready. After a relaunch, checks that were in progress re-attach (the request is idempotent).
+- **Playback.** `AnalysisCensorSpans` combines the committed intervals with the ad segments
+  (`AdSkipSpans.intervals` under the current skip preset, then `AdSkipSpans.combine`), and
+  `playbackIntervals` then applies the Skip Ads switch, its Mute or Skip action, and Play
+  Original / Without Ad Skipping. Changing the preset never calls the cloud.
+- **Replay.** The player screen shows iOS's "Skipped ~Ns — tap to play" banner for 15 s after
+  an ad skip. Tapping it calls `PlaybackController.replayLastSkip()`. **Deviation:** the app
+  does not use `core.adspans.SkipOverrides`. `:playback`'s `SkipEnforcer` already enforces
+  skips and keeps overrides with the same rules inside the service, and the app may not change
+  `:playback` internals. A second override list in the app would never be consulted.
+  `SkipOverrides` stays available if skip enforcement ever moves out of the service.
+- **UI.** The yellow ad bands on the player's super seek bar and the ad highlighting in the
+  transcript (accent colour, like iOS) now show cloud ads. A muted word inside an ad stays
+  marked muted (iOS: red over yellow).
+- **Invalidate.** `invalidate(episode)` is called on Remove Download and for every episode of
+  an unsubscribed feed. A changed audio file always passes through Remove Download or produces
+  a new transcript, and the transcript fingerprint already makes a new transcript miss the
+  cache, so there is no separate audio-revision hook.
+- **Declined consent changes nothing.** `CloudAdsIntegrationTest` checks that preparation and
+  playback intervals equal a graph with no cloud at all. It also covers accept, withdraw
+  mid-check, delayed and failed checks and retry, the first-use disclosure, invalidation,
+  replay and the status mapping. `AppGraphHiltTest` checks the production wiring and the
+  worker factory.
+
+Still to check on a device (after §1–§4):
+
+1. First explicit Download asks the disclosure once. **Not now** downloads and cleans
+   normally, with no network request to the Cloud Run endpoint.
+2. Accept, then download and prepare: the row shows Checking for ads, then Ready. Yellow
+   bands appear on the player bar, and the transcript highlights the ad.
+3. Playback jumps the ad. The banner offers it, tapping plays the ad, and the next pass over
+   it also plays it (it stays overridden for the rest of the episode).
+4. Settings → turn cloud ad detection off during a check: the episode becomes Ready at once
+   and WorkManager has no `ad-detection:*` work left.
+5. Airplane mode during a check: Ad check delayed, then it completes when the network returns.
+6. Kill the app during a check and relaunch: the check resumes and no duplicate job runs.
+
+Open items:
+
+- **Fixture launches** (debug) use the real consent store and cache under `files/cloud`; they
+  are not namespaced per fixture run.
+- **Retroactive checks** (consent granted later) only cover the planned and current episodes,
+  to stay inside the backend's 20 requests per hour.
+- **`AdCheckDelayed.retryAt`** is null: `CloudAdStatus.Delayed` does not carry WorkManager's
+  next run time, so rows show "delayed" without a time.
 
 ## 6. Decisions I made that you may want to revisit
 
