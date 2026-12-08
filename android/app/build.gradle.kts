@@ -19,26 +19,25 @@ plugins {
 // taken from the HEAD commit time, not the wall clock, so a clean clone of a
 // commit always produces the same BuildConfig.
 // ---------------------------------------------------------------------------
-fun gitOutput(vararg args: String): String? =
-    try {
-        providers
-            .exec {
-                commandLine("git", *args)
-                workingDir = rootDir
-                isIgnoreExitValue = true
-            }.standardOutput.asText
-            .get()
-            .trim()
-            .ifEmpty { null }
-    } catch (_: Exception) {
-        null
-    }
+fun gitOutput(vararg args: String): String? = try {
+    providers
+        .exec {
+            commandLine("git", *args)
+            workingDir = rootDir
+            isIgnoreExitValue = true
+        }.standardOutput.asText
+        .get()
+        .trim()
+        .ifEmpty { null }
+} catch (_: Exception) {
+    null
+}
 
-fun setting(property: String, env: String): String? =
-    (findProperty(property) as String?)?.takeIf { it.isNotBlank() }
-        ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+fun setting(property: String, env: String): String? = (findProperty(property) as String?)?.takeIf { it.isNotBlank() }
+    ?: System.getenv(env)?.takeIf { it.isNotBlank() }
 
-val gitSha: String = setting("podwash.gitSha", "PODWASH_GIT_SHA") ?: gitOutput("rev-parse", "--short=12", "HEAD") ?: "unknown"
+val gitSha: String =
+    setting("podwash.gitSha", "PODWASH_GIT_SHA") ?: gitOutput("rev-parse", "--short=12", "HEAD") ?: "unknown"
 val gitCommitEpoch: Long? = gitOutput("log", "-1", "--format=%ct", "HEAD")?.toLongOrNull()
 val podwashVersionCode: Int =
     setting("podwash.versionCode", "PODWASH_VERSION_CODE")?.toInt()
@@ -70,9 +69,8 @@ val keystoreProperties =
         if (file.isFile) file.inputStream().use { load(it) }
     }
 
-fun signingValue(key: String, env: String): String? =
-    keystoreProperties.getProperty(key)?.takeIf { it.isNotBlank() }
-        ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+fun signingValue(key: String, env: String): String? = keystoreProperties.getProperty(key)?.takeIf { it.isNotBlank() }
+    ?: System.getenv(env)?.takeIf { it.isNotBlank() }
 
 val releaseStoreFile = signingValue("storeFile", "PODWASH_KEYSTORE_FILE")?.let { rootProject.file(it) }
 val hasReleaseSigning =
@@ -80,12 +78,12 @@ val hasReleaseSigning =
         listOf(
             signingValue("storePassword", "PODWASH_KEYSTORE_PASSWORD"),
             signingValue("keyAlias", "PODWASH_KEY_ALIAS"),
-            signingValue("keyPassword", "PODWASH_KEY_PASSWORD"),
+            signingValue("keyPassword", "PODWASH_KEY_PASSWORD")
         ).all { it != null }
 if (!hasReleaseSigning && System.getenv("PODWASH_REQUIRE_RELEASE_SIGNING") == "1") {
     throw GradleException(
         "PODWASH_REQUIRE_RELEASE_SIGNING=1 but no release keystore was found. " +
-            "Provide android/keystore.properties or the PODWASH_KEYSTORE_* environment variables.",
+            "Provide android/keystore.properties or the PODWASH_KEYSTORE_* environment variables."
     )
 }
 
@@ -161,7 +159,7 @@ android {
         buildConfig = true
     }
     sourceSets.getByName("androidTest").assets.directories.addAll(
-        listOf("../../PodWash/PodWashTests/Fixtures/asr", "../../contracts/phase0"),
+        listOf("../../PodWash/PodWashTests/Fixtures/asr", "../../contracts/phase0")
     )
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

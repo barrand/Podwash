@@ -14,10 +14,7 @@ import java.util.UUID
  * This module is only on debug and test classpaths. Release and internal builds
  * cannot reference it (see `verifyNoTestFixturesInRelease` in :app).
  */
-data class FixtureLaunch(
-    val scenario: String,
-    val runId: String,
-) {
+data class FixtureLaunch(val scenario: String, val runId: String) {
     init {
         require(SAFE_ID.matches(scenario)) { "Invalid fixture scenario: '$scenario'" }
         require(SAFE_ID.matches(runId)) { "Invalid fixture run id: '$runId'" }
@@ -48,7 +45,7 @@ data class FixtureLaunch(
          */
         fun from(
             argument: (String) -> String?,
-            newRunId: () -> String = { UUID.randomUUID().toString() },
+            newRunId: () -> String = { UUID.randomUUID().toString() }
         ): FixtureLaunch? {
             val scenario = argument(SCENARIO_KEY)?.takeIf { it.isNotEmpty() } ?: return null
             val runId = argument(RUN_ID_KEY)?.takeIf { it.isNotEmpty() } ?: newRunId()
@@ -58,9 +55,7 @@ data class FixtureLaunch(
 }
 
 /** A manually advanced clock so fixture timestamps never depend on the wall clock. */
-class FixtureClock(
-    startEpochMillis: Long = DEFAULT_START_EPOCH_MILLIS,
-) {
+class FixtureClock(startEpochMillis: Long = DEFAULT_START_EPOCH_MILLIS) {
     @Volatile private var now = startEpochMillis
 
     fun nowEpochMillis(): Long = now
