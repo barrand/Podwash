@@ -1,9 +1,10 @@
 # Native Android Port Plan
 
-**Status (December 8, 2026):** The Phase 0 prototype passed subscription,
-download, offline transcription, and resume after relaunch on the OnePlus 9 5G
-running Android 14. The audible mute check is pending. The initial behavior
-ontology is in `contracts/`.
+**Status (December 8, 2026):** Phase 0 is complete. The OnePlus 9 5G running
+Android 14 passed subscription, download, offline transcription, resume after
+relaunch, and measured and audible mute checks. The
+[parity matrix](android-parity-matrix.md) and initial behavior ontology in
+`contracts/` are in place. Phase 1 begins with the speech recognition benchmark.
 
 ## Summary
 
@@ -157,16 +158,19 @@ the pinned checksum. In airplane mode with Wi-Fi and the feed tunnel off,
 Vosk recognized all nine words and prepared a 0.910–1.560 s mute interval for
 `brown`. The player restored its paused position at 1.619 s after a force stop,
 then resumed to 3.218 s offline. The mute interval persisted and the original
-WAV's checksum was unchanged. The Android build, Kotlin contract test, and
-backend tests passed. See the [benchmark record](../../android/README.md#benchmark-device).
+WAV's checksum was unchanged. An Android instrumented test passed on the same
+phone. The PCM delivered to Media3 was zero inside the fixture mute interval,
+and the adjacent audio stayed byte-identical, including on a read after a seek.
+The Android build, Kotlin contract test, and backend tests passed. See the
+[benchmark record](../../android/README.md#benchmark-device).
 
-**Remaining in Phase 0.** Listen on the handset after reopening and seeking
-back to confirm the word is muted and adjacent speech is audible. Complete the
-parity matrix for the pinned iOS baseline. The Android 17 runtime checks and
-long-episode performance benchmarks remain in Phase 1.
+**Phase 0 closed.** The listener confirmed the cleaned playback sounded right
+through the handset speaker. The [parity matrix](android-parity-matrix.md) maps
+the pinned iOS behavior to Android checks and phases. Android 17 runtime checks
+and long-episode performance benchmarks follow in Phase 1.
 
-Use iOS commit `82f2da5` as the initial parity baseline. Build the parity matrix
-from the user-visible behavior at that commit, including Listening History,
+Use iOS commit `82f2da5` as the initial parity baseline. The parity matrix covers
+the user-visible behavior at that commit, including Listening History,
 replay after audio cleanup, preparation recovery, settings, and diagnostics.
 iOS bug fixes and contract corrections can continue during the port. Review
 their impact on the shared specs and the parity matrix as they land.
@@ -185,10 +189,24 @@ sets the long-episode, timing, and background reliability gates.
 
 #### On-device ASR
 
-Benchmark at least:
+Start with two candidates on the OnePlus 9 5G:
 
-- `whisper.cpp` with a quantized English tiny model.
-- One maintained ONNX-based Android alternative capable of word timestamps.
+- [`whisper.cpp`](https://github.com/ggml-org/whisper.cpp) with its quantized
+  English `tiny.en-q5_1` model.
+- [sherpa-onnx `tiny.en` INT8](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/whisper/tiny.en.html)
+  as the first ONNX candidate. Use its [token timestamp output](https://github.com/k2-fsa/sherpa-onnx/blob/master/sherpa-onnx/kotlin-api/OfflineRecognizer.kt)
+  to produce the word ranges the app needs. Verify the end boundaries against
+  the annotated clip before running the hour-long test.
+
+Keep Vosk's Phase 0 result as a short-fixture baseline (nine words, zero token
+errors, and 82 ms maximum boundary drift). Pin each candidate's
+library version and model checksums. Run the shared annotated clip first to
+check word and interval timing. Then use the same locally held, rights-cleared
+60-minute speech fixture for three cold runs per candidate. Record its source,
+duration, and checksum. Measure elapsed time from opening the local audio to
+committing the completed transcript and intervals, including decoding and model
+startup. Record model size, peak working memory, and thermal state alongside
+the individual timing results.
 
 A candidate passes only if it:
 
@@ -238,9 +256,10 @@ It must prove:
   targeting API 37, including the
   [background audio requirements](https://developer.android.com/about/versions/17/changes/bg-audio).
 
-**Exit gate:** all crux thresholds pass on the benchmark phone. If ASR or precise
-playback fails, stop the port and revisit product constraints in a new decision
-document.
+**Exit gate:** ASR and precise playback pass on the benchmark phone. Pass the
+Android 17 background checks on a separate device or emulator and the Android
+Auto checks on the Desktop Head Unit. If ASR or precise playback fails, stop
+the port and revisit product constraints in a new decision document.
 
 ### Phase 2 — Android foundation and automated pipeline
 

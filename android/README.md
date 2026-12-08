@@ -50,6 +50,18 @@ check matching without ASR. The app plays directly from the original download
 and mutes the matching PCM byte range as Media3 reads it. General podcast file
 formats, fade and skip qualification, and background playback are later phases.
 
+To repeat the PCM check on the installed debug app, build and install the test
+APK, then run the specific instrumented test:
+
+```powershell
+android\gradlew.bat -p android :app:assembleDebugAndroidTest
+adb install -t -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w -e class com.barrandfarm.podwash.FixturePlaybackTest com.barrandfarm.podwash.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The test reads through the same data source the player uses and checks the
+returned audio bytes, including a read started inside the mute after a seek.
+
 ## Benchmark device
 
 The first USB connection identified the OnePlus 9 5G as model `LE2117` with
@@ -63,5 +75,12 @@ removed, the recognizer found all nine words. It placed `brown` at 0.990–1.440
 and saved a mute interval of 0.910–1.560 s. Playback paused at 1.619 s. After a
 force stop, the app restored that position and the same mute interval, then
 advanced to 3.218 s on resume while still offline. The original WAV's checksum
-was unchanged after playback. The phone's network settings were restored. The
-audible mute and adjacent speech are pending a listening check on the handset.
+was unchanged after playback. The phone's network settings were restored.
+Against the annotated pangram, Vosk had zero token errors and a maximum
+boundary drift of 82 ms, at the end of `dog`.
+
+The instrumented PCM check also passed on this OnePlus. The delivered signal
+was silent throughout the fixture mute window, and the speech before and after
+it matched the original samples. Seeking into the window preserved that result.
+The listener confirmed that the cleaned playback sounded right through the
+handset speaker.
