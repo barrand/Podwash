@@ -12,7 +12,8 @@ import androidx.room.migration.Migration
         EpisodeEntity::class,
         EpisodeStateEntity::class,
         QueueEntryEntity::class,
-        ListeningHistoryEntity::class,
+        HistoryEntity::class,
+        SessionEntity::class,
         AnalysisJobEntity::class,
         DownloadEntity::class,
         FeedRefreshStateEntity::class,
@@ -25,7 +26,8 @@ abstract class PodWashDatabase : RoomDatabase() {
     abstract fun episodes(): EpisodeDao
     abstract fun episodeState(): EpisodeStateDao
     abstract fun queue(): QueueDao
-    abstract fun history(): ListeningHistoryDao
+    abstract fun history(): HistoryDao
+    abstract fun session(): SessionDao
     abstract fun analysisJobs(): AnalysisJobDao
     abstract fun downloads(): DownloadDao
     abstract fun feedRefresh(): FeedRefreshStateDao

@@ -1,5 +1,6 @@
 package com.barrandfarm.podwash.data.download
 
+import com.barrandfarm.podwash.core.model.EpisodeKey
 import com.barrandfarm.podwash.data.Fixtures
 import java.io.File
 import java.security.MessageDigest
@@ -16,6 +17,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -161,13 +163,14 @@ class EpisodeDownloaderTest {
     }
 
     @Test
-    fun `paths hash unsafe ids and pick a known extension`() {
-        assertEquals("fixture-ep-001", DownloadPaths.fileNameStem("fixture-ep-001"))
-        val hashed = DownloadPaths.fileNameStem("https://www.thisamericanlife.org/1/episode")
-        assertTrue(hashed.matches(Regex("ep-[0-9a-f]{64}")))
-        assertEquals(hashed, DownloadPaths.fileNameStem("https://www.thisamericanlife.org/1/episode"))
-        assertTrue(DownloadPaths.fileNameStem("../etc").startsWith("ep-"))
-        assertTrue(DownloadPaths.fileNameStem("x".repeat(129)).startsWith("ep-"))
+    fun `paths hash the whole key and pick a known extension`() {
+        val stem = DownloadPaths.fileNameStem(EpisodeKey("https://x/feed", "https://www.thisamericanlife.org/1/episode"))
+        assertTrue(stem.matches(Regex("ep-[0-9a-f]{32}")))
+        assertEquals(stem, DownloadPaths.fileNameStem(EpisodeKey("https://x/feed", "https://www.thisamericanlife.org/1/episode")))
+        assertNotEquals(
+            DownloadPaths.fileNameStem(EpisodeKey("https://x/feed", "same")),
+            DownloadPaths.fileNameStem(EpisodeKey("https://y/feed", "same")),
+        )
         assertEquals("mp3", DownloadPaths.extensionFor("https://cdn/x/ep.MP3?id=1"))
         assertEquals("m4a", DownloadPaths.extensionFor("https://cdn/x/stream"))
         assertEquals("m4a", DownloadPaths.extensionFor("https://cdn/x/ep.php"))

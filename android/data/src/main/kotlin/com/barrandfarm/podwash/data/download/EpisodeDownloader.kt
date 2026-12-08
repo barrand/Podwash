@@ -16,7 +16,8 @@ import okhttp3.Request
 import okhttp3.Response
 
 data class DownloadRequest(
-    val episodeId: String,
+    /** File name stem, from [DownloadPaths.fileNameStem]. */
+    val fileStem: String,
     val url: String,
     /** Lowercase hex SHA-256 the finished file must match, when the caller knows it. */
     val expectedSha256: String? = null,
@@ -51,14 +52,13 @@ class EpisodeDownloader(
     private val reserveBytes: Long = 50L shl 20,
     private val progressEveryBytes: Long = 256L shl 10,
 ) {
-    fun finalFile(request: DownloadRequest) = File(directory, DownloadPaths.fileName(request.episodeId, request.url))
+    fun finalFile(request: DownloadRequest) = File(directory, DownloadPaths.fileName(request.fileStem, request.url))
 
     fun partialFile(request: DownloadRequest) =
-        File(directory, DownloadPaths.partialName(DownloadPaths.fileName(request.episodeId, request.url)))
+        File(directory, DownloadPaths.partialName(DownloadPaths.fileName(request.fileStem, request.url)))
 
-    /** Deletes the finished, partial and sidecar files for [episodeId], whatever their extension. */
-    fun deleteFiles(episodeId: String) {
-        val stem = DownloadPaths.fileNameStem(episodeId)
+    /** Deletes the finished, partial and sidecar files for [stem], whatever their extension. */
+    fun deleteFiles(stem: String) {
         directory.listFiles()?.filter { it.name.startsWith("$stem.") }?.forEach { it.delete() }
     }
 
@@ -67,7 +67,7 @@ class EpisodeDownloader(
         onProgress: suspend (bytes: Long, total: Long?) -> Unit = { _, _ -> },
     ): DownloadResult = withContext(Dispatchers.IO) {
         directory.mkdirs()
-        val name = DownloadPaths.fileName(request.episodeId, request.url)
+        val name = DownloadPaths.fileName(request.fileStem, request.url)
         val part = File(directory, DownloadPaths.partialName(name))
         val meta = File(directory, DownloadPaths.metaName(name))
         val target = File(directory, name)

@@ -1,9 +1,9 @@
 package com.barrandfarm.podwash.data.feed
 
 import androidx.room.withTransaction
+import com.barrandfarm.podwash.core.model.EpisodeKey
 import com.barrandfarm.podwash.data.Clock
 import com.barrandfarm.podwash.data.db.EpisodeEntity
-import com.barrandfarm.podwash.data.db.EpisodeWithState
 import com.barrandfarm.podwash.data.db.FeedRefreshFailure
 import com.barrandfarm.podwash.data.db.FeedRefreshStateEntity
 import com.barrandfarm.podwash.data.db.PodWashDatabase
@@ -32,7 +32,8 @@ data class FeedRefreshOutcome(
 )
 
 data class FeedRefreshReport(val outcomes: Map<String, FeedRefreshOutcome>) {
-    val newEpisodeIds: List<String> get() = outcomes.values.flatMap { it.newEpisodeIds }
+    val newEpisodes: List<EpisodeKey>
+        get() = outcomes.flatMap { (feedUrl, outcome) -> outcome.newEpisodeIds.map { EpisodeKey(feedUrl, it) } }
     fun count(result: FeedRefreshResult) = outcomes.values.count { it.result == result }
 }
 
@@ -42,13 +43,16 @@ class SubscribeException(val failure: FeedRefreshFailure, cause: Throwable? = nu
 
 interface FeedRepository {
     fun observeSubscriptions(): Flow<List<PodcastEntity>>
-    fun observeEpisodes(feedUrl: String): Flow<List<EpisodeWithState>>
-    fun observeNewEpisodes(limit: Int = 50): Flow<List<EpisodeWithState>>
+    /** Newest first; undated items by when they were first seen. */
+    fun observeEpisodes(feedUrl: String): Flow<List<EpisodeEntity>>
 
     /** Fetches, parses and stores a show. Subscribing again refreshes it. */
     suspend fun subscribe(feedUrl: String, from: PodcastSearchResult? = null): PodcastEntity
 
-    /** Removes the show, its episodes and their state, queue entries and downloaded files. */
+    /**
+     * Removes the show, its episodes, their listener state, queue entries,
+     * analysis records and downloaded files. History is kept.
+     */
     suspend fun unsubscribe(feedUrl: String)
 
     suspend fun refresh(feedUrl: String, force: Boolean = false): FeedRefreshOutcome
@@ -57,9 +61,9 @@ interface FeedRepository {
     suspend fun refreshAll(force: Boolean = false): FeedRefreshReport
 }
 
-/** Called with the ids of episodes about to be deleted, to cancel work and delete files. */
-fun interface EpisodeRemovalListener {
-    suspend fun onEpisodesRemoved(episodeIds: List<String>)
+/** Told before a show is removed, to cancel its downloads and delete their files. */
+fun interface FeedRemovalListener {
+    suspend fun onFeedRemoved(feedUrl: String)
 }
 
 /**
@@ -68,14 +72,15 @@ fun interface EpisodeRemovalListener {
  * 15 min, 1 h, then 6 h; validators make unchanged feeds a 304; concurrent
  * calls for one feed share one request; at most [maxConcurrentFeeds] feeds are
  * fetched at once. A merge never deletes an episode the publisher omitted and
- * never touches listening state, which lives in its own table.
+ * never touches listening state, which lives in its own table. Episodes are
+ * keyed by (feed URL, episode id), so two shows may reuse a guid.
  */
 class RoomFeedRepository(
     private val db: PodWashDatabase,
     private val fetcher: FeedFetcher,
     private val parser: RssParser = RssParser(),
     private val clock: Clock = Clock.System,
-    private val removalListener: EpisodeRemovalListener = EpisodeRemovalListener { },
+    private val removalListener: FeedRemovalListener = FeedRemovalListener { },
     private val maxConcurrentFeeds: Int = 3,
     private val fetchTimeoutMs: Long = 30_000,
 ) : FeedRepository {
@@ -87,7 +92,6 @@ class RoomFeedRepository(
 
     override fun observeSubscriptions() = podcasts.observeAll()
     override fun observeEpisodes(feedUrl: String) = episodes.observeForPodcast(feedUrl)
-    override fun observeNewEpisodes(limit: Int) = episodes.observeNewEpisodes(limit)
 
     override suspend fun subscribe(feedUrl: String, from: PodcastSearchResult?): PodcastEntity {
         val fetched = try {
@@ -107,36 +111,36 @@ class RoomFeedRepository(
             throw SubscribeException(FeedRefreshFailure.MalformedFeed, e)
         }
         val now = clock.now()
-        try {
-            db.withTransaction {
-                if (podcasts.get(feedUrl) == null) {
-                    podcasts.insert(
-                        PodcastEntity(
-                            feedUrl = feedUrl,
-                            title = from?.title?.takeIf { it.isNotBlank() } ?: feed.title,
-                            artworkUrl = from?.artworkUrl ?: feed.artworkUrl,
-                            description = feed.description,
-                            author = feed.author ?: from?.author,
-                            collectionId = from?.collectionId,
-                            subscribedAt = now,
-                        ),
-                    )
-                    merge(feedUrl, feed, now, keepTitle = from?.title != null)
-                } else {
-                    merge(feedUrl, feed, now, keepTitle = false)
-                }
-                recordSuccess(feedUrl, modified.validators, now)
+        db.withTransaction {
+            if (podcasts.get(feedUrl) == null) {
+                podcasts.insert(
+                    PodcastEntity(
+                        feedUrl = feedUrl,
+                        title = from?.title?.takeIf { it.isNotBlank() } ?: feed.title,
+                        artworkUrl = from?.artworkUrl ?: feed.artworkUrl,
+                        description = feed.description,
+                        author = feed.author ?: from?.author,
+                        collectionId = from?.collectionId,
+                        subscribedAt = now,
+                    ),
+                )
+                merge(feedUrl, feed, now, keepTitle = from?.title != null)
+            } else {
+                merge(feedUrl, feed, now, keepTitle = false)
             }
-        } catch (e: IdentityCollisionException) {
-            throw SubscribeException(FeedRefreshFailure.IdentityCollision, e)
+            recordSuccess(feedUrl, modified.validators, now)
         }
         return podcasts.get(feedUrl)!!
     }
 
     override suspend fun unsubscribe(feedUrl: String) {
-        val ids = episodes.idsForPodcast(feedUrl)
-        removalListener.onEpisodesRemoved(ids)
-        podcasts.delete(feedUrl)
+        removalListener.onFeedRemoved(feedUrl)
+        db.withTransaction {
+            db.episodeState().deleteFeed(feedUrl)
+            db.queue().deleteFeed(feedUrl)
+            db.analysisJobs().deleteFeed(feedUrl)
+            podcasts.delete(feedUrl) // cascades to episodes and refresh state
+        }
     }
 
     override suspend fun refresh(feedUrl: String, force: Boolean): FeedRefreshOutcome {
@@ -223,8 +227,6 @@ class RoomFeedRepository(
             throw e
         } catch (e: FeedParseException) {
             recordFailure(feedUrl, FeedRefreshFailure.MalformedFeed)
-        } catch (e: IdentityCollisionException) {
-            recordFailure(feedUrl, FeedRefreshFailure.IdentityCollision)
         } catch (e: FeedNetworkException) {
             recordFailure(feedUrl, FeedRefreshFailure.Network)
         } catch (e: java.io.IOException) {
@@ -239,23 +241,21 @@ class RoomFeedRepository(
         val incoming = feed.episodes
         val existing = HashMap<String, EpisodeEntity>()
         for (chunk in incoming.map { it.id }.chunked(500)) {
-            for (row in episodes.getAll(chunk)) {
-                if (row.podcastFeedUrl != feedUrl) throw IdentityCollisionException(row.id)
-                existing[row.id] = row
-            }
+            for (row in episodes.getAll(feedUrl, chunk)) existing[row.episodeId] = row
         }
         val current = podcasts.get(feedUrl)!!
-        podcasts.updateFeedMetadata(
-            feedUrl = feedUrl,
-            title = if (keepTitle) current.title else feed.title,
-            artworkUrl = feed.artworkUrl ?: current.artworkUrl,
-            description = feed.description,
-            author = feed.author ?: current.author,
+        podcasts.upsert(
+            current.copy(
+                title = if (keepTitle) current.title else feed.title,
+                artworkUrl = feed.artworkUrl ?: current.artworkUrl,
+                description = feed.description,
+                author = feed.author ?: current.author,
+            ),
         )
         val rows = incoming.map { e ->
             EpisodeEntity(
-                id = e.id,
-                podcastFeedUrl = feedUrl,
+                feedUrl = feedUrl,
+                episodeId = e.id,
                 title = e.title,
                 pubDate = e.pubDateEpochMs,
                 artworkUrl = e.artworkUrl,
@@ -264,7 +264,7 @@ class RoomFeedRepository(
                 audioUrl = e.audioUrl,
                 enclosureLengthBytes = e.enclosureLengthBytes,
                 enclosureType = e.enclosureType,
-                durationSeconds = e.durationSeconds,
+                durationSeconds = e.durationSeconds?.toDouble(),
                 link = e.link,
                 firstSeenAt = existing[e.id]?.firstSeenAt ?: now,
             )
@@ -309,9 +309,6 @@ class RoomFeedRepository(
         }
         return FeedRefreshOutcome(FeedRefreshResult.Failed, failure = failure)
     }
-
-    private class IdentityCollisionException(episodeId: String) :
-        Exception("Episode id $episodeId already belongs to another show")
 
     companion object {
         const val FRESH_FOR_MS = 15 * 60_000L

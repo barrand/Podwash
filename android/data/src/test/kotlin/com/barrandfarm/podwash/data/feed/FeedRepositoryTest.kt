@@ -2,8 +2,11 @@ package com.barrandfarm.podwash.data.feed
 
 import com.barrandfarm.podwash.data.FakeClock
 import com.barrandfarm.podwash.data.Fixtures
-import com.barrandfarm.podwash.data.RoomEpisodeStateRepository
-import com.barrandfarm.podwash.data.RoomQueueRepository
+import com.barrandfarm.podwash.core.model.QueueEntry
+import com.barrandfarm.podwash.core.repository.replace
+import com.barrandfarm.podwash.data.key
+import com.barrandfarm.podwash.data.listening.RoomEpisodeStateRepository
+import com.barrandfarm.podwash.data.listening.RoomQueueRepository
 import com.barrandfarm.podwash.data.db.FeedRefreshFailure
 import com.barrandfarm.podwash.data.inMemoryDatabase
 import com.barrandfarm.podwash.data.itunes.PodcastSearchResult
@@ -81,8 +84,8 @@ class FeedRepositoryTest {
         assertEquals("PodWash Fixture Feed", podcast.title)
         assertEquals(clock.nowMs, podcast.subscribedAt)
         val episodes = repo.observeEpisodes(sampleUrl).first()
-        assertEquals((1..5).map { "fixture-ep-00$it" }, episodes.map { it.episode.id })
-        assertEquals("https://fixture.podwash.tests/audio/alpha.m4a", episodes[0].episode.audioUrl)
+        assertEquals((1..5).map { "fixture-ep-00$it" }, episodes.map { it.episodeId })
+        assertEquals("https://fixture.podwash.tests/audio/alpha.m4a", episodes[0].audioUrl)
         val refresh = db.feedRefresh().get(sampleUrl)!!
         assertEquals("\"v1\"", refresh.etag)
         assertEquals(clock.nowMs, refresh.lastSuccessAt)
@@ -124,9 +127,10 @@ class FeedRepositoryTest {
     fun `refresh merges new episodes and keeps progress and omitted episodes`() = runBlocking {
         fetcher.body(sampleUrl, feedXml("a" to "A", "b" to "B"))
         repo.subscribe(sampleUrl)
-        state.savePosition("a", 30_000)
-        state.setPlayed("b", true)
-        RoomQueueRepository(db, clock).add("a")
+        val queue = RoomQueueRepository(db)
+        state.update(key("a", sampleUrl)) { it.recordProgress(30.0, 100.0) }
+        state.update(key("b", sampleUrl)) { it.copy(isPlayed = true) }
+        queue.replace(listOf(QueueEntry(key("a", sampleUrl))))
 
         clock.advanceMinutes(16)
         fetcher.body(sampleUrl, feedXml("c" to "C", "a" to "A renamed", title = "Show 2"))
@@ -134,14 +138,14 @@ class FeedRepositoryTest {
 
         assertEquals(FeedRefreshResult.Refreshed, outcome.result)
         assertEquals(listOf("c"), outcome.newEpisodeIds)
-        val rows = repo.observeEpisodes(sampleUrl).first().associateBy { it.episode.id }
+        val rows = repo.observeEpisodes(sampleUrl).first().associateBy { it.episodeId }
         assertEquals(setOf("a", "b", "c"), rows.keys)
-        assertEquals("A renamed", rows["a"]!!.episode.title)
-        assertEquals(30_000L, rows["a"]!!.state!!.positionMs)
-        assertTrue(rows["b"]!!.state!!.played)
-        assertEquals(listOf("a"), RoomQueueRepository(db, clock).episodeIds())
+        assertEquals("A renamed", rows["a"]!!.title)
+        assertEquals(1_700_000_000_000L, rows["a"]!!.firstSeenAt)
+        assertEquals(30.0, state.state(key("a", sampleUrl)).positionSeconds, 0.0)
+        assertTrue(state.state(key("b", sampleUrl)).isPlayed)
+        assertEquals(listOf(QueueEntry(key("a", sampleUrl))), queue.entries())
         assertEquals("Show 2", db.podcasts().get(sampleUrl)!!.title)
-        assertEquals(1L * 1_700_000_000_000L, rows["a"]!!.episode.firstSeenAt)
     }
 
     @Test
@@ -210,21 +214,17 @@ class FeedRepositoryTest {
         assertEquals(2, report.count(FeedRefreshResult.Failed))
         assertEquals(FeedRefreshFailure.Network, report.outcomes[urls[1]]!!.failure)
         assertEquals(FeedRefreshFailure.MalformedFeed, report.outcomes[urls[3]]!!.failure)
-        assertEquals(setOf(0, 2, 4).map { "${urls[it]}-new" }.toSet(), report.newEpisodeIds.toSet())
+        assertEquals(setOf(0, 2, 4).map { key("${urls[it]}-new", urls[it]) }.toSet(), report.newEpisodes.toSet())
     }
 
     @Test
-    fun `an episode id owned by another show fails only that feed`() = runBlocking {
-        fetcher.body("https://x/one", feedXml("shared" to "S"))
-        fetcher.body("https://x/two", feedXml("own" to "O"))
+    fun `two shows may use the same episode id`() = runBlocking {
+        fetcher.body("https://x/one", feedXml("shared" to "One's"))
+        fetcher.body("https://x/two", feedXml("shared" to "Two's"))
         repo.subscribe("https://x/one")
         repo.subscribe("https://x/two")
-        clock.advanceMinutes(16)
-        fetcher.body("https://x/two", feedXml("own" to "O", "shared" to "Stolen"))
-        val outcome = repo.refresh("https://x/two")
-        assertEquals(FeedRefreshFailure.IdentityCollision, outcome.failure)
-        assertEquals("S", db.episodes().get("shared")!!.title)
-        assertEquals("https://x/one", db.episodes().get("shared")!!.podcastFeedUrl)
+        assertEquals("One's", db.episodes().get("https://x/one", "shared")!!.title)
+        assertEquals("Two's", db.episodes().get("https://x/two", "shared")!!.title)
     }
 
     @Test
@@ -254,13 +254,23 @@ class FeedRepositoryTest {
     }
 
     @Test
-    fun `unsubscribe removes the show, tells downloads, and later refreshes skip it`() = runBlocking {
+    fun `unsubscribe removes the show and listener rows, keeps other feeds, and later refreshes skip it`() = runBlocking {
         fetcher.body(sampleUrl, feedXml("a" to "A", "b" to "B"))
+        fetcher.body(betaUrl, feedXml("a" to "Other A"))
         repo.subscribe(sampleUrl)
+        repo.subscribe(betaUrl)
+        state.update(key("a", sampleUrl)) { it.copy(isPlayed = true) }
+        state.update(key("a", betaUrl)) { it.copy(isPlayed = true) }
+        RoomQueueRepository(db).replace(listOf(QueueEntry(key("a", sampleUrl)), QueueEntry(key("a", betaUrl))))
+
         repo.unsubscribe(sampleUrl)
-        assertEquals(setOf("a", "b"), removed.toSet())
-        assertTrue(repo.observeSubscriptions().first().isEmpty())
-        assertNull(db.episodes().get("a"))
+
+        assertEquals(listOf(sampleUrl), removed)
+        assertEquals(listOf(betaUrl), repo.observeSubscriptions().first().map { it.feedUrl })
+        assertNull(db.episodes().get(sampleUrl, "a"))
+        assertFalse(state.state(key("a", sampleUrl)).isPlayed)
+        assertTrue(state.state(key("a", betaUrl)).isPlayed)
+        assertEquals(listOf(QueueEntry(key("a", betaUrl))), RoomQueueRepository(db).entries())
         assertEquals(FeedRefreshResult.Skipped, repo.refresh(sampleUrl, force = true).result)
         assertFalse(repo.refreshAll(force = true).outcomes.containsKey(sampleUrl))
     }

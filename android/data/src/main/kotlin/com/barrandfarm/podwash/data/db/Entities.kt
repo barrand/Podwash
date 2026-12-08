@@ -1,6 +1,5 @@
 package com.barrandfarm.podwash.data.db
 
-import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -8,8 +7,14 @@ import androidx.room.PrimaryKey
 
 // Times are epoch milliseconds (UTC). Enum-like columns store stable string
 // names so a rename in code never reinterprets old rows.
+//
+// An episode's identity is `core.model.EpisodeKey`: (feedUrl, episodeId). Only
+// the catalog (episodes, refresh state) hangs off `podcasts` with a cascading
+// foreign key. Listener rows (state, queue, history, session, downloads,
+// analysis) have no foreign key: the :core ports require storage to persist
+// exactly what it is given, and History must outlive unsubscribing.
 
-/** A subscribed show, keyed by its feed URL (as on iOS). */
+/** A subscribed show, keyed by its feed URL. */
 @Entity(tableName = "podcasts")
 data class PodcastEntity(
     @PrimaryKey val feedUrl: String,
@@ -20,121 +25,112 @@ data class PodcastEntity(
     /** iTunes collection id when subscribed from search or charts. */
     val collectionId: Long?,
     val subscribedAt: Long,
-    /** Per-show cleaning switch (iOS `CleaningToggleStore`); null means the app default. */
-    val cleaningEnabled: Boolean? = null,
+    /** Channel cleaning switch (iOS `CleaningToggleStore`). */
+    val cleaningEnabled: Boolean = true,
+    /** Binge shows play oldest first (ADR-029). */
+    val isBinge: Boolean = false,
+    val lastHeardAt: Long? = null,
 )
 
-/**
- * Feed-owned episode metadata. A refresh rewrites these columns; listening
- * state lives in [EpisodeStateEntity] so a refresh can never reset it.
- */
+/** Feed-owned metadata. A refresh rewrites it; listener state lives in [EpisodeStateEntity]. */
 @Entity(
     tableName = "episodes",
+    primaryKeys = ["feedUrl", "episodeId"],
     foreignKeys = [
         ForeignKey(
             entity = PodcastEntity::class,
             parentColumns = ["feedUrl"],
-            childColumns = ["podcastFeedUrl"],
+            childColumns = ["feedUrl"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("podcastFeedUrl"), Index("pubDate")],
+    indices = [Index("pubDate")],
 )
 data class EpisodeEntity(
-    /** Stable identity from [com.barrandfarm.podwash.data.rss.ParsedEpisode.id]. */
-    @PrimaryKey val id: String,
-    val podcastFeedUrl: String,
+    val feedUrl: String,
+    /** [com.barrandfarm.podwash.data.rss.ParsedEpisode.id], the iOS rule. */
+    val episodeId: String,
     val title: String,
+    /** Null when the feed gave no parseable date; [firstSeenAt] stands in for ordering. */
     val pubDate: Long?,
     val artworkUrl: String?,
     val showNotes: String?,
     val audioUrl: String?,
     val enclosureLengthBytes: Long?,
     val enclosureType: String?,
-    val durationSeconds: Long?,
+    val durationSeconds: Double?,
     val link: String?,
     val firstSeenAt: Long,
 )
 
-@Entity(
-    tableName = "episode_state",
-    foreignKeys = [
-        ForeignKey(
-            entity = EpisodeEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["episodeId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-    ],
-)
+/**
+ * `core.model.EpisodeState`, column for column. The sealed download and
+ * preparation states are stored as a kind name plus their payload columns.
+ */
+@Entity(tableName = "episode_state", primaryKeys = ["feedUrl", "episodeId"])
 data class EpisodeStateEntity(
-    @PrimaryKey val episodeId: String,
-    val positionMs: Long = 0,
-    /** Measured by the player; the feed's duration is only a hint. */
-    val durationMs: Long? = null,
-    val played: Boolean = false,
-    val playedAt: Long? = null,
-    /** Hidden from the new-episodes list by the user. */
-    val dismissed: Boolean = false,
-    val lastPlayedAt: Long? = null,
-    /** Per-episode cleaning override; null follows the show and app default. */
-    val cleaningEnabled: Boolean? = null,
+    val feedUrl: String,
+    val episodeId: String,
+    val positionSeconds: Double,
+    val durationSeconds: Double?,
+    val isPlayed: Boolean,
+    val dismissedFromAutoplay: Boolean,
+    /** NotDownloaded | Downloading | Downloaded | Failed */
+    val downloadKind: String,
+    val downloadProgress: Double?,
+    val downloadDetail: String?,
+    /** NotRequested | Queued | Preparing | CheckingAds | Ready | AdCheckDelayed | NeedsAttention */
+    val preparationKind: String,
+    val preparationRetryAt: Long?,
+    /** NoDownloadableAudio | DownloadFailed | LocalPreparationFailed | cloud:<rawValue> */
+    val preparationFailure: String?,
+    val explicitPreparationRequested: Boolean,
+    val automaticPreparationSuppressed: Boolean,
     val updatedAt: Long,
 )
 
-@Entity(
-    tableName = "queue_entries",
-    foreignKeys = [
-        ForeignKey(
-            entity = EpisodeEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["episodeId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-    ],
-    indices = [Index("sortOrder")],
-)
+@Entity(tableName = "queue_entries", primaryKeys = ["feedUrl", "episodeId"], indices = [Index("sortOrder")])
 data class QueueEntryEntity(
-    @PrimaryKey val episodeId: String,
-    /** Dense 0-based order; rewritten as a whole by the queue repository. */
+    val feedUrl: String,
+    val episodeId: String,
+    /** Dense 0-based order; rewritten as a whole on every update. */
     val sortOrder: Int,
-    val addedAt: Long,
-    /** Who put it there, e.g. `user` or `smart`; the queue rules in :core decide meaning. */
-    val source: String = "user",
+    /** `core.model.QueueIntent` name. */
+    val intent: String,
 )
 
-/**
- * One listening session. Titles are copied so history survives unsubscribing,
- * hence no foreign key.
- */
-@Entity(tableName = "listening_history", indices = [Index("episodeId"), Index("startedAt")])
-data class ListeningHistoryEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+/** `core.model.HistoryEntry`: one row per episode per feed, with its own display copy. */
+@Entity(tableName = "listening_history", primaryKeys = ["feedUrl", "episodeId"], indices = [Index("completedAt")])
+data class HistoryEntity(
+    val feedUrl: String,
     val episodeId: String,
     val episodeTitle: String,
-    val podcastFeedUrl: String?,
-    val podcastTitle: String?,
-    val startedAt: Long,
-    val endedAt: Long?,
-    val startPositionMs: Long,
-    val endPositionMs: Long?,
-    val completed: Boolean = false,
+    val showTitle: String,
+    val publishedAt: Long,
+    val audioUrl: String?,
+    val completedAt: Long?,
+    val completedRunId: String?,
 )
 
+/** The single now-playing session (ADR-027); [id] is always [SINGLETON_ID]. */
+@Entity(tableName = "now_playing_session")
+data class SessionEntity(
+    @PrimaryKey val id: Int = SINGLETON_ID,
+    val feedUrl: String,
+    val episodeId: String,
+    val playbackRunId: String?,
+    val isReplay: Boolean,
+) {
+    companion object {
+        const val SINGLETON_ID = 0
+    }
+}
+
 /** Bookkeeping for the on-device analysis job; the artifacts live in :analysis's files. */
-@Entity(
-    tableName = "analysis_jobs",
-    foreignKeys = [
-        ForeignKey(
-            entity = EpisodeEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["episodeId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-    ],
-)
+@Entity(tableName = "analysis_jobs", primaryKeys = ["feedUrl", "episodeId"])
 data class AnalysisJobEntity(
-    @PrimaryKey val episodeId: String,
+    val feedUrl: String,
+    val episodeId: String,
     /** [AnalysisJobStatus] name. */
     val status: String,
     /** Fingerprint of the audio the job ran on; a new download invalidates the result. */
@@ -152,20 +148,11 @@ data class AnalysisJobEntity(
 
 enum class AnalysisJobStatus { Queued, Running, Completed, Failed, Cancelled }
 
-@Entity(
-    tableName = "downloads",
-    foreignKeys = [
-        ForeignKey(
-            entity = EpisodeEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["episodeId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-    ],
-    indices = [Index("status")],
-)
+/** The transfer record behind `EpisodeState.download`. */
+@Entity(tableName = "downloads", primaryKeys = ["feedUrl", "episodeId"], indices = [Index("status")])
 data class DownloadEntity(
-    @PrimaryKey val episodeId: String,
+    val feedUrl: String,
+    val episodeId: String,
     /** The URL actually requested (the enclosure at enqueue time). */
     val remoteUrl: String,
     /** [DownloadStatus] name. */
@@ -180,7 +167,6 @@ data class DownloadEntity(
     val sha256: String? = null,
     /** Only automatic downloads wait for an unmetered network. */
     val requireUnmetered: Boolean = false,
-    val workId: String? = null,
     val attempts: Int = 0,
     val failureReason: String? = null,
     val createdAt: Long,
@@ -211,7 +197,8 @@ data class FeedRefreshStateEntity(
     val consecutiveFailures: Int = 0,
     val retryAfter: Long? = null,
     /** [FeedRefreshFailure] name of the last failure. */
-    @ColumnInfo(name = "failureCategory") val failureCategory: String? = null,
+    val failureCategory: String? = null,
 )
 
-enum class FeedRefreshFailure { Network, Timeout, MalformedFeed, IdentityCollision, Persistence }
+/** Episodes are keyed per feed, so a guid repeated by another show is not a failure. */
+enum class FeedRefreshFailure { Network, Timeout, MalformedFeed, Persistence }

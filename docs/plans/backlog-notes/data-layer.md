@@ -16,9 +16,11 @@ need the app, a device, or a decision.
 - Provide `PodWashData.downloadForegroundInfo` (a notification channel, plus
   `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_DATA_SYNC` in the app manifest)
   so downloads over 10 minutes are not stopped.
+- Build the :core rules on `PodWashData.listening` (a `core.repository.ListeningStores`
+  backed by Room and DataStore).
 - Set `PodWashData.newEpisodesHandler` to the "keep two episodes ready" rule
-  from `:core`. It should call `downloads.enqueue(id, automatic = true,
-  requireUnmeteredForAutomatic = settings.autoDownloadRequiresWifi)`.
+  from `:core` (`PreparationPlanner`). It should call `downloads.enqueue(key,
+  automatic = true, requireUnmeteredForAutomatic = settings.autoDownloadRequiresWifi)`.
 
 ## On-device checks
 
@@ -44,9 +46,14 @@ need the app, a device, or a decision.
 
 ## Decisions taken without the user
 
-- Episode identity is the iOS rule (guid, else link, else `title|epochSeconds`),
-  kept globally unique. A refresh that would move an id to another show
-  fails that feed with `IdentityCollision`, as on iOS.
+- Episode identity is `core.model.EpisodeKey` (feed URL plus the iOS episode id:
+  guid, else link, else `title|epochSeconds`). Two shows may reuse a guid. iOS
+  instead refuses such a refresh.
+- Listener tables (state, queue, history, session, downloads, analysis) have no
+  foreign key to episodes, because the :core ports store exactly what they are
+  given. `FeedRepository.unsubscribe` deletes the show's state, queue entries,
+  analysis records and download files, and keeps History.
+  `core.PodcastRepository.removePodcast` removes only the show and its catalog.
 - The parser is more lenient than iOS: an item with no parseable date is kept
   with a null date (sorted last), an item with no title is dropped, and
   duplicate guids keep the first item. iOS rejects the whole feed in these cases.

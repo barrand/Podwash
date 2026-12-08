@@ -16,7 +16,10 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import com.barrandfarm.podwash.data.FakeClock
 import com.barrandfarm.podwash.data.Fixtures
-import com.barrandfarm.podwash.data.RoomEpisodeStateRepository
+import com.barrandfarm.podwash.core.model.DownloadState
+import com.barrandfarm.podwash.data.FEED
+import com.barrandfarm.podwash.data.key
+import com.barrandfarm.podwash.data.listening.RoomEpisodeStateRepository
 import com.barrandfarm.podwash.data.db.DownloadStatus
 import com.barrandfarm.podwash.data.db.EpisodeEntity
 import com.barrandfarm.podwash.data.episode
@@ -52,12 +55,13 @@ class DownloadWorkTest {
     private val audio = Fixtures.bytes("downloads/stub_episode_audio.bin")
     private val dir = File(context.filesDir, "downloads-test").apply { deleteRecursively() }
     private val downloader = EpisodeDownloader(OkHttpClient(), dir, reserveBytes = 0)
+    private val states = RoomEpisodeStateRepository(db, clock)
     private lateinit var workManager: WorkManager
     private lateinit var repo: WorkManagerDownloadRepository
 
     private val factory = object : WorkerFactory() {
         override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-            EpisodeDownloadWorker(appContext, workerParameters, db, downloader, clock, maxAttempts = 2)
+            EpisodeDownloadWorker(appContext, workerParameters, db, downloader, states, clock, maxAttempts = 2)
     }
 
     @Before
@@ -69,7 +73,7 @@ class DownloadWorkTest {
             .build()
         WorkManagerTestInitHelper.initializeTestWorkManager(context, config)
         workManager = WorkManager.getInstance(context)
-        repo = WorkManagerDownloadRepository(db, workManager, downloader, dir, clock)
+        repo = WorkManagerDownloadRepository(db, workManager, downloader, dir, states, clock)
         db.podcasts().insert(podcast())
         db.episodes().upsert(listOf(audioEpisode("a"), audioEpisode("b")))
     }
@@ -86,7 +90,7 @@ class DownloadWorkTest {
     private fun audioResponse() = MockResponse().setHeader("Content-Type", "audio/mpeg").setBody(Buffer().write(audio))
 
     private fun runToEnd(episodeId: String): WorkInfo {
-        val name = WorkManagerDownloadRepository.workName(episodeId)
+        val name = WorkManagerDownloadRepository.workName(key(episodeId))
         val driver = WorkManagerTestInitHelper.getTestDriver(context)!!
         val deadline = System.currentTimeMillis() + 10_000
         while (true) {
@@ -104,125 +108,127 @@ class DownloadWorkTest {
     @Test
     fun `enqueued download completes, records the file and survives as local audio`() = runBlocking {
         server.enqueue(audioResponse())
-        val queued = repo.enqueue("a")
+        val queued = repo.enqueue(key("a"))
         assertEquals(DownloadStatus.Queued.name, queued.status)
+        assertEquals(DownloadState.Downloading(null), states.state(key("a")).download)
         val info = runToEnd("a")
         assertEquals(WorkInfo.State.SUCCEEDED, info.state)
-        val row = db.downloads().get("a")!!
+        val row = db.downloads().get(FEED, "a")!!
         assertEquals(DownloadStatus.Completed.name, row.status)
         assertEquals(1024L, row.bytesDownloaded)
         assertEquals(1024L, row.totalBytes)
         assertEquals(64, row.sha256!!.length)
         assertEquals(1, row.attempts)
-        assertArrayEquals(audio, repo.localFile("a")!!.readBytes())
+        assertArrayEquals(audio, repo.localFile(key("a"))!!.readBytes())
+        assertEquals(DownloadState.Downloaded, states.state(key("a")).download)
         // Enqueueing a completed download is a no-op.
-        assertEquals(DownloadStatus.Completed.name, repo.enqueue("a").status)
+        assertEquals(DownloadStatus.Completed.name, repo.enqueue(key("a")).status)
         assertEquals(1, server.requestCount)
     }
 
     @Test
     fun `automatic downloads wait for an unmetered network, explicit ones do not`() = runBlocking {
-        repo.enqueue("a", automatic = true)
-        repo.enqueue("b", automatic = false)
-        fun network(id: String) = workManager.getWorkInfosForUniqueWork(WorkManagerDownloadRepository.workName(id))
+        repo.enqueue(key("a"), automatic = true)
+        repo.enqueue(key("b"), automatic = false)
+        fun network(id: String) = workManager.getWorkInfosForUniqueWork(WorkManagerDownloadRepository.workName(key(id)))
             .get().single().constraints.requiredNetworkType
         assertEquals(NetworkType.UNMETERED, network("a"))
         assertEquals(NetworkType.CONNECTED, network("b"))
-        assertTrue(db.downloads().get("a")!!.requireUnmetered)
+        assertTrue(db.downloads().get(FEED, "a")!!.requireUnmetered)
     }
 
     @Test
     fun `removing a download deletes the file but keeps listening state`() = runBlocking {
-        val state = RoomEpisodeStateRepository(db, clock)
-        state.savePosition("a", 12_000)
-        state.setPlayed("a", true)
+        states.update(key("a")) { it.recordProgress(12.0, 100.0).copy(isPlayed = true) }
         server.enqueue(audioResponse())
-        repo.enqueue("a")
+        repo.enqueue(key("a"))
         runToEnd("a")
-        val file = repo.localFile("a")!!
+        val file = repo.localFile(key("a"))!!
 
-        repo.remove("a")
+        repo.remove(key("a"))
 
         assertFalse(file.exists())
-        assertNull(db.downloads().get("a"))
-        assertNull(repo.localFile("a"))
-        assertNotNull(db.episodes().get("a"))
-        assertEquals(12_000L, state.get("a")!!.positionMs)
-        assertTrue(state.get("a")!!.played)
+        assertNull(db.downloads().get(FEED, "a"))
+        assertNull(repo.localFile(key("a")))
+        assertNotNull(db.episodes().get(FEED, "a"))
+        assertEquals(12.0, states.state(key("a")).positionSeconds, 0.0)
+        assertTrue(states.state(key("a")).isPlayed)
+        assertEquals(DownloadState.NotDownloaded, states.state(key("a")).download)
     }
 
     @Test
     fun `cancel stops the work and discards the partial file`() = runBlocking {
-        repo.enqueue("a")
+        repo.enqueue(key("a"))
         dir.mkdirs()
-        File(dir, "a.mp3.part").writeText("partial")
-        repo.cancel("a")
-        assertNull(db.downloads().get("a"))
+        File(dir, DownloadPaths.fileNameStem(key("a")) + ".mp3.part").writeText("partial")
+        repo.cancel(key("a"))
+        assertNull(db.downloads().get(FEED, "a"))
         assertTrue(dir.list()!!.isEmpty())
-        val info = workManager.getWorkInfosForUniqueWork(WorkManagerDownloadRepository.workName("a")).get().single()
+        val info = workManager.getWorkInfosForUniqueWork(WorkManagerDownloadRepository.workName(key("a"))).get().single()
         assertEquals(WorkInfo.State.CANCELLED, info.state)
     }
 
     @Test
     fun `permanent failure is recorded and retry re-queues it`() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(404))
-        repo.enqueue("a")
+        repo.enqueue(key("a"))
         assertEquals(WorkInfo.State.FAILED, runToEnd("a").state)
-        val failed = db.downloads().get("a")!!
+        val failed = db.downloads().get(FEED, "a")!!
         assertEquals(DownloadStatus.Failed.name, failed.status)
         assertEquals("http_404", failed.failureReason)
 
         server.enqueue(audioResponse())
-        assertEquals(DownloadStatus.Queued.name, repo.retry("a")!!.status)
+        assertEquals(DownloadStatus.Queued.name, repo.retry(key("a"))!!.status)
         assertEquals(WorkInfo.State.SUCCEEDED, runToEnd("a").state)
-        assertEquals(DownloadStatus.Completed.name, db.downloads().get("a")!!.status)
-        assertEquals(2, db.downloads().get("a")!!.attempts)
+        assertEquals(DownloadStatus.Completed.name, db.downloads().get(FEED, "a")!!.status)
+        assertEquals(2, db.downloads().get(FEED, "a")!!.attempts)
     }
 
     @Test
     fun `transient failure asks WorkManager to retry until attempts run out`() = runBlocking {
-        repo.enqueue("a") // creates the row
-        repo.cancel("a")
-        repo.enqueue("a")
+        repo.enqueue(key("a")) // creates the row
+        repo.cancel(key("a"))
+        repo.enqueue(key("a"))
         server.enqueue(MockResponse().setResponseCode(503))
         server.enqueue(MockResponse().setResponseCode(503))
         fun worker(attempt: Int) = TestListenableWorkerBuilder<EpisodeDownloadWorker>(context)
             .setWorkerFactory(factory)
-            .setInputData(workDataOf(EpisodeDownloadWorker.KEY_EPISODE_ID to "a"))
+            .setInputData(workDataOf(EpisodeDownloadWorker.KEY_FEED_URL to FEED, EpisodeDownloadWorker.KEY_EPISODE_ID to "a"))
             .setRunAttemptCount(attempt)
             .build()
 
         assertEquals(ListenableWorker.Result.retry(), worker(0).doWork())
-        assertEquals(DownloadStatus.Queued.name, db.downloads().get("a")!!.status)
-        assertEquals("http_503", db.downloads().get("a")!!.failureReason)
+        assertEquals(DownloadStatus.Queued.name, db.downloads().get(FEED, "a")!!.status)
+        assertEquals("http_503", db.downloads().get(FEED, "a")!!.failureReason)
         assertTrue(worker(1).doWork() is ListenableWorker.Result.Failure)
-        assertEquals(DownloadStatus.Failed.name, db.downloads().get("a")!!.status)
+        assertEquals(DownloadStatus.Failed.name, db.downloads().get(FEED, "a")!!.status)
+        assertEquals(DownloadState.Failed("http_503"), states.state(key("a")).download)
     }
 
     @Test
     fun `reconcile drops completed records whose file is gone`() = runBlocking {
         server.enqueue(audioResponse())
-        repo.enqueue("a")
+        repo.enqueue(key("a"))
         runToEnd("a")
-        repo.localFile("a")!!.delete()
+        repo.localFile(key("a"))!!.delete()
         repo.reconcile()
-        assertNull(db.downloads().get("a"))
+        assertNull(db.downloads().get(FEED, "a"))
     }
 
     @Test
     fun `unsubscribing deletes downloaded files through the repository`() = runBlocking {
         server.enqueue(audioResponse())
-        repo.enqueue("a")
+        repo.enqueue(key("a"))
         runToEnd("a")
-        val file = repo.localFile("a")!!
+        val file = repo.localFile(key("a"))!!
         val feeds = RoomFeedRepository(
             db,
             fetcher = { _, _ -> FeedFetchResult.NotModified(FeedValidators()) },
             clock = clock,
             removalListener = repo,
         )
-        feeds.unsubscribe("https://x/feed")
+        feeds.unsubscribe(FEED)
         assertFalse(file.exists())
-        assertNull(db.downloads().get("a"))
+        assertNull(db.downloads().get(FEED, "a"))
     }
 }

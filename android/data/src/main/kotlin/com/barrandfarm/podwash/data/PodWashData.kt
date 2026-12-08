@@ -5,6 +5,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import com.barrandfarm.podwash.core.repository.ListeningStores
 import com.barrandfarm.podwash.data.db.PodWashDatabase
 import com.barrandfarm.podwash.data.download.DownloadForegroundInfo
 import com.barrandfarm.podwash.data.download.DownloadPaths
@@ -18,6 +19,7 @@ import com.barrandfarm.podwash.data.feed.NewEpisodesHandler
 import com.barrandfarm.podwash.data.feed.OkHttpFeedFetcher
 import com.barrandfarm.podwash.data.feed.RoomFeedRepository
 import com.barrandfarm.podwash.data.itunes.ITunesClient
+import com.barrandfarm.podwash.data.listening.roomListeningStores
 import com.barrandfarm.podwash.data.settings.DataStoreSettingsRepository
 import com.barrandfarm.podwash.data.settings.SettingsRepository
 import java.util.concurrent.TimeUnit
@@ -46,16 +48,17 @@ class PodWashData(
     val downloader = EpisodeDownloader(http, downloadsDirectory)
 
     val settings: SettingsRepository by lazy { DataStoreSettingsRepository.create(appContext) }
+
+    /** The :core repository ports, on Room and DataStore. */
+    val listening: ListeningStores by lazy { roomListeningStores(database, settings, clock) }
+
     val iTunes: ITunesClient by lazy { ITunesClient(http) }
     val downloads: DownloadRepository by lazy {
-        WorkManagerDownloadRepository(database, workManagerProvider(), downloader, downloadsDirectory, clock)
+        WorkManagerDownloadRepository(database, workManagerProvider(), downloader, downloadsDirectory, listening.states, clock)
     }
     val feeds: FeedRepository by lazy {
         RoomFeedRepository(database, OkHttpFeedFetcher(http), clock = clock, removalListener = downloads)
     }
-    val episodeState: EpisodeStateRepository by lazy { RoomEpisodeStateRepository(database, clock) }
-    val queue: QueueRepository by lazy { RoomQueueRepository(database, clock) }
-    val history: ListeningHistoryRepository by lazy { RoomListeningHistoryRepository(database, clock) }
     val analysisJobs: AnalysisJobRepository by lazy { RoomAnalysisJobRepository(database, clock) }
 
     val workerFactory: WorkerFactory = object : WorkerFactory() {
@@ -65,7 +68,7 @@ class PodWashData(
             workerParameters: WorkerParameters,
         ): ListenableWorker? = when (workerClassName) {
             EpisodeDownloadWorker::class.java.name -> EpisodeDownloadWorker(
-                appContext, workerParameters, database, downloader, clock, downloadForegroundInfo,
+                appContext, workerParameters, database, downloader, listening.states, clock, downloadForegroundInfo,
             )
             FeedRefreshWorker::class.java.name ->
                 FeedRefreshWorker(appContext, workerParameters, feeds) { newEpisodesHandler.onNewEpisodes(it) }

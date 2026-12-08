@@ -33,8 +33,7 @@ class FeedRefreshWorkerTest {
     private class StubFeeds(private val report: FeedRefreshReport) : FeedRepository {
         var forced: Boolean? = null
         override fun observeSubscriptions() = emptyFlow<List<com.barrandfarm.podwash.data.db.PodcastEntity>>()
-        override fun observeEpisodes(feedUrl: String): Flow<List<com.barrandfarm.podwash.data.db.EpisodeWithState>> = emptyFlow()
-        override fun observeNewEpisodes(limit: Int): Flow<List<com.barrandfarm.podwash.data.db.EpisodeWithState>> = emptyFlow()
+        override fun observeEpisodes(feedUrl: String): Flow<List<com.barrandfarm.podwash.data.db.EpisodeEntity>> = emptyFlow()
         override suspend fun subscribe(feedUrl: String, from: PodcastSearchResult?) = error("unused")
         override suspend fun unsubscribe(feedUrl: String) = error("unused")
         override suspend fun refresh(feedUrl: String, force: Boolean) = error("unused")
@@ -64,12 +63,12 @@ class FeedRefreshWorkerTest {
                 ),
             ),
         )
-        val handed = mutableListOf<String>()
+        val handed = mutableListOf<com.barrandfarm.podwash.core.model.EpisodeKey>()
         val result = worker(feeds, { handed += it }, force = true).doWork()
         assertTrue(result is ListenableWorker.Result.Success)
         assertEquals(1, result.outputData.getInt(FeedRefreshWorker.KEY_REFRESHED, -1))
         assertEquals(1, result.outputData.getInt(FeedRefreshWorker.KEY_FAILED, -1))
-        assertEquals(listOf("new-1", "new-2"), handed)
+        assertEquals(listOf("new-1", "new-2").map { com.barrandfarm.podwash.data.key(it, "a") }, handed)
         assertEquals(true, feeds.forced)
     }
 
