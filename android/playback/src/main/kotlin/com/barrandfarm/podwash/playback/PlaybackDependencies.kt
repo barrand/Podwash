@@ -6,6 +6,8 @@ import com.barrandfarm.podwash.playback.library.CensorSpanSource
 import com.barrandfarm.podwash.playback.library.EmptyPlaybackLibrary
 import com.barrandfarm.podwash.playback.library.NoCensorSpans
 import com.barrandfarm.podwash.playback.library.PlaybackLibrary
+import com.barrandfarm.podwash.playback.queue.PlaybackQueue
+import com.barrandfarm.podwash.playback.queue.UpNextOrderQueue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -20,6 +22,11 @@ class PlaybackDependencies(
     val library: PlaybackLibrary = EmptyPlaybackLibrary,
     val censorSpans: CensorSpanSource = NoCensorSpans,
     val positions: PlaybackPositionStore = NoOpPlaybackPositionStore,
+    /**
+     * What plays after the current episode (the app's queue rules) and where handoffs the
+     * player made on its own are committed. Defaults to Up Next order.
+     */
+    val queue: PlaybackQueue = UpNextOrderQueue(library),
     /** The user's mute overlay setting (iOS `muteOverlayMode`). */
     val overlayMode: Flow<OverlayMode> = flowOf(OverlayMode.OFF),
     /** Jump sizes for the ±buttons, notification, Bluetooth and Auto (iOS: 15 s both). */

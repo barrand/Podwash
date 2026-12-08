@@ -8,12 +8,16 @@ import com.barrandfarm.podwash.core.model.PreparationState
 import com.barrandfarm.podwash.core.model.QueueEntry
 import com.barrandfarm.podwash.core.model.QueueIntent
 import com.barrandfarm.podwash.data.settings.AppSettings
+import com.barrandfarm.podwash.playback.PlaybackState
+import com.barrandfarm.podwash.playback.library.PlaybackEpisode
+import com.barrandfarm.podwash.playback.queue.QueueAdvance
 import com.barrandfarm.podwash.playback.timer.SleepTimerRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +39,19 @@ class PlaybackCoordinatorTest {
         )
         val player = FakePlayer()
         return Env(t, player, testGraph(t, backgroundScope, player = player))
+    }
+
+    /** What the service does when it moves onto its planned item: report, then publish. */
+    private fun Env.serviceMovesTo(to: EpisodeKey, reason: QueueAdvance.Reason, fromPositionMs: Long = 600_000) {
+        val from = player.state.value.episode!!.id
+        val toId = EpisodeIds.encode(to)
+        graph.playbackQueue.onAdvanced(QueueAdvance(from, toId, reason, fromPositionMs, 600_000))
+        player.mutableState.value = PlaybackState(
+            episode = PlaybackEpisode(toId, to.episodeId, mediaUri = "file:///x"),
+            durationMs = 600_000,
+            isPlaying = true,
+            playWhenReady = true
+        )
     }
 
     private suspend fun TestStores.ready(key: EpisodeKey) =
@@ -178,5 +195,116 @@ class PlaybackCoordinatorTest {
         e.graph.playback.start()
         e.player.play(EpisodeIds.encode(b1.key))
         assertEquals(b1.key, e.t.session.session()?.key)
+    }
+
+    @Test
+    fun theServicePlansTheReadyUpNextEntryWithoutConsumingIt() = runTest(UnconfinedTestDispatcher()) {
+        val e = env()
+        e.t.ready(a2.key)
+        e.t.queue.update { listOf(QueueEntry(b1.key), QueueEntry(a2.key)) }
+        e.graph.playback.play(a1.key)
+
+        // b1 is not prepared yet, so the ready a2 is planned (the rules play it first too).
+        val next = e.graph.playbackQueue.next(EpisodeIds.encode(a1.key))
+        assertEquals(EpisodeIds.encode(a2.key), next?.episode?.id)
+        assertFalse(next!!.fromStart)
+        assertEquals(listOf(QueueEntry(b1.key), QueueEntry(a2.key)), e.t.queue.entries())
+        assertEquals(a1.key, e.t.session.session()?.key)
+    }
+
+    @Test
+    fun nothingIsPlannedWhileTheHandoffWouldWait() = runTest(UnconfinedTestDispatcher()) {
+        val e = env()
+        e.t.queue.update { listOf(QueueEntry(a2.key)) }
+        e.graph.playback.play(a1.key)
+        assertNull(e.graph.playbackQueue.next(EpisodeIds.encode(a1.key)))
+    }
+
+    @Test
+    fun aQueuedReplayIsPlannedFromTheStart() = runTest(UnconfinedTestDispatcher()) {
+        val e = env()
+        e.t.ready(a2.key)
+        e.t.queue.update { listOf(QueueEntry(a2.key, QueueIntent.REPLAY)) }
+        e.graph.playback.play(a1.key)
+        assertTrue(e.graph.playbackQueue.next(EpisodeIds.encode(a1.key))!!.fromStart)
+    }
+
+    @Test
+    fun aGaplessEndIsCommittedLikeAnEndedHandoff() = runTest(UnconfinedTestDispatcher()) {
+        val e = env()
+        e.graph.playback.start()
+        e.t.ready(a2.key)
+        e.t.queue.update { listOf(QueueEntry(a2.key)) }
+        e.graph.playback.play(a1.key)
+
+        e.serviceMovesTo(a2.key, QueueAdvance.Reason.ENDED)
+
+        assertTrue(e.t.states.state(a1.key).isPlayed)
+        assertEquals(a1.key, e.t.history.entry(a1.key)?.key)
+        assertEquals(a2.key, e.t.session.session()?.key)
+        assertTrue(e.t.queue.entries().isEmpty())
+        assertEquals("the player was not reloaded", 1, e.player.played.size)
+    }
+
+    @Test
+    fun nextFromAnotherControllerKeepsThePositionAndConsumesTheEntry() = runTest(UnconfinedTestDispatcher()) {
+        val e = env()
+        e.graph.playback.start()
+        e.t.ready(a2.key)
+        e.t.queue.update { listOf(QueueEntry(a2.key)) }
+        e.graph.playback.play(a1.key)
+
+        e.serviceMovesTo(a2.key, QueueAdvance.Reason.SKIPPED, fromPositionMs = 42_000)
+
+        assertEquals(42.0, e.t.states.state(a1.key).positionSeconds, 0.0)
+        assertFalse(e.t.states.state(a1.key).isPlayed)
+        assertNull(e.t.history.entry(a1.key))
+        assertEquals(a2.key, e.t.session.session()?.key)
+        assertTrue(e.t.queue.entries().isEmpty())
+    }
+
+    @Test
+    fun aMoveTheRulesNoLongerPickStillBecomesTheSession() = runTest(UnconfinedTestDispatcher()) {
+        val e = env()
+        e.graph.playback.start()
+        e.t.ready(a2.key)
+        e.graph.playback.play(a1.key)
+
+        // Up Next was emptied after the plan was made; the player is already on b1.
+        e.serviceMovesTo(b1.key, QueueAdvance.Reason.ENDED)
+
+        assertTrue(e.t.states.state(a1.key).isPlayed)
+        assertEquals(b1.key, e.t.session.session()?.key)
+        assertEquals(1, e.player.played.size)
+    }
+
+    @Test
+    fun appNextUsesThePlannedEpisodeWhenItIsStillTheRulesPick() = runTest(UnconfinedTestDispatcher()) {
+        val e = env()
+        e.graph.playback.start()
+        e.t.ready(a2.key)
+        e.t.queue.update { listOf(QueueEntry(a2.key)) }
+        e.graph.playback.play(a1.key)
+        e.player.mutableState.value = e.player.state.value.copy(upNext = listOf(EpisodeIds.encode(a2.key)))
+
+        e.graph.playback.next()
+
+        assertEquals(listOf("play", "next"), e.player.commands)
+        assertEquals(listOf(QueueEntry(a2.key)), e.t.queue.entries())
+    }
+
+    @Test
+    fun appNextIgnoresAStalePlan() = runTest(UnconfinedTestDispatcher()) {
+        val e = env()
+        e.graph.playback.start()
+        e.t.ready(a2.key)
+        e.t.queue.update { listOf(QueueEntry(a2.key)) }
+        e.graph.playback.play(a1.key)
+        e.player.mutableState.value = e.player.state.value.copy(upNext = listOf(EpisodeIds.encode(b1.key)))
+
+        e.graph.playback.next()
+
+        assertFalse("next" in e.player.commands)
+        assertEquals(EpisodeIds.encode(a2.key), e.player.played.last().first)
     }
 }

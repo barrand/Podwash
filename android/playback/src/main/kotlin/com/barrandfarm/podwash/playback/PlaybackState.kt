@@ -28,8 +28,9 @@ data class PlaybackState(
     val playWhenReady: Boolean = false,
     val isBuffering: Boolean = false,
     /**
-     * The loaded episode played to its natural end (player `STATE_ENDED`). The app's queue
-     * rules decide what plays next; the player itself never advances past a single item.
+     * The loaded episode played to its natural end (player `STATE_ENDED`) with nothing
+     * planned after it. When a next episode was planned the player moves onto it instead
+     * and reports the move through [PlaybackDependencies.queue].
      */
     val ended: Boolean = false,
     val speed: Float = 1f,
@@ -39,7 +40,7 @@ data class PlaybackState(
     val lastSkip: SkipJump? = null,
     val overlayMode: OverlayMode = OverlayMode.OFF,
     val sleepTimer: SleepTimerState = SleepTimerState.Off,
-    /** Episode ids queued after the current one in the player. */
+    /** The planned next episode id (at most one), from the app's queue rules. */
     val upNext: List<String> = emptyList(),
     /** Human-readable last playback error, cleared when playback recovers. */
     val error: String? = null

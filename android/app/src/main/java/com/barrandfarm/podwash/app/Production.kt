@@ -56,6 +56,7 @@ class ControllerPlaybackPort(private val controller: PlaybackController) : Playb
     override fun togglePlayPause() = controller.togglePlayPause()
     override fun pause() = controller.pause()
     override fun seekTo(positionMs: Long) = controller.seekTo(positionMs)
+    override fun skipToNext() = controller.skipToNext()
     override fun jumpBack() = controller.jumpBack()
     override fun jumpForward() = controller.jumpForward()
     override fun setSpeed(speed: Float) = controller.setSpeed(speed)

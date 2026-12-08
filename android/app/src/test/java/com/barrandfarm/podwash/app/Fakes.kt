@@ -225,6 +225,9 @@ class FakePlayer : PlaybackPort {
     override fun seekTo(positionMs: Long) {
         commands += "seek:$positionMs"
     }
+    override fun skipToNext() {
+        commands += "next"
+    }
     override fun jumpBack() {
         commands += "back"
     }

@@ -54,6 +54,48 @@ class BrowseTreeTest {
     }
 
     @Test
+    fun libraryIsAGridOfShowsAndEpisodeListsAreLists() = runBlocking {
+        val tabs = tree.children(BrowseTree.ROOT)!!.associateBy { it.id }
+        assertEquals(ChildStyle.GRID, tabs.getValue(BrowseTree.LIBRARY).childStyle)
+        assertEquals(ChildStyle.LIST, tabs.getValue(BrowseTree.QUEUE).childStyle)
+        assertEquals(ChildStyle.LIST, tabs.getValue(BrowseTree.RECENT).childStyle)
+        assertTrue(tree.children(BrowseTree.LIBRARY)!!.all { it.childStyle == ChildStyle.LIST })
+    }
+
+    @Test
+    fun episodesCarryMetadataAndProgress() = runBlocking {
+        val started = ep2.copy(durationMs = 100_000, positionMs = 25_000)
+        val played = ep1.copy(isPlayed = true, positionMs = 99_000)
+        val node = tree.episodeNode(started)
+        assertEquals("Episode 2", node.title)
+        assertEquals("Show", node.subtitle)
+        assertEquals(Completion.Partial(0.25), node.completion)
+        assertEquals(Completion.Played, tree.episodeNode(played).completion)
+        assertEquals(Completion.NotPlayed, tree.episodeNode(ep3).completion)
+        // A started episode with no known duration still shows as in progress.
+        assertEquals(Completion.Partial(0.0), tree.episodeNode(ep3.copy(positionMs = 5_000)).completion)
+    }
+
+    @Test
+    fun recentRootOffersTheLastPlayedEpisodeAtItsSavedPosition() = runBlocking {
+        val children = tree.children(BrowseTree.RECENT_ROOT)!!
+        assertEquals(listOf("podwash:episode:e2"), children.map { it.id })
+        assertEquals(1234L, children.single().episode!!.positionMs)
+        assertTrue(tree.recentRoot.browsable)
+        assertEquals(BrowseTree.RECENT_ROOT, tree.item(BrowseTree.RECENT_ROOT)!!.id)
+    }
+
+    @Test
+    fun anEmptyLibraryBrowsesToEmptyLists() = runBlocking {
+        val empty = BrowseTree(EmptyPlaybackLibrary)
+        assertEquals(3, empty.children(BrowseTree.ROOT)!!.size)
+        for (tab in listOf(BrowseTree.LIBRARY, BrowseTree.QUEUE, BrowseTree.RECENT, BrowseTree.RECENT_ROOT)) {
+            assertEquals(emptyList<BrowseNode>(), empty.children(tab))
+        }
+        assertNull(empty.item("podwash:episode:e1"))
+    }
+
+    @Test
     fun mediaIdRoundTrip() {
         assertEquals("e9", BrowseTree.episodeIdOf(BrowseTree.mediaIdFor("e9")))
         assertNull(BrowseTree.episodeIdOf("podwash:podcast:p1"))
