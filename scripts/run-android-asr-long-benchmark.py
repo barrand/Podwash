@@ -107,9 +107,10 @@ def prepare(args):
 
 
 def device_state(adb):
-    power = sh(adb, "shell", "dumpsys power")
-    battery = sh(adb, "shell", "dumpsys battery")
-    thermal = sh(adb, "shell", "dumpsys thermalservice")
+    # dumpsys occasionally fails transiently; a missing sample is better than aborting a run.
+    power = sh(adb, "shell", "dumpsys power", check=False) or ""
+    battery = sh(adb, "shell", "dumpsys battery", check=False) or ""
+    thermal = sh(adb, "shell", "dumpsys thermalservice", check=False) or ""
     def field(text, name):
         match = re.search(rf"{name}[=:]\s*(\S+)", text)
         return match.group(1) if match else None
@@ -242,8 +243,9 @@ def worker(args):
         raise SystemExit(f"{remote} is not on the phone")
     target_words = push_words(adb, args.out)
     jd = job_dir(args.episode)
-    sh(adb, "shell", "am", "force-stop", APP_ID)
-    if not args.keep_state:
+    if not args.attach:
+        sh(adb, "shell", "am", "force-stop", APP_ID)
+    if not args.keep_state and not args.attach:
         run_as(adb, f"rm -rf {jd}")
     if args.unplug:
         sh(adb, "shell", "dumpsys battery unplug")
@@ -252,13 +254,15 @@ def worker(args):
               "target_words": target_words, "unplugged": args.unplug, "events": events}
     try:
         before = device_state(adb)
-        sh(adb, "shell", "input keyevent KEYCODE_WAKEUP")
-        sh(adb, "shell", "wm dismiss-keyguard", check=False)
-        sh(adb, "shell", "am", "start", "-W", "-n", ACTIVITY, "--es", "worker_episode", args.episode,
-           "--es", "worker_audio", Path(args.audio).name)
+        if not args.attach:
+            sh(adb, "shell", "input keyevent KEYCODE_WAKEUP")
+            sh(adb, "shell", "wm dismiss-keyguard", check=False)
+            sh(adb, "shell", "am", "start", "-W", "-n", ACTIVITY, "--es", "worker_episode", args.episode,
+               "--es", "worker_audio", Path(args.audio).name)
         start = time.monotonic()
         time.sleep(5)
         screen_off(adb)
+        record["attached"] = args.attach
         print(f"{args.episode}: worker enqueued, screen off", flush=True)
         killed = cancelled = idled = False
         wakes = 0
@@ -356,6 +360,7 @@ def main():
     w.add_argument("--kill-after-s", type=int, default=0, help="kill -9 the app process once, after this many seconds")
     w.add_argument("--cancel-after-s", type=int, default=0)
     w.add_argument("--keep-state", action="store_true", help="Do not delete the job directory first")
+    w.add_argument("--attach", action="store_true", help="Monitor a run that is already going; enqueue nothing")
     w.set_defaults(func=worker)
     args = parser.parse_args()
     args.func(args)

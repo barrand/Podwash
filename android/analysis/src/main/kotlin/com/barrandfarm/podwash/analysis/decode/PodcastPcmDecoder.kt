@@ -116,31 +116,48 @@ class PodcastPcmDecoder(
             var inputDone = false
             while (true) {
                 checkCancelled()
-                if (!inputDone) inputDone = feed(extractor, codec)
-                val index = codec.dequeueOutputBuffer(info, timeoutUs)
-                when {
-                    index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> onFormat(codec.outputFormat)
-                    index >= 0 -> {
-                        val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                        try {
-                            if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
-                                consume(codec, index, info)
-                            }
-                        } finally {
-                            codec.releaseOutputBuffer(index, false)
-                        }
-                        if (eos) break
+                // Keep the codec's input queue full without blocking, then drain every ready output.
+                // Block (up to timeoutUs) only when neither side moved: feeding one frame and then
+                // waiting for its output kept the pipeline one frame deep, which made an hour of
+                // MP3 take minutes on the phone.
+                var progressed = false
+                while (!inputDone) {
+                    val fed = feed(extractor, codec, 0) ?: break
+                    progressed = true
+                    inputDone = fed
+                }
+                while (true) {
+                    val index = codec.dequeueOutputBuffer(info, if (progressed) 0 else timeoutUs)
+                    if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        onFormat(codec.outputFormat)
+                        progressed = true
+                        continue
                     }
-                    // INFO_TRY_AGAIN_LATER and the deprecated buffers-changed signal: loop.
+                    if (index < 0) break // INFO_TRY_AGAIN_LATER and the deprecated buffers-changed signal.
+                    progressed = true
+                    val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    try {
+                        if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                            consume(codec, index, info)
+                        }
+                    } finally {
+                        codec.releaseOutputBuffer(index, false)
+                    }
+                    if (eos) {
+                        resampler?.let(::finishResampler)
+                        return
+                    }
                 }
             }
-            resampler?.let(::finishResampler)
         }
 
-        /** Queues one compressed sample, or end of stream. Returns true once input is done. */
-        private fun feed(extractor: MediaExtractor, codec: MediaCodec): Boolean {
-            val index = codec.dequeueInputBuffer(timeoutUs)
-            if (index < 0) return false
+        /**
+         * Queues one compressed sample, or end of stream. Returns null when no input buffer was free
+         * within [timeout], true once end of stream is queued, false otherwise.
+         */
+        private fun feed(extractor: MediaExtractor, codec: MediaCodec, timeout: Long): Boolean? {
+            val index = codec.dequeueInputBuffer(timeout)
+            if (index < 0) return null
             val size = extractor.readSampleData(codec.getInputBuffer(index)!!, 0)
             return if (size < 0) {
                 codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)

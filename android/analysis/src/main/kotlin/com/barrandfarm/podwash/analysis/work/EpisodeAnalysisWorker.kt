@@ -100,6 +100,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         }
         diagnostics.decodeNanos = prepared.decodeNanos
         diagnostics.decodeReused = prepared.reused
+        diagnostics.resampleNanos = prepared.resampleNanos
         diagnostics.decoded = prepared.decoded
 
         val source = try {
@@ -189,6 +190,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
     private class Diagnostics(val store: AnalysisArtifactStore, val episodeId: String, val attempt: Int) {
         var decodeNanos = 0L
         var decodeReused = false
+        var resampleNanos = 0L
         var decoded = false
 
         fun write(outcome: AnalysisOutcome, started: Long) = write(
@@ -213,6 +215,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                 put("decoded", decoded)
                 put("decode_reused", decodeReused)
                 put("decode_ms", decodeNanos / 1e6)
+                put("resample_ms", resampleNanos / 1e6)
                 put("analysis_ms", (elapsed - decodeNanos) / 1e6)
                 if (artifacts != null) {
                     put("word_count", artifacts.words.size)

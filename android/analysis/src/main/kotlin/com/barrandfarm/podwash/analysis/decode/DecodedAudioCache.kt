@@ -28,7 +28,14 @@ class DecodedAudioCache(
     private val decoder: PodcastPcmDecoder = PodcastPcmDecoder(),
     private val headroomBytes: Long = 32L shl 20,
 ) {
-    data class Prepared(val wav: File, val decoded: Boolean, val reused: Boolean, val decodeNanos: Long)
+    data class Prepared(
+        val wav: File,
+        val decoded: Boolean,
+        val reused: Boolean,
+        val decodeNanos: Long,
+        /** Part of [decodeNanos] spent resampling and writing, from [DecodeResult.resampleNanos]. */
+        val resampleNanos: Long = 0,
+    )
 
     class InsufficientSpaceException(val required: Long, val available: Long) :
         Exception("Decoding needs $required bytes; $available available")
@@ -53,12 +60,13 @@ class DecodedAudioCache(
         val partial = File(directory, "decoded.wav.partial")
         val started = System.nanoTime()
         var samples = 0L
+        var result: DecodeResult? = null
         RandomAccessFile(partial, "rw").use { raw ->
             raw.setLength(0)
             raw.write(ByteArray(HeaderBytes))
             val out = BufferedOutputStream(FileOutputStream(raw.fd), 1 shl 16)
             var bytes = ByteArray(0)
-            decoder.decode(source, { pcm, count ->
+            result = decoder.decode(source, { pcm, count ->
                 if (bytes.size < count * 2) bytes = ByteArray(count * 2)
                 for (i in 0 until count) {
                     val v = pcm[i].toInt()
@@ -75,7 +83,10 @@ class DecodedAudioCache(
         }
         check(partial.renameTo(wav)) { "Cannot move the decoded audio into place" }
         AnalysisArtifactStore.writeAtomically(stamp, expectedStamp.toByteArray())
-        return Prepared(wav, decoded = true, reused = false, decodeNanos = System.nanoTime() - started)
+        return Prepared(
+            wav, decoded = true, reused = false, decodeNanos = System.nanoTime() - started,
+            resampleNanos = result?.resampleNanos ?: 0,
+        )
     }
 
     fun discard() {
