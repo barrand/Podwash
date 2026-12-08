@@ -63,7 +63,9 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
     override suspend fun doWork(): Result {
         val episodeId = inputData.getString(KEY_EPISODE_ID) ?: return Result.failure(reason("missing_input"))
         val audio = inputData.getString(KEY_AUDIO_PATH)?.let(::File) ?: return Result.failure(reason("missing_input"))
-        val words = inputData.getStringArray(KEY_WORDS)?.toSet() ?: emptySet()
+        val words = readWords(File(applicationContext.filesDir, STORE_DIRECTORY), episodeId)
+            ?: inputData.getStringArray(KEY_WORDS)?.toSet()
+            ?: return Result.failure(reason("missing_input"))
 
         try {
             setForeground(foregroundInfo(percent = null))
@@ -243,6 +245,8 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
     companion object {
         const val KEY_EPISODE_ID = "episode_id"
         const val KEY_AUDIO_PATH = "audio_path"
+
+        /** Legacy: work enqueued before the word list moved to `words.json`. */
         const val KEY_WORDS = "words"
         const val KEY_PROGRESS_PERCENT = "progress_percent"
         const val KEY_WORD_COUNT = "word_count"
@@ -254,16 +258,43 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         private const val MAX_ATTEMPTS = 5
         private const val WAKE_LOCK_TIMEOUT_MS = 2L * 60 * 60 * 1_000
 
+        private const val WORDS_FILE = "words.json"
+
+        /** The word list [enqueue] stored for [episodeId], or null if there is none or it is unreadable. */
+        internal fun readWords(root: File, episodeId: String): Set<String>? = try {
+            val file = File(AnalysisArtifactStore(root).jobDirectory(episodeId), WORDS_FILE)
+            kotlinx.serialization.json.Json.parseToJsonElement(file.readText())
+                .let { it as kotlinx.serialization.json.JsonArray }
+                .map { (it as kotlinx.serialization.json.JsonPrimitive).also { p -> require(p.isString) }.content }
+                .toSet()
+        } catch (_: Exception) {
+            null
+        }
+
         fun uniqueWorkName(episodeId: String) = "episode-analysis:$episodeId"
 
-        /** Enqueues analysis of [audio] (MP3, AAC/M4A, or 16 kHz mono WAV), keeping any run already queued for the episode. */
+        /**
+         * Enqueues analysis of [audio] (MP3, AAC/M4A, or 16 kHz mono WAV), keeping any run already
+         * queued for the episode.
+         *
+         * [words] are written to `<job dir>/words.json` rather than into the request: WorkManager
+         * input data is limited to 10 KB, which a large custom profile exceeds. A run that is only
+         * queued picks up the latest list. Writes a small file; call it off the main thread.
+         */
         fun enqueue(context: Context, episodeId: String, audio: File, words: Set<String>): Operation {
+            val store = AnalysisArtifactStore(File(context.filesDir, STORE_DIRECTORY))
+            val json = kotlinx.serialization.json.buildJsonArray {
+                words.sorted().forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) }
+            }
+            AnalysisArtifactStore.writeAtomically(
+                File(store.jobDirectory(episodeId), WORDS_FILE),
+                json.toString().toByteArray()
+            )
             val request = OneTimeWorkRequestBuilder<EpisodeAnalysisWorker>()
                 .setInputData(
                     workDataOf(
                         KEY_EPISODE_ID to episodeId,
-                        KEY_AUDIO_PATH to audio.absolutePath,
-                        KEY_WORDS to words.toTypedArray()
+                        KEY_AUDIO_PATH to audio.absolutePath
                     )
                 )
                 .setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build())

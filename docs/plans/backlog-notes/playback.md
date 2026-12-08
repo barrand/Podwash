@@ -22,7 +22,7 @@ with synthetic audio only. No adb or emulator was used.
    AAC/M4A episode with a mute span on a known word; record the device output (or tap
    the PCM after the processor with a debug sink) and measure where silence starts and
    ends relative to the word. Expected: within ±10 ms of the span edges plus the 20 ms
-   outside ramps. Since `d14fa6d9`'s follow-up, `PodcastPcmDecoder` drops the
+   outside ramps. Since `99d50b3d`, `PodcastPcmDecoder` drops the
    container's declared encoder delay (`KEY_ENCODER_DELAY`; MP3 ~1105 samples ≈ 25 ms,
    AAC 2112 ≈ 48 ms) as ExoPlayer does, and `last-run.json` records
    `trimmed_priming_frames`. Check that it is non-zero for both files and that spans no
