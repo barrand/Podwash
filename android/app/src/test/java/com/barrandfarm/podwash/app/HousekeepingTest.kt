@@ -68,7 +68,7 @@ class HousekeepingTest {
             { com.barrandfarm.podwash.core.queue.NetworkConditions.WIFI },
             backgroundScope,
             "test",
-            dismissals
+            dismissals = dismissals
         )
         graph.preparation.start()
         return Env(t, downloads, analysis, graph)
