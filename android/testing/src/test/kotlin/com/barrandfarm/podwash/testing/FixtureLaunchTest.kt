@@ -23,7 +23,7 @@ class FixtureLaunchTest {
     fun scenarioAndRunIdAreRead() {
         val launch =
             FixtureLaunch.from(
-                args(FixtureLaunch.SCENARIO_KEY to "library-seeded", FixtureLaunch.RUN_ID_KEY to "run-42"),
+                args(FixtureLaunch.SCENARIO_KEY to "library-seeded", FixtureLaunch.RUN_ID_KEY to "run-42")
             )!!
         assertEquals("library-seeded", launch.scenario)
         assertEquals("run-42", launch.runId)
