@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -260,4 +261,159 @@ tasks.withType<Test>().configureEach {
     val fixtures = rootProject.file("../PodWash/PodWashTests/Fixtures")
     inputs.dir(fixtures)
     systemProperty("podwash.fixtures", fixtures.absolutePath)
+}
+
+// ---------------------------------------------------------------------------
+// R8 mapping guard. Vosk binds libvosk.so through JNA, and JNA finds Java
+// classes, fields and callbacks by name from native code; WorkManager
+// re-creates workers from the class name it persisted. If R8 renames or drops
+// any of these, release recognition fails only at run time, on a device. This
+// task reads the R8 mapping.txt and usage.txt of every minified variant and
+// fails the build instead. assemble<Variant> and bundle<Variant> depend on it.
+// ---------------------------------------------------------------------------
+val r8RequiredClasses =
+    listOf(
+        // Vosk API bound by JNA direct mapping (Native.register).
+        "org.vosk.LibVosk",
+        "org.vosk.Model",
+        "org.vosk.Recognizer",
+        // JNA core types looked up from native code.
+        "com.sun.jna.Native",
+        "com.sun.jna.NativeLibrary",
+        "com.sun.jna.Pointer",
+        "com.sun.jna.PointerType",
+        "com.sun.jna.Structure",
+        "com.sun.jna.Callback",
+        "com.sun.jna.CallbackReference",
+        "com.sun.jna.Memory",
+        // WorkManager instantiates workers by their persisted class name.
+        "com.barrandfarm.podwash.analysis.work.EpisodeAnalysisWorker"
+    )
+
+// Members that must survive under their own names, as R8's seeds.txt prints
+// them ("Class: member"). JNA binds each LibVosk native method to the libvosk
+// symbol of the same name; WorkManager calls the worker's two-argument
+// constructor reflectively. R8 leaves unrenamed members out of mapping.txt,
+// so seeds.txt (what -keep rules matched) is the source for these.
+val r8RequiredSeeds =
+    listOf(
+        "org.vosk.LibVosk: com.sun.jna.Pointer vosk_model_new(java.lang.String)",
+        "org.vosk.LibVosk: com.sun.jna.Pointer vosk_recognizer_new(org.vosk.Model,float)",
+        "org.vosk.LibVosk: boolean vosk_recognizer_accept_waveform(com.sun.jna.Pointer,byte[],int)",
+        "org.vosk.LibVosk: boolean vosk_recognizer_accept_waveform_s(com.sun.jna.Pointer,short[],int)",
+        "org.vosk.LibVosk: void vosk_recognizer_set_words(com.sun.jna.Pointer,boolean)",
+        "org.vosk.LibVosk: java.lang.String vosk_recognizer_result(com.sun.jna.Pointer)",
+        "org.vosk.LibVosk: java.lang.String vosk_recognizer_final_result(com.sun.jna.Pointer)",
+        "org.vosk.LibVosk: void vosk_recognizer_free(com.sun.jna.Pointer)",
+        "org.vosk.LibVosk: void vosk_model_free(com.sun.jna.Pointer)",
+        "com.barrandfarm.podwash.analysis.work.EpisodeAnalysisWorker: " +
+            "EpisodeAnalysisWorker(android.content.Context,androidx.work.WorkerParameters)"
+    )
+
+// No member of these classes may be renamed or removed.
+val r8IntactClasses = listOf("org.vosk.LibVosk", "org.vosk.Model", "org.vosk.Recognizer")
+
+abstract class VerifyR8MappingTask : DefaultTask() {
+    @get:InputFile
+    abstract val mappingFile: RegularFileProperty
+
+    @get:Input
+    abstract val requiredClasses: ListProperty<String>
+
+    @get:Input
+    abstract val requiredSeeds: ListProperty<String>
+
+    @get:Input
+    abstract val intactClasses: ListProperty<String>
+
+    @TaskAction
+    fun verify() {
+        val mapping = mappingFile.get().asFile
+        val problems = mutableListOf<String>()
+        val intact = intactClasses.get().toSet()
+
+        // mapping.txt: "original.Name -> obfuscated.Name:" then indented member
+        // lines "[lines:]type name(args)[:lines] -> newName". R8 also writes
+        // "#" metadata lines, top-level and indented.
+        val classes = mutableMapOf<String, String>()
+        var current: String? = null
+        mapping.forEachLine { line ->
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#") || " -> " !in trimmed) return@forEachLine
+            val (from, to) = trimmed.removeSuffix(":").split(" -> ", limit = 2)
+            if (!line.startsWith(" ")) {
+                classes[from] = to
+                current = from
+            } else if (current in intact) {
+                val name = from.substringBefore('(').substringAfterLast(' ')
+                if (name != to && !name.startsWith("<")) problems += "$current.$name was renamed to $to"
+            }
+        }
+        requiredClasses.get().forEach { name ->
+            when (val mapped = classes[name]) {
+                null -> problems += "$name is missing from mapping.txt (removed by R8)"
+                name -> Unit
+                else -> problems += "$name was renamed to $mapped"
+            }
+        }
+
+        val dir = mapping.parentFile
+        val seeds = dir.resolve("seeds.txt")
+        if (seeds.isFile) {
+            val kept = seeds.readLines().toSet()
+            requiredSeeds.get().filter { it !in kept }.forEach { problems += "not kept by a -keep rule: $it" }
+        } else {
+            problems += "seeds.txt not found in $dir"
+        }
+
+        // usage.txt lists what R8 removed: a class on its own line, removed
+        // members indented under it. Trivial static initialisers (JNA's
+        // Pointer.NULL = null) are folded away harmlessly, so <clinit> is allowed.
+        val usage = dir.resolve("usage.txt")
+        if (usage.isFile) {
+            var removedFrom: String? = null
+            usage.forEachLine { line ->
+                if (!line.startsWith(" ")) {
+                    removedFrom = line.trim().removeSuffix(":")
+                    if (!line.trim().endsWith(":") && removedFrom in requiredClasses.get()) {
+                        problems += "$removedFrom was removed (usage.txt)"
+                    }
+                } else if (removedFrom in intact && "<clinit>" !in line) {
+                    problems += "$removedFrom member removed (usage.txt): ${line.trim()}"
+                }
+            }
+        } else {
+            problems += "usage.txt not found in $dir"
+        }
+
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "R8 lost code that release recognition needs; fix app/proguard-rules.pro:\n  " +
+                    problems.joinToString("\n  ")
+            )
+        }
+        logger.lifecycle(
+            "R8 mapping OK: ${requiredClasses.get().size} classes unrenamed, ${requiredSeeds.get().size} members kept"
+        )
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        if (variant.isMinifyEnabled) {
+            val cap = variant.name.replaceFirstChar { it.uppercase() }
+            val verify =
+                tasks.register<VerifyR8MappingTask>("verify${cap}R8Mapping") {
+                    group = "verification"
+                    description = "Fails if R8 renamed or removed the JNA, Vosk or worker classes in ${variant.name}."
+                    mappingFile.set(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
+                    requiredClasses.set(r8RequiredClasses)
+                    requiredSeeds.set(r8RequiredSeeds)
+                    intactClasses.set(r8IntactClasses)
+                }
+            tasks
+                .matching { it.name == "assemble$cap" || it.name == "bundle$cap" }
+                .configureEach { dependsOn(verify) }
+        }
+    }
 }

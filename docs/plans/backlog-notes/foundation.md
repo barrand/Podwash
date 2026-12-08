@@ -86,7 +86,59 @@ wired; add it once manual internal releases work.
   `android\gradlew.bat -p android ktlintFormatPaths -PktlintPaths=<files>` on the
   merged files, or `ktlintBaseline` to accept what remains.
 
-## 6. Deferred
+## 6. R8 release build and on-device recognition
+
+Release and internal builds minify with R8 (`isMinifyEnabled`, resource
+shrinking). Recognition in a minified build has been checked only at build
+time, never on a device.
+
+What is in place:
+
+- `android/app/proguard-rules.pro` keeps JNA (`com.sun.jna.**`, subclasses
+  and their public members: Structure fields, Callback methods) and
+  `org.vosk.**`. Neither the Vosk 0.3.75 AAR nor the JNA 5.18.1 AAR ships
+  consumer rules, so the rules follow the JNA FAQ's "JNA on Android" section,
+  widened from `com.sun.jna.*` to `com.sun.jna.**`.
+- WorkManager's own consumer rules keep worker *names* only when R8 keeps the
+  class. `src/main` doesn't enqueue the analysis worker yet; only the debug
+  benchmark does. So without a rule, R8 dropped `EpisodeAnalysisWorker` and the
+  whole `:analysis` pipeline from release. An explicit `-keep` on the worker's
+  `(Context, WorkerParameters)` constructor now keeps it. Its reachable code
+  (the Vosk engine and decoder) is minified normally.
+- `:app:verifyReleaseR8Mapping` / `:app:verifyInternalR8Mapping` run on every
+  `assemble`/`bundle` of a minified variant. They read `mapping.txt`,
+  `seeds.txt` and `usage.txt` and fail the build if any of these is renamed or
+  removed: the JNA core classes, `org.vosk.LibVosk`/`Model`/`Recognizer` and
+  their members, the LibVosk native methods the engine calls, or the worker
+  and its constructor. R8 leaves unrenamed members out of `mapping.txt`, so
+  member checks use `seeds.txt`. Removing the Vosk and worker keep rules was
+  confirmed to fail the build. The lists live in `android/app/build.gradle.kts`;
+  add to them when the app starts using another JNA type or worker.
+- Removed static initialisers in `usage.txt` are allowed. `com.sun.jna.Pointer`
+  and `org.vosk.android.StorageService` lose a constant-only `<clinit>`
+  (`NULL = null`, `TAG`), which is harmless.
+
+Needs a device (not done; the phone was busy with benchmarks, and adb was off
+limits for this work):
+
+1. `android\gradlew.bat -p android :app:assembleRelease`. Without a release
+   keystore this is debug-signed (see section 1), so it installs over the debug
+   build. If it is signed with the real release key, uninstall the debug build
+   first (same application ID, different signature).
+2. `adb install -r android/app/build/outputs/apk/release/app-release.apk`.
+3. Run one episode analysis in the release app. Before the integration work
+   wires analysis into the UI, the release app has no entry point that enqueues
+   `EpisodeAnalysisWorker` (the benchmark service is debug-only), so this step
+   waits for that wiring. Watch `adb logcat` for `UnsatisfiedLinkError`,
+   `NoSuchMethodError`, `ClassNotFoundException` or JNA `Error looking up
+   function`. Then check the analysis completes with a word count close to
+   the debug build's on the same episode.
+4. If it fails, retrace the stack with
+   `android/app/build/outputs/mapping/release/mapping.txt`, add the missing
+   keep rule, and add the class or member to the lists in
+   `verifyReleaseR8Mapping`.
+
+## 7. Deferred
 
 - Gradle dependency verification (`gradle/verification-metadata.xml`): skipped
   while several sessions add dependencies in parallel, because every new
