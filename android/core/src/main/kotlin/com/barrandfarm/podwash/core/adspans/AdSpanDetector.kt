@@ -11,13 +11,18 @@ import kotlinx.coroutines.flow.flow
 /** Stable, transcript-free failure categories for UI and logs. */
 enum class AdDetectionFailure {
     CREDENTIALS,
+
+    /** No Firebase configuration in this build. Not retried. */
+    NOT_CONFIGURED,
+    FIREBASE_AUTH,
+    APP_CHECK,
     UNAUTHORIZED,
     NETWORK,
     RATE_LIMITED,
     SERVICE_UNAVAILABLE,
     REJECTED,
     INVALID_RESPONSE,
-    TIMEOUT,
+    TIMEOUT
 }
 
 sealed interface AdDetectionState {
@@ -41,7 +46,7 @@ data class AdDetectionPolicy(
     /** Matches the iOS client: duplicate jobs can be owned by another instance for a while. */
     val pollDelays: List<Duration> = listOf(1, 2, 5, 10, 20).map { it.seconds },
     /** Used when a 429 carries no `Retry-After`. The backend allows 20 submits per hour per client. */
-    val rateLimitRetryDelays: List<Duration> = listOf(30.seconds, 120.seconds),
+    val rateLimitRetryDelays: List<Duration> = listOf(30.seconds, 120.seconds)
 )
 
 /**
@@ -54,7 +59,7 @@ class AdSpanDetector(
     private val api: AdSpanApi,
     private val consentGranted: () -> Boolean,
     private val policy: AdDetectionPolicy = AdDetectionPolicy(),
-    private val sleep: suspend (Duration) -> Unit = { delay(it) },
+    private val sleep: suspend (Duration) -> Unit = { delay(it) }
 ) {
     fun detect(request: AdSpanRequest): Flow<AdDetectionState> = flow {
         emit(run(request))
@@ -82,7 +87,7 @@ class AdSpanDetector(
 
     private suspend fun FlowCollector<AdDetectionState>.resolve(
         request: AdSpanRequest,
-        submitted: AdSpanResponse,
+        submitted: AdSpanResponse
     ): AdDetectionState.Terminal {
         if (submitted.status == AdSpanStatus.COMPLETE) return complete(request, submitted)
         if (submitted.jobId.isEmpty()) return AdDetectionState.Failed(AdDetectionFailure.INVALID_RESPONSE)
@@ -125,7 +130,14 @@ class AdSpanDetector(
     private fun failure(result: AdSpanApiResult): AdDetectionState.Terminal = when (result) {
         AdSpanApiResult.CloudDisabled -> AdDetectionState.CloudDisabled
         is AdSpanApiResult.RateLimited -> AdDetectionState.Failed(AdDetectionFailure.RATE_LIMITED)
-        AdSpanApiResult.CredentialsUnavailable -> AdDetectionState.Failed(AdDetectionFailure.CREDENTIALS)
+        is AdSpanApiResult.CredentialsUnavailable -> AdDetectionState.Failed(
+            when (result.failure) {
+                CredentialFailure.NOT_CONFIGURED -> AdDetectionFailure.NOT_CONFIGURED
+                CredentialFailure.FIREBASE_AUTH -> AdDetectionFailure.FIREBASE_AUTH
+                CredentialFailure.APP_CHECK -> AdDetectionFailure.APP_CHECK
+                CredentialFailure.UNAVAILABLE -> AdDetectionFailure.CREDENTIALS
+            }
+        )
         is AdSpanApiResult.Unauthorized -> AdDetectionState.Failed(AdDetectionFailure.UNAUTHORIZED)
         is AdSpanApiResult.NetworkFailure -> AdDetectionState.Failed(AdDetectionFailure.NETWORK)
         is AdSpanApiResult.ServiceUnavailable -> AdDetectionState.Failed(AdDetectionFailure.SERVICE_UNAVAILABLE)

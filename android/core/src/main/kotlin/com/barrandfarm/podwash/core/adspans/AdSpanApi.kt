@@ -20,7 +20,20 @@ data class CloudCredentials(val idToken: String, val appCheckToken: String) {
     override fun toString() = "CloudCredentials(<redacted>)"
 }
 
-class CloudCredentialException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** Why credentials could not be produced; maps to the iOS diagnostic categories. */
+enum class CredentialFailure {
+    /** The build carries no Firebase configuration (`google-services.json`); cloud is unavailable. */
+    NOT_CONFIGURED,
+    FIREBASE_AUTH,
+    APP_CHECK,
+    UNAVAILABLE
+}
+
+class CloudCredentialException(
+    message: String,
+    cause: Throwable? = null,
+    val failure: CredentialFailure = CredentialFailure.UNAVAILABLE
+) : Exception(message, cause)
 
 /** Injected by the app (Firebase Auth + App Check); core has no Firebase dependency. */
 fun interface CloudCredentialProvider {
@@ -41,7 +54,7 @@ sealed interface AdSpanApiResult {
     data class Unauthorized(val httpStatus: Int) : AdSpanApiResult
     data class Rejected(val httpStatus: Int) : AdSpanApiResult
     data object InvalidResponse : AdSpanApiResult
-    data object CredentialsUnavailable : AdSpanApiResult
+    data class CredentialsUnavailable(val failure: CredentialFailure = CredentialFailure.UNAVAILABLE) : AdSpanApiResult
     data class NetworkFailure(val cause: IOException) : AdSpanApiResult
 }
 
@@ -53,7 +66,7 @@ interface AdSpanApi {
 class OkHttpAdSpanApi(
     private val baseUrl: HttpUrl,
     private val credentials: CloudCredentialProvider,
-    private val client: OkHttpClient = OkHttpClient(),
+    private val client: OkHttpClient = OkHttpClient()
 ) : AdSpanApi {
     override suspend fun submit(request: AdSpanRequest): AdSpanApiResult {
         val body = AdSpanJson.encodeToString(AdSpanRequest.serializer(), request).toRequestBody(JSON)
@@ -72,8 +85,8 @@ class OkHttpAdSpanApi(
     private suspend fun execute(builder: Request.Builder): AdSpanApiResult {
         val tokens = try {
             credentials.credentials()
-        } catch (_: CloudCredentialException) {
-            return AdSpanApiResult.CredentialsUnavailable
+        } catch (error: CloudCredentialException) {
+            return AdSpanApiResult.CredentialsUnavailable(error.failure)
         }
         val request = builder
             .header("Authorization", "Bearer ${tokens.idToken}")
@@ -99,8 +112,18 @@ class OkHttpAdSpanApi(
                 AdSpanApiResult.InvalidResponse
             }
             401, 403 -> AdSpanApiResult.Unauthorized(code)
-            429 -> AdSpanApiResult.RateLimited(response.header("Retry-After")?.toLongOrNull()?.takeIf { it >= 0 }?.seconds)
-            503 -> if (detail(text) == CLOUD_DISABLED_DETAIL) AdSpanApiResult.CloudDisabled else AdSpanApiResult.ServiceUnavailable(code)
+            429 -> AdSpanApiResult.RateLimited(
+                response.header("Retry-After")?.toLongOrNull()?.takeIf {
+                    it >= 0
+                }?.seconds
+            )
+            503 -> if (detail(text) ==
+                CLOUD_DISABLED_DETAIL
+            ) {
+                AdSpanApiResult.CloudDisabled
+            } else {
+                AdSpanApiResult.ServiceUnavailable(code)
+            }
             in 500..599 -> AdSpanApiResult.ServiceUnavailable(code)
             else -> AdSpanApiResult.Rejected(code)
         }
