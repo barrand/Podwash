@@ -33,6 +33,12 @@ agent once its prerequisite lands.
   - Model distribution (download on first use, checksum-verified, because
     bundling the 70.9 MB model leaves little room under the 150 MB app limit).
   - Engine choice (Vosk for now, behind the recognizer interface).
+  - Cloud consent source. `:data` settings and `:cloud`'s `CloudConsentStore`
+    both store consent and can disagree. The default is to make the UI use only
+    `CloudAdDetection` and retire the `:data` flags.
+  - Next from the notification, Bluetooth, or Android Auto. It can't skip yet.
+    The default is to advance by the app's queue rules rather than Up Next
+    order.
 - [ ] **Annotated natural-speech clips.** The engine choice needs short
   multi-speaker clips with word boundaries marked by a person, not by a
   recognizer. Either annotate a few minutes or approve a rights-cleared corpus
@@ -78,6 +84,10 @@ on-device checks in one of these files:
 
 - [Analysis](backlog-notes/analysis.md): worker API for the app, artifact
   identity, decoder experiments.
+- [Integration](backlog-notes/integration.md): how `:app` wires the modules,
+  known gaps, and 8 on-device checks.
+- [Cloud](backlog-notes/cloud.md): Firebase, Anonymous Auth, App Check,
+  staging test, and wiring `:cloud` into `:app`, which isn't done yet.
 - [Core cleaning](backlog-notes/core-cleaning.md): word matching, intervals,
   cache keys, transcript.
 - [Core queue](backlog-notes/core-queue.md): queue, Smart Autoplay,
