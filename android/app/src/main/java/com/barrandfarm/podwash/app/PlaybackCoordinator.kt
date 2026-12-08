@@ -3,11 +3,14 @@ package com.barrandfarm.podwash.app
 import com.barrandfarm.podwash.core.model.EpisodeKey
 import com.barrandfarm.podwash.core.model.QueueIntent
 import com.barrandfarm.podwash.core.queue.AdvanceDecision
+import com.barrandfarm.podwash.core.queue.AdvancePolicy
+import com.barrandfarm.podwash.core.queue.CandidateStatus
 import com.barrandfarm.podwash.core.queue.QueueAdvancer
 import com.barrandfarm.podwash.core.repository.ListeningStores
 import com.barrandfarm.podwash.core.session.RestoreOutcome
 import com.barrandfarm.podwash.core.session.SessionRestore
 import com.barrandfarm.podwash.playback.PlaybackState
+import com.barrandfarm.podwash.playback.queue.QueueAdvance
 import com.barrandfarm.podwash.playback.timer.SleepTimerState
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -25,11 +28,15 @@ data class RestoredEpisode(val key: EpisodeKey, val positionSeconds: Double)
 /**
  * Connects the player to the queue rules (`QueueAdvancer`, `SessionRestore`).
  *
- * The player only ever holds one episode; this class decides every handoff. A natural end calls
- * `onPlaybackEnded` with the session's run ID, Next calls `onSkipToNext`, and a direct Play calls
- * `startImmediately`. A `Play` decision is accepted before the next episode is loaded, so its Up
- * Next entry is already consumed when the service resolves it. `Waiting` holds the handoff until
- * preparation changes ([resumePending]).
+ * This class decides every handoff. The service plans the next episode into the player ahead of
+ * time ([peekNext], through `QueuePlaybackAdapter`), so when it is ready the transition is gapless
+ * and Next works from the notification, Bluetooth and Auto; the service then reports the move
+ * ([onServiceAdvanced]) and this class commits it: `onPlaybackEnded` or `onSkipToNext`, then
+ * `accept`. When nothing was planned (the next episode is still preparing, or there is none) the
+ * player ends, and a natural end calls `onPlaybackEnded` with the session's run ID, Next calls
+ * `onSkipToNext`, and a direct Play calls `startImmediately`. A `Play` decision is accepted before
+ * the next episode is loaded, so its Up Next entry is already consumed when the service resolves
+ * it. `Waiting` holds the handoff until preparation changes ([resumePending]).
  *
  * On launch [restoreSession] shows the last session paused (ADR-027: never autoplay). A session
  * that ended while waiting for preparation resumes its handoff with the same run ID, so History
@@ -54,6 +61,9 @@ class PlaybackCoordinator(
     private var lastEpisodeId: String? = null
     private var handledEnd: String? = null
     private var lastSleepTimer: SleepTimerState = SleepTimerState.Off
+
+    /** An episode the service moved onto and reported; its commit adopts it, not [onPlayerState]. */
+    @Volatile private var reportedAdvanceTo: String? = null
 
     fun start() {
         scope.launch { player.state.collect { onPlayerState(it) } }
@@ -114,10 +124,21 @@ class PlaybackCoordinator(
         }
     }
 
-    /** Next: keeps the outgoing position and resolves the handoff. */
+    /**
+     * Next: keeps the outgoing position and resolves the handoff. When the player already holds
+     * the episode the rules pick, it moves there itself (gapless) and reports the move.
+     */
     suspend fun next() = lock.withLock {
         val state = player.state.value
         val key = state.episode?.id?.let(EpisodeIds::decode) ?: mutableRestored.value?.key ?: return@withLock
+        val planned = state.upNext.firstOrNull()
+        if (state.episode != null && planned != null) {
+            val pick = peekNext(key)
+            if (pick != null && EpisodeIds.encode(pick.key) == planned) {
+                player.skipToNext()
+                return@withLock
+            }
+        }
         val position = if (state.episode != null) state.positionMs / 1000.0 else mutableRestored.value?.positionSeconds
         val decision = advancer.onSkipToNext(key, position)
         if (decision is AdvanceDecision.Waiting) player.pause()
@@ -131,15 +152,64 @@ class PlaybackCoordinator(
         if (decision !is AdvanceDecision.Waiting) handle(decision, autoplay = playWhenHandoffResolves)
     }
 
+    /**
+     * What the rules would start after [from] if it ended now, without changing anything: the
+     * same order as `QueueAdvancer` (ready Up Next entry, then ready Smart Autoplay pick). Null
+     * when the handoff would wait or stop; the player then ends and [onEnded] decides.
+     */
+    suspend fun peekNext(from: EpisodeKey): AdvanceDecision.Play? {
+        val plan = advancer.playbackPlan(from)
+        val manual = stores.queue.entries().filter { it.key != from }
+        val statuses = HashMap<Pair<EpisodeKey, QueueIntent>, CandidateStatus>()
+        for (e in manual) statuses[e.key to e.intent] = advancer.candidateStatus(e.key, e.intent)
+        for (a in plan.autoplay) statuses[a.key to QueueIntent.PLAY] = advancer.candidateStatus(a.key, QueueIntent.PLAY)
+        return AdvancePolicy.resolve(manual, plan) { k, i -> statuses.getValue(k to i) } as? AdvanceDecision.Play
+    }
+
+    /**
+     * The service moved onto its planned next episode (natural end or Next from any controller).
+     * Commits it as the handoff the rules would have made; if the rules changed their mind in the
+     * meantime, the episode that is playing still becomes the session.
+     */
+    fun onServiceAdvanced(advance: QueueAdvance) {
+        val from = EpisodeIds.decode(advance.fromEpisodeId) ?: return
+        val to = EpisodeIds.decode(advance.toEpisodeId) ?: return
+        reportedAdvanceTo = advance.toEpisodeId
+        scope.launch {
+            lock.withLock {
+                val decision = when (advance.reason) {
+                    QueueAdvance.Reason.ENDED -> {
+                        val runId = stores.session.session()?.takeIf { it.key == from }?.playbackRunId ?: newRunId()
+                        val duration = advance.fromDurationMs.takeIf { it > 0 }?.let { it / 1000.0 }
+                        advancer.onPlaybackEnded(from, duration, runId)
+                    }
+                    QueueAdvance.Reason.SKIPPED -> advancer.onSkipToNext(
+                        from,
+                        (advance.fromPositionMs / 1000.0).takeIf { advance.fromPositionMs > 0 }
+                    )
+                }
+                val accepted = decision is AdvanceDecision.Play &&
+                    decision.key == to &&
+                    advancer.accept(decision, newRunId())
+                if (!accepted) advancer.startImmediately(to, runId = newRunId())
+                playWhenHandoffResolves = false
+                mutableRestored.value = null
+            }
+        }
+    }
+
     private suspend fun onPlayerState(state: PlaybackState) {
         val id = state.episode?.id
         // An episode the service loaded on its own (Android Auto, a Bluetooth resume): adopt it
-        // as the session so the queue rules follow.
+        // as the session so the queue rules follow. A move the service reported is committed by
+        // onServiceAdvanced instead.
         if (id != null && id != lastEpisodeId) {
             lastEpisodeId = id
             mutableRestored.value = null
             val key = EpisodeIds.decode(id)
-            if (key != null) {
+            if (id == reportedAdvanceTo) {
+                reportedAdvanceTo = null
+            } else if (key != null) {
                 lock.withLock {
                     if (stores.session.session()?.key != key) advancer.startImmediately(key, runId = newRunId())
                 }

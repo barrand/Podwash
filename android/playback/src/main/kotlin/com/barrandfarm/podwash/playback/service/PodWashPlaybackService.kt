@@ -17,13 +17,17 @@ import com.barrandfarm.podwash.playback.PlaybackDependencies
 import com.barrandfarm.podwash.playback.PositionPolicy
 import com.barrandfarm.podwash.playback.R
 import com.barrandfarm.podwash.playback.library.BrowseTree
+import com.barrandfarm.podwash.playback.library.ChildStyle
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -35,12 +39,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   ExoPlayer ([PlaybackEngine.buildPlayer]); the media notification and foreground
  *   state by `MediaSessionService`.
  * - Browse tree for Auto: [BrowseTree] (Library / Up Next / Recent).
+ * - Next episode: the engine keeps the app's planned next episode
+ *   ([com.barrandfarm.podwash.playback.queue.PlaybackQueue]) after the current one, so
+ *   transitions are gapless and Next works from every controller.
  * - Playback resumption (play button with no session, Auto start): last played episode
  *   from [com.barrandfarm.podwash.playback.library.PlaybackLibrary.lastPlayed].
  * - Dependencies come from the `Application` if it implements
  *   [PlaybackDependencies.Provider]; otherwise inert defaults.
  */
-@OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class, FlowPreview::class)
 class PodWashPlaybackService : MediaLibraryService() {
     private val scope = MainScope()
     private lateinit var deps: PlaybackDependencies
@@ -65,6 +72,15 @@ class PodWashPlaybackService : MediaLibraryService() {
             .apply { deps.sessionActivity?.let(::setSessionActivity) }
             .setMediaButtonPreferences(jumpButtons())
             .build()
+        // Auto keeps Up Next and Recent open while driving: tell it when they change.
+        scope.launch {
+            deps.queue.changes.debounce(BROWSE_REFRESH_DEBOUNCE_MS).collect {
+                for (tab in listOf(BrowseTree.QUEUE, BrowseTree.RECENT)) {
+                    val count = tree.children(tab)?.size ?: continue
+                    session?.notifyChildrenChanged(tab, count, null)
+                }
+            }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -109,6 +125,7 @@ class PodWashPlaybackService : MediaLibraryService() {
     private companion object {
         /** Longest we hold the start of playback waiting for the episode's censor spans. */
         const val SPAN_PREFETCH_TIMEOUT_MS = 2_000L
+        const val BROWSE_REFRESH_DEBOUNCE_MS = 1_000L
     }
 
     private fun jumpLabel(res: Int, ms: Long): String {
@@ -157,8 +174,12 @@ class PodWashPlaybackService : MediaLibraryService() {
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?
-        ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(MediaItems.browseItem(tree.root), params))
+        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(
+            LibraryResult.ofItem(
+                MediaItems.browseItem(if (params?.isRecent == true) tree.recentRoot else tree.root),
+                rootParams(params)
+            )
+        )
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -195,8 +216,8 @@ class PodWashPlaybackService : MediaLibraryService() {
 
         /**
          * Resolves media ids to playable items and picks the start position: an explicit
-         * one wins; otherwise the saved position of the start episode. Playing a single
-         * episode that is in Up Next queues the rest of Up Next after it.
+         * one wins; otherwise the saved position of the start episode. What follows it is
+         * planned by the engine from the app's queue rules, not by the request.
          */
         override fun onSetMediaItems(
             mediaSession: MediaSession,
@@ -205,21 +226,13 @@ class PodWashPlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-            var items = resolve(mediaItems)
-            var index = if (startIndex ==
+            val items = resolve(mediaItems)
+            val index = if (startIndex ==
                 C.INDEX_UNSET
             ) {
                 0
             } else {
                 startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
-            }
-            if (items.size == 1) {
-                val queue = deps.library.queue()
-                val at = queue.indexOfFirst { BrowseTree.mediaIdFor(it.id) == items[0].mediaId }
-                if (at >= 0) {
-                    items = items + queue.drop(at + 1).map(engine::mediaItemFor)
-                    index = 0
-                }
             }
             items.getOrNull(index)?.let { primeSpans(it.mediaId) }
             val position = if (startPositionMs != C.TIME_UNSET || items.isEmpty()) {
@@ -265,6 +278,18 @@ class PodWashPlaybackService : MediaLibraryService() {
             val saved = deps.positions.savedPositionMs(episodeId) ?: return C.TIME_UNSET
             val duration = item.mediaMetadata.durationMs ?: 0
             return PositionPolicy.resumePositionMs(saved, duration)
+        }
+
+        /** Lists by default, with the browser's own hints kept (Auto reads these from the root). */
+        private fun rootParams(params: LibraryParams?): LibraryParams {
+            val extras = Bundle(params?.extras ?: Bundle.EMPTY)
+            extras.putAll(MediaItems.childStyleExtras(ChildStyle.LIST))
+            return LibraryParams.Builder()
+                .setExtras(extras)
+                .setOffline(params?.isOffline ?: false)
+                .setRecent(params?.isRecent ?: false)
+                .setSuggested(params?.isSuggested ?: false)
+                .build()
         }
 
         private fun error(code: Int): ListenableFuture<SessionResult> = Futures.immediateFuture(SessionResult(code))

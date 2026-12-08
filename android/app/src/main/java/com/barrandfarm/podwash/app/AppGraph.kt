@@ -53,6 +53,7 @@ class AppGraph(
     val censorSpans = AnalysisCensorSpans(analysis, settings.settings, overrides)
     val library = StoresPlaybackLibrary(stores, downloads)
     val positions = StatesPositionStore(stores, scope)
+    val playbackQueue = CoordinatorPlaybackQueue(stores, playback, library)
 
     val actions = StoresEpisodeActions(stores, preparation, playback, markPlayed, scope)
 
@@ -72,6 +73,7 @@ class AppGraph(
         library = library,
         censorSpans = censorSpans,
         positions = positions,
+        queue = playbackQueue,
         overlayMode = settings.settings.map { it.overlayMode() }.distinctUntilChanged(),
         sessionActivity = sessionActivity
     )

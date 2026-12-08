@@ -13,6 +13,9 @@ import com.barrandfarm.podwash.playback.library.PlaybackEpisode
 import com.barrandfarm.podwash.playback.library.PlaybackLibrary
 import com.barrandfarm.podwash.playback.library.PlaybackPodcast
 import com.barrandfarm.podwash.playback.library.ResumableEpisode
+import com.barrandfarm.podwash.playback.queue.NextEpisode
+import com.barrandfarm.podwash.playback.queue.PlaybackQueue
+import com.barrandfarm.podwash.playback.queue.QueueAdvance
 import com.barrandfarm.podwash.playback.schedule.CensorSpan
 import com.barrandfarm.podwash.playback.schedule.CensorSpans
 import kotlinx.coroutines.CoroutineScope
@@ -73,6 +76,7 @@ class StoresPlaybackLibrary(private val stores: ListeningStores, private val dow
         }
         val uri = local?.toURI()?.toString() ?: episode.audioUrl ?: return null
         val podcast = stores.podcasts.podcast(key.feedUrl)
+        val state = stores.states.state(key)
         return PlaybackEpisode(
             id = EpisodeIds.encode(key),
             title = episode.title,
@@ -80,11 +84,46 @@ class StoresPlaybackLibrary(private val stores: ListeningStores, private val dow
             podcastTitle = podcast?.title,
             mediaUri = uri,
             artworkUri = episode.artworkUrl ?: podcast?.artworkUrl,
-            durationMs = (stores.states.state(key).durationSeconds ?: episode.durationSeconds)?.let {
+            durationMs = (state.durationSeconds ?: episode.durationSeconds)?.let {
                 (it * 1000).toLong()
-            }
+            },
+            positionMs = (state.positionSeconds * 1000).toLong().coerceAtLeast(0),
+            isPlayed = state.isPlayed
         )
     }
+}
+
+/**
+ * The queue rules as the playback service sees them: the next episode comes from
+ * [PlaybackCoordinator.peekNext] (Up Next first, then Smart Autoplay, ready episodes only), and a
+ * move the player made on its own is committed by [PlaybackCoordinator.onServiceAdvanced].
+ * [changes] covers everything the answer depends on except positions.
+ */
+class CoordinatorPlaybackQueue(
+    private val stores: ListeningStores,
+    private val coordinator: PlaybackCoordinator,
+    private val library: PlaybackLibrary
+) : PlaybackQueue {
+    override val changes: Flow<Unit> = combine(
+        stores.queue.observeQueue(),
+        stores.session.observeSession().map { it?.key },
+        stores.settings.observeSettings(),
+        stores.podcasts.observePodcasts(),
+        stores.states.observeStates().map { states ->
+            states.mapValues { (_, s) -> listOf(s.download, s.preparation, s.isPlayed, s.dismissedFromAutoplay) }
+        }
+    ) { queue, session, settings, podcasts, states -> listOf(queue, session, settings, podcasts, states) }
+        .distinctUntilChanged()
+        .map { }
+
+    override suspend fun next(currentEpisodeId: String): NextEpisode? {
+        val key = EpisodeIds.decode(currentEpisodeId) ?: return null
+        val pick = coordinator.peekNext(key) ?: return null
+        val episode = library.episode(EpisodeIds.encode(pick.key)) ?: return null
+        return NextEpisode(episode, fromStart = pick.startsFromBeginning)
+    }
+
+    override fun onAdvanced(advance: QueueAdvance) = coordinator.onServiceAdvanced(advance)
 }
 
 /** Saved positions live in `EpisodeState`, so the queue rules and the player share one value. */

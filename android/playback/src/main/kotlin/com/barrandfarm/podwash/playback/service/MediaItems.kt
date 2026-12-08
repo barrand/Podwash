@@ -1,10 +1,14 @@
 package com.barrandfarm.podwash.playback.service
 
 import android.net.Uri
+import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.session.MediaConstants
 import com.barrandfarm.podwash.playback.library.BrowseNode
 import com.barrandfarm.podwash.playback.library.BrowseTree
+import com.barrandfarm.podwash.playback.library.ChildStyle
+import com.barrandfarm.podwash.playback.library.Completion
 import com.barrandfarm.podwash.playback.library.PlaybackEpisode
 
 /** Conversions between PodWash's browse/episode types and Media3 `MediaItem`s. */
@@ -26,6 +30,7 @@ internal object MediaItems {
                     .setArtworkUri(node.artworkUri?.let(Uri::parse))
                     .setIsBrowsable(node.browsable)
                     .setIsPlayable(node.playable)
+                    .setExtras(node.childStyle?.let(::childStyleExtras))
                     .setMediaType(
                         if (node.id.startsWith(BrowseTree.PODCAST_PREFIX)) {
                             MediaMetadata.MEDIA_TYPE_PODCAST
@@ -67,6 +72,37 @@ internal object MediaItems {
         )
     }
 
+    /** Auto's content style for both kinds of children of a browsable node. */
+    fun childStyleExtras(style: ChildStyle): Bundle = Bundle().apply {
+        val value = when (style) {
+            ChildStyle.LIST -> MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM
+            ChildStyle.GRID -> MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM
+        }
+        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, value)
+        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, value)
+    }
+
+    /** Auto's played / in-progress badge and progress bar. */
+    private fun completionExtras(completion: Completion): Bundle = Bundle().apply {
+        when (completion) {
+            Completion.NotPlayed -> putInt(
+                MediaConstants.EXTRAS_KEY_COMPLETION_STATUS,
+                MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_NOT_PLAYED
+            )
+            is Completion.Partial -> {
+                putInt(
+                    MediaConstants.EXTRAS_KEY_COMPLETION_STATUS,
+                    MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_PARTIALLY_PLAYED
+                )
+                putDouble(MediaConstants.EXTRAS_KEY_COMPLETION_PERCENTAGE, completion.fraction)
+            }
+            Completion.Played -> putInt(
+                MediaConstants.EXTRAS_KEY_COMPLETION_STATUS,
+                MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_FULLY_PLAYED
+            )
+        }
+    }
+
     private fun episodeMetadata(episode: PlaybackEpisode): MediaMetadata = MediaMetadata.Builder()
         .setTitle(episode.title)
         .setArtist(episode.podcastTitle)
@@ -77,5 +113,6 @@ internal object MediaItems {
         .setIsBrowsable(false)
         .setIsPlayable(true)
         .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
+        .setExtras(completionExtras(Completion.of(episode)))
         .build()
 }

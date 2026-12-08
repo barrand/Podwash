@@ -3,7 +3,6 @@ package com.barrandfarm.podwash.playback
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -69,7 +68,8 @@ class PlaybackController(context: Context, private val scope: CoroutineScope = M
      * Plays the episode with [episodeId], resolved through the app's
      * [com.barrandfarm.podwash.playback.library.PlaybackLibrary]. Without
      * [startPositionMs] it resumes from the saved position (slightly rewound; from the
-     * top if finished). If the episode is in Up Next, the rest of Up Next follows it.
+     * top if finished). What follows it comes from the app's queue rules
+     * ([PlaybackDependencies.queue]).
      */
     fun play(episodeId: String, startPositionMs: Long? = null) = withController {
         val item = MediaItem.Builder().setMediaId(BrowseTree.mediaIdFor(episodeId)).build()
@@ -87,25 +87,6 @@ class PlaybackController(context: Context, private val scope: CoroutineScope = M
         if (startPositionMs != null) it.setMediaItem(item, startPositionMs) else it.setMediaItem(item)
         it.prepare()
         it.play()
-    }
-
-    /** Replaces the player's list with [episodeIds] and plays from [startIndex]. */
-    fun playAll(episodeIds: List<String>, startIndex: Int = 0, startPositionMs: Long? = null) = withController {
-        val items = episodeIds.map { id -> MediaItem.Builder().setMediaId(BrowseTree.mediaIdFor(id)).build() }
-        if (startPositionMs !=
-            null
-        ) {
-            it.setMediaItems(items, startIndex, startPositionMs)
-        } else {
-            it.setMediaItems(items, startIndex, C.TIME_UNSET)
-        }
-        it.prepare()
-        it.play()
-    }
-
-    /** Appends [episodeId] to what the player will play next. */
-    fun enqueue(episodeId: String) = withController {
-        it.addMediaItem(MediaItem.Builder().setMediaId(BrowseTree.mediaIdFor(episodeId)).build())
     }
 
     // --- Transport -----------------------------------------------------------------
@@ -135,6 +116,10 @@ class PlaybackController(context: Context, private val scope: CoroutineScope = M
     /** Forward by the configured jump (default 15 s). */
     fun jumpForward() = withController { it.seekForward() }
 
+    /**
+     * Moves onto the planned next episode ([PlaybackState.upNext]); the service reports the
+     * move to [PlaybackDependencies.queue]. Does nothing when nothing is planned.
+     */
     fun skipToNext() = withController { it.seekToNextMediaItem() }
 
     /** Playback speed, 0.5×–3×; pitch is preserved. Censoring follows media time at any speed. */

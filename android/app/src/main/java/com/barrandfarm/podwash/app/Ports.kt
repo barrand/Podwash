@@ -42,6 +42,9 @@ interface PlaybackPort {
     fun togglePlayPause()
     fun pause()
     fun seekTo(positionMs: Long)
+
+    /** Moves onto the episode the service planned next (`PlaybackState.upNext`). */
+    fun skipToNext()
     fun jumpBack()
     fun jumpForward()
     fun setSpeed(speed: Float)

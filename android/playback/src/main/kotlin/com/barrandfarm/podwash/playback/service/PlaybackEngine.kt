@@ -31,26 +31,42 @@ import com.barrandfarm.podwash.playback.audio.MuteEnvelope
 import com.barrandfarm.podwash.playback.audio.OverlayMode
 import com.barrandfarm.podwash.playback.library.BrowseTree
 import com.barrandfarm.podwash.playback.library.PlaybackEpisode
+import com.barrandfarm.podwash.playback.queue.PlaylistEdit
+import com.barrandfarm.podwash.playback.queue.QueueAdvance
 import com.barrandfarm.podwash.playback.schedule.CensorAction
 import com.barrandfarm.podwash.playback.schedule.CensorSpan
 import com.barrandfarm.podwash.playback.schedule.IntervalSchedule
 import com.barrandfarm.podwash.playback.schedule.SkipEnforcer
 import com.barrandfarm.podwash.playback.timer.SleepTimer
 import com.barrandfarm.podwash.playback.timer.SleepTimerRequest
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Owns the ExoPlayer and everything PodWash adds to it: censoring (audio processor
- * plans + skip seeks), replay overrides, the sleep timer, position persistence and
- * state publication to [PlaybackStateHub]. Main thread only.
+ * plans + skip seeks), replay overrides, the sleep timer, position persistence,
+ * state publication to [PlaybackStateHub], and the planned next episode.
+ *
+ * ## Next episode
+ * The playlist is kept as `[current, planned next]`, the next one chosen by the app's
+ * queue rules ([com.barrandfarm.podwash.playback.queue.PlaybackQueue]). Its censor spans
+ * are loaded before it is added, so a gapless transition (or Next from any controller)
+ * is censored from its first frame with its own plan. A move onto the planned item is
+ * reported to the queue for the app to commit. Nothing is planned while an "end of
+ * episode" sleep timer runs or after the player ended. Main thread only.
  */
-@OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class, FlowPreview::class)
 internal class PlaybackEngine(
     context: Context,
     private val deps: PlaybackDependencies,
@@ -85,6 +101,16 @@ internal class PlaybackEngine(
     private val skipMessages = ArrayList<PlayerMessage>()
     private var error: String? = null
 
+    /** The item planned after the current one, and where it starts when reached. */
+    private data class PlannedNext(val mediaId: String, val startPositionMs: Long)
+
+    private var plannedNext: PlannedNext? = null
+    private var planJob: Job? = null
+    private var planDeferred = false
+
+    /** True while this class edits the playlist, so its own edits don't re-trigger planning. */
+    private var editingPlaylist = false
+
     private val ticker = object : Runnable {
         override fun run() {
             tick()
@@ -96,7 +122,17 @@ internal class PlaybackEngine(
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             persistCurrent(completed = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
             pendingOwnSeekMs = null
+            val from = currentMediaId
+            val planned = plannedNext?.takeIf { it.mediaId == mediaItem?.mediaId && it.mediaId != from }
+            plannedNext = null
+            val ownMove = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+            if (planned != null && from != null && ownMove) {
+                reportAdvance(from, planned.mediaId, ended = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+            }
             onCurrentItemChanged()
+            if (planned != null && ownMove && planned.startPositionMs > 0) ownSeek(planned.startPositionMs)
+            requestPlan()
         }
 
         override fun onPositionDiscontinuity(
@@ -140,6 +176,7 @@ internal class PlaybackEngine(
             if (playbackState == Player.STATE_READY) {
                 error = null
                 checkSkip()
+                if (planDeferred) requestPlan()
             }
             publish()
         }
@@ -147,6 +184,15 @@ internal class PlaybackEngine(
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             refreshLookahead()
             armSkipMessages()
+            // Someone else changed the playlist (a controller added or removed items):
+            // restore [current, planned next].
+            // A replaced current item is handled by onMediaItemTransition, which follows.
+            if (!editingPlaylist && reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED &&
+                player.currentMediaItem?.mediaId == currentMediaId &&
+                !playlistMatchesPlan()
+            ) {
+                requestPlan()
+            }
             publish()
         }
 
@@ -167,6 +213,7 @@ internal class PlaybackEngine(
                 publish()
             }
         }
+        scope.launch { deps.queue.changes.debounce(PLAN_DEBOUNCE_MS).collect { requestPlan() } }
         handler.post(ticker)
     }
 
@@ -194,6 +241,8 @@ internal class PlaybackEngine(
     fun setSleepTimer(request: SleepTimerRequest) {
         sleepTimer.set(request)
         syncPauseAtEnd()
+        // "End of episode" must stop at the end, so it drops (and later restores) the plan.
+        requestPlan()
         publish()
     }
 
@@ -223,6 +272,111 @@ internal class PlaybackEngine(
         player.removeListener(listener)
         player.release()
         PlaybackStateHub.reset()
+    }
+
+    // --- Next episode --------------------------------------------------------------------
+
+    /**
+     * Asks the queue what follows the current episode and plans it into the player.
+     * Latest call wins. A candidate whose spans don't load in time is retried later
+     * rather than planned uncensored.
+     */
+    private fun requestPlan() {
+        planJob?.cancel()
+        planJob = null
+        val mediaId = currentMediaId
+        val episodeId = mediaId?.let(BrowseTree::episodeIdOf)
+        // An ended player resumes planning once something new plays (see onPlaybackStateChanged).
+        planDeferred = episodeId != null && player.playbackState == Player.STATE_ENDED
+        if (episodeId == null || sleepTimer.pausesAtEndOfEpisode || planDeferred) {
+            setPlannedNext(null, null, null)
+            return
+        }
+        planJob = scope.launch {
+            while (true) {
+                val next = try {
+                    deps.queue.next(episodeId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                val episode = next?.episode?.takeIf { BrowseTree.mediaIdFor(it.id) != mediaId }
+                if (next == null || episode == null) {
+                    if (currentMediaId == mediaId) setPlannedNext(null, null, null)
+                    return@launch
+                }
+                val nextMediaId = BrowseTree.mediaIdFor(episode.id)
+                val spans = if (nextMediaId in schedules) {
+                    null
+                } else {
+                    withTimeoutOrNull(SPAN_LOAD_TIMEOUT_MS) { deps.censorSpans.spans(episode.id).first() }
+                }
+                if (spans == null && nextMediaId !in schedules) {
+                    delay(PLAN_RETRY_MS)
+                    continue
+                }
+                val start = if (next.fromStart) {
+                    0L
+                } else {
+                    PositionPolicy.resumePositionMs(deps.positions.savedPositionMs(episode.id), episode.durationMs ?: 0)
+                }
+                if (currentMediaId != mediaId) return@launch
+                setPlannedNext(PlannedNext(nextMediaId, start), mediaItemFor(episode), spans)
+                return@launch
+            }
+        }
+    }
+
+    private fun setPlannedNext(planned: PlannedNext?, item: MediaItem?, spans: List<CensorSpan>?) {
+        val ids = playlistIds()
+        val edit = PlaylistEdit.toPlan(ids, player.currentMediaItemIndex, planned?.mediaId)
+        plannedNext = planned
+        if (!edit.isEmpty) {
+            editingPlaylist = true
+            try {
+                edit.tailFrom?.let { player.removeMediaItems(it, ids.size) }
+                if (edit.removeBefore > 0) player.removeMediaItems(0, edit.removeBefore)
+                if (edit.append != null && item != null) player.addMediaItem(item)
+            } finally {
+                editingPlaylist = false
+            }
+            refreshLookahead()
+        }
+        if (planned != null && spans != null) schedules[planned.mediaId] = IntervalSchedule.of(spans)
+        applyPlans()
+        publish()
+    }
+
+    private fun playlistMatchesPlan(): Boolean =
+        PlaylistEdit.toPlan(playlistIds(), player.currentMediaItemIndex, plannedNext?.mediaId).isEmpty
+
+    private fun playlistIds(): List<String> = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+
+    private fun reportAdvance(fromMediaId: String, toMediaId: String, ended: Boolean) {
+        val fromId = BrowseTree.episodeIdOf(fromMediaId) ?: return
+        val toId = BrowseTree.episodeIdOf(toMediaId) ?: return
+        val known = lastKnownMediaId == fromMediaId
+        val duration = if (known) lastKnownDurationMs else 0
+        val position = if (ended) {
+            duration
+        } else if (known) {
+            lastKnownPositionMs
+        } else {
+            0
+        }
+        val advance = QueueAdvance(
+            fromEpisodeId = fromId,
+            toEpisodeId = toId,
+            reason = if (ended) QueueAdvance.Reason.ENDED else QueueAdvance.Reason.SKIPPED,
+            fromPositionMs = position,
+            fromDurationMs = duration
+        )
+        try {
+            deps.queue.onAdvanced(advance)
+        } catch (e: Exception) {
+            error = e.message
+        }
     }
 
     // --- Internals ---------------------------------------------------------------------
@@ -420,5 +574,12 @@ internal class PlaybackEngine(
 
     private companion object {
         const val OWN_SEEK_TOLERANCE_MS = 50L
+
+        /** Coalesces bursts of queue changes (a reorder, a batch of state updates). */
+        const val PLAN_DEBOUNCE_MS = 300L
+
+        /** Longest a planned episode's first span list may take before planning retries. */
+        const val SPAN_LOAD_TIMEOUT_MS = 2_000L
+        const val PLAN_RETRY_MS = 15_000L
     }
 }

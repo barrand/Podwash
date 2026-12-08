@@ -2,7 +2,6 @@ package com.barrandfarm.podwash
 
 import android.app.Application
 import android.app.PendingIntent
-import android.content.Intent
 import androidx.work.Configuration
 import com.barrandfarm.podwash.app.AppGraph
 import com.barrandfarm.podwash.app.WorkerFactories
@@ -39,7 +38,7 @@ class PodWashApplication :
             PendingIntent.getActivity(
                 this,
                 0,
-                Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                MainActivity.openPlayerIntent(this),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
         )
