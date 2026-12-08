@@ -67,16 +67,19 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
             ?: inputData.getStringArray(KEY_WORDS)?.toSet()
             ?: return Result.failure(reason("missing_input"))
 
+        val started = SystemClock.elapsedRealtimeNanos()
+        val store = AnalysisArtifactStore(File(applicationContext.filesDir, STORE_DIRECTORY))
+        val diagnostics = Diagnostics(store, episodeId, runAttemptCount)
+        diagnostics.checkpointBytesAtStart = store.readCheckpoint(episodeId)?.resumeByteOffset ?: 0
+
         try {
             setForeground(foregroundInfo(percent = null))
         } catch (error: ForegroundServiceStartNotAllowedException) {
             // Background-start restrictions or an exhausted foreground-time budget: try again later.
+            diagnostics.write("foreground_not_allowed", started)
             return Result.retry()
         }
 
-        val started = SystemClock.elapsedRealtimeNanos()
-        val store = AnalysisArtifactStore(File(applicationContext.filesDir, STORE_DIRECTORY))
-        val diagnostics = Diagnostics(store, episodeId, runAttemptCount)
         // MP3/AAC is decoded into a cached 16 kHz WAV inside the job directory while the recognizer
         // reads it (see StreamingDecodedSource). A retry or a recreated process reuses a finished
         // decode; the source fingerprint comes from the original file, so checkpoints stay valid.
@@ -188,6 +191,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         var decodeReused = false
         var resampleNanos = 0L
         var trimmedPrimingFrames = 0L
+        var checkpointBytesAtStart = 0L
         var streaming: com.barrandfarm.podwash.analysis.decode.StreamingDecodedSource? = null
         var decoded = false
 
@@ -226,16 +230,19 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                 // Decoding overlaps recognition when streaming, so the two do not sum to elapsed_ms.
                 put("decode_streamed", streaming != null)
                 put("trimmed_priming_frames", trimmedPrimingFrames)
+                // Non-zero when this attempt resumed recognition from an earlier attempt's checkpoint.
+                put("checkpoint_bytes_at_start", checkpointBytesAtStart)
                 if (artifacts != null) {
                     put("word_count", artifacts.words.size)
                     put("interval_count", artifacts.intervals.size)
                 }
             }
             try {
-                AnalysisArtifactStore.writeAtomically(
-                    File(store.jobDirectory(episodeId), "last-run.json"),
-                    json.toString().toByteArray()
-                )
+                val bytes = json.toString().toByteArray()
+                val dir = store.jobDirectory(episodeId)
+                AnalysisArtifactStore.writeAtomically(File(dir, "last-run.json"), bytes)
+                // One file per attempt as well, so an attempt that failed fast is not overwritten.
+                AnalysisArtifactStore.writeAtomically(File(dir, "runs/attempt-$attempt.json"), bytes)
             } catch (error: IOException) {
                 // Diagnostics are best-effort.
             }

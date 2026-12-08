@@ -85,6 +85,48 @@ python scripts/run-android-asr-long-benchmark.py --adb <adb> prepare dollshouse_
 python scripts/run-android-asr-long-benchmark.py --adb <adb> run --fixture-sha256 31393f0902492ba8708b324a6e644f773c896a23b44e1fe3e4c36c0505842ff3 --out <results.json> --pull-dir <dir> --runs 3
 ```
 
+### Production worker on compressed audio
+
+The production path, `EpisodeAnalysisWorker` in `android/analysis`, was run on
+the original LibriVox MP3 of Act 2. The file is `dollshouse_2_ibsen_64kb.mp3`,
+about 55.3 minutes at 64 kbps, 26,533,445 bytes, SHA-256
+`bf159162f12cdf7ccc125787b5de4ef65a70cf10e6b56ca506a6d0185d4b708f`. The timed
+window runs from the worker opening the MP3 to the committed transcript and
+intervals. It covers the platform MP3 decode, the 16 kHz resample, Vosk, and
+the commit. Each run was a cold start with the screen off, on USB power, with
+the 176-word default profile (0 matches in this fixture).
+
+| Run | Pipeline | Elapsed | Decode | Of which resample | Recognition | Words |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | decode, then recognize | 604.4 s | 220.7 s | n/a | 383.7 s | 7,599 |
+| 2 | decode, then recognize (input queue kept full) | 812.0 s | 445.5 s | 85.0 s | 366.6 s | 7,599 |
+| 3 | decode while recognizing (`StreamingDecodedSource`) | **407.2 s** | 405.6 s | 83.1 s | overlapped | 7,599 |
+
+- **Decoding is IPC-bound, not CPU-bound.** The MP3 decode varied from 221 s to
+  445 s across runs. During it, the `media.swcodec` decoder thread used about
+  23% of a core, and the CPU was 66% idle. Both processes were in the
+  foreground cpuset. The phone was also under memory pressure: 277 MB free,
+  1.4 GB of swap in use, and f2fs garbage collection running. Each codec buffer
+  is a Binder round trip, so decode time follows system load rather than
+  codec work. Overlapping the decode with recognition (run 3) brought the
+  total to 6.8 minutes, within 2 s of the decode alone. The decode is now the
+  critical path: the recognizer waits on it. Faster recognition will not
+  help until decoding gets faster, for example with a pure-JVM MP3 decoder
+  that avoids the per-buffer IPC.
+- **Resampling:** 85 s for 55 minutes in the debuggable build, about 40x
+  realtime. That is far slower than the roughly 1,600x the desktop JVM
+  manages. Measure it again on a release or `profileable` build before
+  optimizing.
+- **Process kill:** `kill -9` at 304 s, during decoding. WorkManager
+  rescheduled the work within about 10 s. Attempt 1 decoded again from the
+  start, because only a finished decode is reused, and completed in 798 s
+  with the same 7,599 words. There was a single committed `gen-1`. The
+  checkpoint resume during recognition still needs a kill timed after
+  decoding (see the backlog).
+- **User cancellation:** `EpisodeAnalysisWorker.cancel` at 120 s. No
+  `partial/` and no `gen-N/` remained; the job directory held only an empty
+  `decoded/`.
+
 ## Handoff
 
 - Phase 0 is closed. The [plan](../../docs/plans/android-native-port.md#phase-1--feasibility-cruxes)

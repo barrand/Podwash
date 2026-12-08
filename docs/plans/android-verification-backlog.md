@@ -107,22 +107,20 @@ on-device checks in one of these files:
   shell process. If a Whisper or Sherpa configuration passes the short-clip
   drift gate, run three cold runs inside the app's foreground service, with
   intervals, as Vosk did.
-- [ ] **Compressed audio in the timed path.** The timed window starts at a
-  16 kHz WAV. Production opens MP3 or AAC. On-device MP3 decoding and
-  resampling took 6.6 minutes during fixture preparation, using the unoptimized
-  debug resampler. Measure the production decoder as part of the timed window.
-  The production path is on branch `claude/focused-grothendieck-216fbb`
-  (`3f2e733`): `decode/PodcastPcmDecoder` (app) feeding
-  `core.audio.StreamingResampler` (Kaiser sinc, flat to 7 kHz, at least 70 dB
-  down from 9 kHz; about 1,600x realtime for 44.1 kHz stereo on the desktop
-  JVM, so roughly 2 s per hour).
-  1. Run `:app:connectedDebugAndroidTest` with
-     `-Pandroid.testInstrumentationRunnerArguments.class=com.barrandfarm.podwash.decode.PodcastPcmDecoderTest`.
-     It generates its own AAC fixture and has never run on a device.
-  2. Time a 60-minute MP3 (44.1 kHz stereo, the usual podcast format) through
-     `PodcastPcmDecoder` on the phone, screen off. Record `totalNanos` and
-     `resampleNanos` separately. Then fold the decode into the ASR timed window
-     and compare it with the 15-minute budget.
+- [ ] **Decoder instrumentation test.** Run `:analysis:connectedDebugAndroidTest`
+  for `PodcastPcmDecoderTest`, which generates its own AAC fixture and has never
+  run on a device. The timed MP3 path itself is verified: see
+  [production worker on compressed audio](../../android/benchmarks/README.md#production-worker-on-compressed-audio),
+  407 s for 55 minutes with decoding overlapped.
+- [ ] **Decoder speed.** The platform MP3 decoder is now the critical path
+  (406 s of the 407 s run), and it is bound by IPC with `media.swcodec`, not by
+  CPU. Try a pure-JVM or NDK MP3 decoder behind `PodcastPcmDecoder`, and time
+  the resampler on a release or `profileable` build (85 s per hour in the debug
+  build).
+- [ ] **Encoder priming trim on device.** `last-run.json` should show a
+  non-zero `trimmed_priming_frames` for an MP3 and an M4A episode. The
+  mute-alignment check in [playback notes](backlog-notes/playback.md) then
+  confirms that spans no longer land late.
 - [ ] **Notification permission.** `pm grant ... POST_NOTIFICATIONS` was
   refused on this OnePlus. The foreground service ran, but its notification was
   hidden. Verify that the production worker's notification and its permission
@@ -141,16 +139,16 @@ on-device checks in one of these files:
   benchmark service (about 6.4 minutes). Check that `device_idle` became true,
   that the partial wake lock `PodWash:episode-analysis` was held
   (`dumpsys power`), and that the foreground notification was shown.
-- [ ] **Process kill during decode.** At about 50% (`progress_percent` in
-  `dumpsys jobscheduler` or the notification), run `am kill` and, separately,
-  `kill -9` on the app process. WorkManager should reschedule the work. The
-  next run should resume from `partial/checkpoint.json` rather than offset 0,
-  and its total time should be about one interrupted run's remainder. The
-  committed transcript should match an uninterrupted run's word count.
-- [ ] **User cancellation during decode.** Call `EpisodeAnalysisWorker.cancel`
-  at about 50%. The notification should go away, and the episode directory
-  should hold no `partial/` and no new `gen-N/`. Repeat with an earlier
-  committed result and check that it is still readable.
+- [ ] **Process kill during recognition.** On December 8, `kill -9` at 304 s
+  (during decoding, before the decode overlapped recognition) was rescheduled
+  within about 10 s and completed with the same 7,599 words and one `gen-1`.
+  The resume from `partial/checkpoint.json` still needs a kill after the first
+  checkpoint: `last-run.json` then shows non-zero `checkpoint_bytes_at_start`.
+  Also try `am kill`.
+- [x] **User cancellation during decode** passed on December 8: cancelling at
+  120 s left no `partial/` and no `gen-N/`. Still to check: the notification
+  goes away, and an earlier committed result stays readable after a cancelled
+  re-analysis.
 - [ ] **Low storage during analysis.** Fill the data partition until free
   space is below 64 MB before a run, and separately just below the commit
   headroom (8 MB plus the artifacts) while it decodes. Both should end with
