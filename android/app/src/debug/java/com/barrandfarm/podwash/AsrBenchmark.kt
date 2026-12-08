@@ -40,7 +40,9 @@ private const val ExtraMaxSeconds = "max_seconds"
 private const val ExtraWorkerEpisode = "worker_episode"
 private const val ExtraWorkerAudio = "worker_audio"
 private const val ExtraWorkerCancel = "worker_cancel"
-private const val SampleIntervalMs = 1_000L
+private const val EXTRA_DECODE_BENCH = "decode_bench"
+private const val EXTRA_DECODE_FRAMES = "decode_frames"
+private const val SAMPLE_INTERVAL_MS = 1_000L
 
 /**
  * Starts the long-episode ASR benchmark from adb while the app is in the
@@ -51,6 +53,7 @@ private const val SampleIntervalMs = 1_000L
  *       --es prepare_sources a.mp3,b.mp3 --ei max_seconds 3600
  *   adb shell am start -n com.barrandfarm.podwash/.AsrBenchmarkActivity \
  *       --es worker_episode ep-1 --es worker_audio a.mp3 [--ez worker_cancel true]
+ *   adb shell am start -n com.barrandfarm.podwash/.AsrBenchmarkActivity  *       --es decode_bench a.mp3 --ei decode_frames 8
  */
 class AsrBenchmarkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +91,44 @@ class AsrBenchmarkService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        val decodeBench = intent?.getStringExtra(EXTRA_DECODE_BENCH)
+        if (decodeBench != null && running.compareAndSet(false, true)) {
+            val frames = intent.getIntExtra(EXTRA_DECODE_FRAMES, 1)
+            thread(name = "decode-bench") {
+                val lock = getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PodWash:decode-bench")
+                lock.acquire(60 * 60 * 1_000L)
+                val bench = File(filesDir, "bench")
+                val report = File(bench, "decode-$frames.json")
+                report.delete()
+                val result = try {
+                    val crc = java.util.zip.CRC32()
+                    var bytes = ByteArray(0)
+                    val decoded = com.barrandfarm.podwash.analysis.decode.PodcastPcmDecoder(mp3FramesPerInput = frames)
+                        .decode(File(bench, "source/${File(decodeBench).name}"), { pcm, count ->
+                            if (bytes.size < count * 2) bytes = ByteArray(count * 2)
+                            for (i in 0 until count) {
+                                bytes[2 * i] = pcm[i].toInt().toByte()
+                                bytes[2 * i + 1] = (pcm[i].toInt() shr 8).toByte()
+                            }
+                            crc.update(bytes, 0, count * 2)
+                        })
+                    JSONObject().put("status", "complete").put("frames_per_input", frames)
+                        .put("total_ms", decoded.totalNanos / 1e6).put("resample_ms", decoded.resampleNanos / 1e6)
+                        .put("input_frames", decoded.inputFrames).put("output_samples", decoded.outputSamples)
+                        .put("trimmed_priming_frames", decoded.trimmedPrimingFrames)
+                        .put("pcm_crc32", crc.value)
+                } catch (error: Throwable) {
+                    JSONObject().put("status", "failed").put("error", error.toString())
+                } finally {
+                    lock.release()
+                }
+                report.writeText(result.toString(2))
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+            return START_NOT_STICKY
+        }
         val sources = intent?.getStringExtra(ExtraPrepare)
         if (sources != null && running.compareAndSet(false, true)) {
             val maxSeconds = intent.getIntExtra(ExtraMaxSeconds, 3_600)
@@ -301,7 +342,7 @@ private class AsrBenchmarkRun(private val context: Context, private val runId: S
                 var tick = 0
                 while (!stopped) {
                     sample(tick++)
-                    SystemClock.sleep(SampleIntervalMs)
+                    SystemClock.sleep(SAMPLE_INTERVAL_MS)
                 }
             }
         }

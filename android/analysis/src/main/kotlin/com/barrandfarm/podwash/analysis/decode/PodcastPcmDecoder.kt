@@ -54,7 +54,14 @@ data class DecodeResult(
  */
 class PodcastPcmDecoder(
     private val outputRate: Int = StreamingResampler.DefaultOutputRate,
-    private val timeoutUs: Long = 10_000
+    private val timeoutUs: Long = 10_000,
+    /**
+     * Experimental: compressed frames packed into one codec input buffer for MP3. Each buffer is a
+     * Binder round trip to `media.swcodec`, which bounds decode speed on the OnePlus 9 (about
+     * 2.8 ms per frame). Packing only helps if the codec decodes every frame in a buffer; measure
+     * with the debug `decode_bench` entry point, which also checksums the PCM, before enabling.
+     */
+    private val mp3FramesPerInput: Int = 1
 ) {
     fun decode(file: File, sink: Pcm16Sink, isCancelled: () -> Boolean = { false }): DecodeResult =
         decode({ setDataSource(file.absolutePath) }, sink, isCancelled)
@@ -88,7 +95,8 @@ class PodcastPcmDecoder(
             try {
                 codec.configure(trackFormat, null, null, 0)
                 codec.start()
-                val session = Session(trackFormat, sink, isCancelled)
+                val pack = if (mime == MediaFormat.MIMETYPE_AUDIO_MPEG) mp3FramesPerInput.coerceAtLeast(1) else 1
+                val session = Session(trackFormat, sink, isCancelled, pack)
                 session.run(extractor, codec)
                 return DecodeResult(
                     mime = mime,
@@ -112,7 +120,8 @@ class PodcastPcmDecoder(
     private inner class Session(
         trackFormat: MediaFormat,
         private val sink: Pcm16Sink,
-        private val isCancelled: () -> Boolean
+        private val isCancelled: () -> Boolean,
+        private val framesPerInput: Int
     ) {
         var rate = trackFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         var channels = trackFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
@@ -175,15 +184,26 @@ class PodcastPcmDecoder(
         private fun feed(extractor: MediaExtractor, codec: MediaCodec, timeout: Long): Boolean? {
             val index = codec.dequeueInputBuffer(timeout)
             if (index < 0) return null
-            val size = extractor.readSampleData(codec.getInputBuffer(index)!!, 0)
-            return if (size < 0) {
+            val input = codec.getInputBuffer(index)!!
+            val size = extractor.readSampleData(input, 0)
+            if (size < 0) {
                 codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                true
-            } else {
-                codec.queueInputBuffer(index, 0, size, extractor.sampleTime, 0)
-                extractor.advance()
-                false
+                return true
             }
+            val time = extractor.sampleTime
+            var total = size
+            extractor.advance()
+            var frames = 1
+            // Pack further frames while the next one surely fits (MP3 frames are at most 2,881 bytes).
+            while (frames < framesPerInput && input.capacity() - total >= MAX_MP3_FRAME_BYTES) {
+                val next = extractor.readSampleData(input, total)
+                if (next < 0) break
+                total += next
+                frames++
+                extractor.advance()
+            }
+            codec.queueInputBuffer(index, 0, total, time, 0)
+            return false
         }
 
         private fun onFormat(format: MediaFormat) {
@@ -260,6 +280,8 @@ class PodcastPcmDecoder(
         }
     }
 }
+
+private const val MAX_MP3_FRAME_BYTES = 2_881
 
 private fun MediaFormat.encoderDelay(): Int =
     if (containsKey(MediaFormat.KEY_ENCODER_DELAY)) maxOf(0, getInteger(MediaFormat.KEY_ENCODER_DELAY)) else 0
