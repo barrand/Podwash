@@ -38,12 +38,24 @@ the way, and what still needs a device or a decision from you.
   from Settings and the first-use disclosure, upload after local analysis, `CheckingAds` /
   `AdCheckDelayed` / cloud `NeedsAttention`, and ad intervals merged into playback. See
   `cloud.md` §5.
-- **Advancing.** `PlaybackCoordinator` owns handoffs. The player holds one episode at a
-  time. A natural end (`PlaybackState.ended`, added for this) goes through
-  `QueueAdvancer.onPlaybackEnded`; Play loads the next episode, Wait pauses, Stop clears.
-  A session that ended while awaiting the next episode resumes on launch without
-  re-dating History and without autoplay. An End of Episode sleep timer stops without
-  advancing.
+- **Advancing.** `PlaybackCoordinator` owns handoffs and the service plans ahead.
+  `PlaybackDependencies.queue` is `CoordinatorPlaybackQueue`: the service asks it for the
+  next episode (`PlaybackCoordinator.peekNext`, the same order as `QueueAdvancer`: first
+  ready Up Next entry, then the first ready Smart Autoplay pick, nothing committed) and
+  keeps the player's playlist as `[current, planned next]`, with the next episode's censor
+  spans loaded before it is added. A natural end or Next from the notification, Bluetooth,
+  Auto or the app then moves gaplessly onto it, and the service reports the move
+  (`onServiceAdvanced`), which commits it with `onPlaybackEnded` / `onSkipToNext` +
+  `accept` (falling back to `startImmediately` when the rules changed their pick in
+  between). The plan is refreshed when Up Next, readiness, settings, shows or the session
+  change. When nothing is ready (the next is still preparing, or there is none) nothing is
+  planned: the episode ends (`PlaybackState.ended`) and the old path runs: Wait pauses
+  until preparation changes, Stop clears. A session that ended while awaiting the next
+  episode resumes on launch without re-dating History and without autoplay. An End of
+  Episode sleep timer drops the plan, so it stops without advancing.
+- **Notification tap.** The session activity is `MainActivity.openPlayerIntent`
+  (action `OPEN_PLAYER`, single top); `MainActivity` navigates to the player route on
+  launch or `onNewIntent`.
 - **Fixture launches** (debug only). `fixtures/FixtureEnvironmentModule.kt` in
   `src/debug` contributes an `AppEnvironmentOverride` (database name, files root, fixed
   clock) when `files/fixture-launch.properties` exists. Release never compiles it, and
@@ -70,11 +82,17 @@ the way, and what still needs a device or a decision from you.
 
 ## Known gaps
 
-- **Next from the notification, Bluetooth or Auto** cannot skip: the player holds one item
-  and the app drives handoffs, so there is no next media item. Gapless playback between
-  episodes is lost for the same reason. Either the service asks the app for the next
-  episode, or the app hands it a planned item.
-- **Tapping the notification** opens MainActivity but not the player screen.
+Closed: Next from the notification, Bluetooth or Auto, gapless transitions between
+episodes, and the notification tap opening the player (see Advancing and Notification tap
+above). Still open:
+
+- **Next while the next episode is preparing** does nothing from the notification,
+  Bluetooth or Auto (the Next button is greyed out), because nothing ready is planned; the
+  app's own Next still pauses and waits as before. Only ready episodes are planned so audio
+  never plays uncensored.
+- **Resuming a part-played next episode** is not gapless: the planned item starts at 0 and
+  the service seeks to the saved position on the transition, so up to the audio buffer
+  (~0.5 s) of the episode's opening can be heard first.
 - **Analysis files** are not namespaced per fixture run (downloads, the database and
   settings are).
 - **Rows** have no cleaning summary (`cleaningSummary = null`).
@@ -150,7 +168,21 @@ Original checklist:
 7. Change the word list: downloaded episodes re-prepare without re-downloading.
 8. The ASR benchmark (`:asrbench`) still runs and does not schedule feed refresh.
 
-## Needs you
+9. Two ready episodes in Up Next: let the first end. The second starts with no gap, its
+   censoring is in force from its first word, the first is in History, and Up Next drops
+   the second.
+10. Press Next on the notification, a Bluetooth headset and in Auto: each moves to the
+    same episode the app's Next would pick; the outgoing episode keeps its position and
+    stays unplayed.
+11. Reorder Up Next while playing, then let the episode end: the new first ready entry
+    plays (the plan follows the reorder within about a second).
+12. Tap the playback notification with the app in the background, and after it was
+    swiped away: the Now Playing screen opens.
 
-- Whether Next from the notification should advance through the app's queue rules
-  (recommended) or play Up Next in order.
+## Assumptions made (no one to ask)
+
+- Next from the notification, Bluetooth and Auto follows the app's queue rules (Up Next,
+  then Smart Autoplay), not plain Up Next order. `UpNextOrderQueue` (Up Next order) is
+  only the default before the app provides its rules.
+- Previous restarts the current episode; the service drops episodes the player already
+  left, so it never goes back to one.
