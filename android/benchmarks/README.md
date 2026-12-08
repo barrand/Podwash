@@ -101,6 +101,7 @@ the 176-word default profile (0 matches in this fixture).
 | 1 | decode, then recognize | 604.4 s | 220.7 s | n/a | 383.7 s | 7,599 |
 | 2 | decode, then recognize (input queue kept full) | 812.0 s | 445.5 s | 85.0 s | 366.6 s | 7,599 |
 | 3 | decode while recognizing (`StreamingDecodedSource`) | **407.2 s** | 405.6 s | 83.1 s | overlapped | 7,599 |
+| 4 | as 3, with 8 MP3 frames per codec buffer | **371.6 s** | 67.2 s | 32.1 s | overlapped | 7,595 |
 
 - **Decoding is IPC-bound, not CPU-bound.** The MP3 decode varied from 221 s to
   445 s across runs. During it, the `media.swcodec` decoder thread used about
@@ -117,7 +118,10 @@ the 176-word default profile (0 matches in this fixture).
   instead of 450.6 s**, decode only. The 16 kHz output was bit-identical: the
   same 53,009,370 samples and PCM CRC32 `1446223079`, with 576 priming frames
   trimmed in both. Packing is now the default (`DEFAULT_MP3_FRAMES_PER_INPUT
-  = 8`).
+  = 8`). With it, the full worker run (run 4) took **6.2 minutes** for 55
+  minutes of MP3, and recognition is now the only bottleneck. Decoding at 16
+  or 32 frames per buffer took 49 s and 44 s, also bit-identical, but that
+  would no longer shorten the total.
 - **Deterministic chunks.** Runs 3 to 5 used a streaming reader that returned
   partial buffers, so Vosk saw different chunk boundaries each run, and
   transcripts of the same MP3 differed by up to about 25 words. With full
