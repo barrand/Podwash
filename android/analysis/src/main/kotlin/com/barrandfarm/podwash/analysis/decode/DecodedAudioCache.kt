@@ -3,6 +3,7 @@ package com.barrandfarm.podwash.analysis.decode
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import com.barrandfarm.podwash.analysis.AnalysisArtifactStore
+import com.barrandfarm.podwash.analysis.PcmSource
 import com.barrandfarm.podwash.analysis.SourceUnavailableException
 import com.barrandfarm.podwash.analysis.WavPcmSource
 import java.io.BufferedOutputStream
@@ -40,8 +41,44 @@ class DecodedAudioCache(
     class InsufficientSpaceException(val required: Long, val available: Long) :
         Exception("Decoding needs $required bytes; $available available")
 
-    private val wav = File(directory, "decoded.wav")
-    private val stamp = File(directory, "decoded.stamp")
+    private val wav = File(directory, WAV)
+    private val stamp = File(directory, STAMP)
+
+    /** What [open] returned: the PCM to analyze and whether it is (being) decoded. */
+    data class Opened(
+        val source: PcmSource,
+        val decoded: Boolean,
+        val reused: Boolean,
+        /** Set when decoding runs alongside recognition; read [StreamingDecodedSource.stats] afterward. */
+        val streaming: StreamingDecodedSource?
+    )
+
+    /**
+     * Returns PCM for [source] without waiting for a decode. A plain 16 kHz WAV is read in place.
+     * A finished cached decode is reused. Otherwise a [StreamingDecodedSource] decodes while it is
+     * read. Throws [SourceUnavailableException] or [InsufficientSpaceException].
+     */
+    fun open(source: File): Opened {
+        if (!source.isFile) throw SourceUnavailableException("$source does not exist")
+        if (isPlainWav(source)) return Opened(WavPcmSource(source), decoded = false, reused = false, streaming = null)
+        val expectedStamp = "${source.length()}:${source.lastModified()}"
+        val fingerprint = StreamingDecodedSource.fingerprintFor(expectedStamp)
+        if (wav.isFile && stamp.isFile && stamp.readText() == expectedStamp) {
+            val finished = WavPcmSource(wav)
+            val stable = object : PcmSource by finished {
+                override val fingerprint = fingerprint
+            }
+            return Opened(stable, decoded = true, reused = true, streaming = null)
+        }
+        discard()
+        check(directory.isDirectory || directory.mkdirs()) { "Cannot create $directory" }
+        val estimate = estimatedBytes(source)
+        val required = estimate + headroomBytes
+        val available = directory.usableSpace
+        if (available < required) throw InsufficientSpaceException(required, available)
+        val streaming = StreamingDecodedSource(source, directory, expectedStamp, decoder, estimate - HEADER_BYTES)
+        return Opened(streaming, decoded = true, reused = false, streaming = streaming)
+    }
 
     /** Blocking. Throws [UnsupportedAudioException], [SourceUnavailableException], or [InsufficientSpaceException]. */
     fun prepare(source: File, isCancelled: () -> Boolean = { false }): Prepared {
@@ -57,13 +94,13 @@ class DecodedAudioCache(
         val available = directory.usableSpace
         if (available < required) throw InsufficientSpaceException(required, available)
 
-        val partial = File(directory, "decoded.wav.partial")
+        val partial = File(directory, PARTIAL)
         val started = System.nanoTime()
         var samples = 0L
         var result: DecodeResult? = null
         RandomAccessFile(partial, "rw").use { raw ->
             raw.setLength(0)
-            raw.write(ByteArray(HeaderBytes))
+            raw.write(ByteArray(HEADER_BYTES))
             val out = BufferedOutputStream(FileOutputStream(raw.fd), 1 shl 16)
             var bytes = ByteArray(0)
             result = decoder.decode(source, { pcm, count ->
@@ -78,7 +115,7 @@ class DecodedAudioCache(
             }, isCancelled)
             out.flush()
             raw.seek(0)
-            raw.write(header(samples * 2))
+            raw.write(Companion.header(samples * 2))
             raw.fd.sync()
         }
         check(partial.renameTo(wav)) { "Cannot move the decoded audio into place" }
@@ -93,7 +130,7 @@ class DecodedAudioCache(
     }
 
     fun discard() {
-        File(directory, "decoded.wav.partial").delete()
+        File(directory, PARTIAL).delete()
         stamp.delete()
         wav.delete()
     }
@@ -117,7 +154,7 @@ class DecodedAudioCache(
             if (durationUs != null &&
                 durationUs > 0
             ) {
-                durationUs * 32_000 / 1_000_000 + HeaderBytes
+                durationUs * 32_000 / 1_000_000 + HEADER_BYTES
             } else {
                 source.length() * 8
             }
@@ -128,14 +165,17 @@ class DecodedAudioCache(
         }
     }
 
-    private fun header(dataBytes: Long): ByteArray = ByteBuffer.allocate(HeaderBytes).order(ByteOrder.LITTLE_ENDIAN)
-        .put("RIFF".toByteArray()).putInt((36 + dataBytes).toInt()).put("WAVE".toByteArray())
-        .put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
-        .putInt(16_000).putInt(32_000).putShort(2).putShort(16)
-        .put("data".toByteArray()).putInt(dataBytes.toInt())
-        .array()
+    internal companion object {
+        const val HEADER_BYTES = 44
+        const val WAV = "decoded.wav"
+        const val PARTIAL = "decoded.wav.partial"
+        const val STAMP = "decoded.stamp"
 
-    private companion object {
-        const val HeaderBytes = 44
+        fun header(dataBytes: Long): ByteArray = ByteBuffer.allocate(HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+            .put("RIFF".toByteArray()).putInt((36 + dataBytes).toInt()).put("WAVE".toByteArray())
+            .put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+            .putInt(16_000).putInt(32_000).putShort(2).putShort(16)
+            .put("data".toByteArray()).putInt(dataBytes.toInt())
+            .array()
     }
 }

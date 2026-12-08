@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -26,18 +27,15 @@ import com.barrandfarm.podwash.analysis.AnalysisProgress
 import com.barrandfarm.podwash.analysis.AnalysisRequest
 import com.barrandfarm.podwash.analysis.SourceUnavailableException
 import com.barrandfarm.podwash.analysis.StorageProbe
-import com.barrandfarm.podwash.analysis.WavPcmSource
 import com.barrandfarm.podwash.analysis.decode.DecodedAudioCache
-import com.barrandfarm.podwash.analysis.decode.UnsupportedAudioException
-import android.os.SystemClock
-import java.io.IOException
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import com.barrandfarm.podwash.analysis.vosk.VoskRecognizerEngine
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Runs [AnalysisJob] for one episode as a long-running (foreground) worker, so analysis continues
@@ -77,44 +75,23 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         val started = SystemClock.elapsedRealtimeNanos()
         val store = AnalysisArtifactStore(File(applicationContext.filesDir, STORE_DIRECTORY))
         val diagnostics = Diagnostics(store, episodeId, runAttemptCount)
-        // MP3/AAC is decoded once into a cached 16 kHz WAV inside the job directory; a retry or a
-        // recreated process reuses it, so the checkpoint's source fingerprint stays valid.
+        // MP3/AAC is decoded into a cached 16 kHz WAV inside the job directory while the recognizer
+        // reads it (see StreamingDecodedSource). A retry or a recreated process reuses a finished
+        // decode; the source fingerprint comes from the original file, so checkpoints stay valid.
         val decodeCache = DecodedAudioCache(File(store.jobDirectory(episodeId), "decoded"))
-        val prepared = try {
-            withContext(Dispatchers.IO) { decodeCache.prepare(audio) { isStopped } }
+        val opened = try {
+            withContext(Dispatchers.IO) { decodeCache.open(audio) }
         } catch (error: DecodedAudioCache.InsufficientSpaceException) {
             diagnostics.write("low_storage", started)
             return Result.failure(workDataOf(KEY_FAILURE to "low_storage", KEY_REQUIRED_BYTES to error.required))
-        } catch (error: UnsupportedAudioException) {
-            diagnostics.write("source_unavailable", started)
-            return Result.failure(reason("source_unavailable"))
-        } catch (error: SourceUnavailableException) {
-            diagnostics.write("source_unavailable", started)
-            return Result.failure(reason("source_unavailable"))
-        } catch (error: java.util.concurrent.CancellationException) {
-            if (stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP) decodeCache.discard()
-            throw error
-        } catch (error: IOException) {
-            diagnostics.write("decode_io_error", started)
-            return if (runAttemptCount + 1 <
-                MAX_ATTEMPTS
-            ) {
-                Result.retry()
-            } else {
-                Result.failure(reason("retries_exhausted"))
-            }
-        }
-        diagnostics.decodeNanos = prepared.decodeNanos
-        diagnostics.decodeReused = prepared.reused
-        diagnostics.resampleNanos = prepared.resampleNanos
-        diagnostics.decoded = prepared.decoded
-
-        val source = try {
-            WavPcmSource(prepared.wav)
         } catch (error: SourceUnavailableException) {
             diagnostics.write("source_unavailable", started)
             return Result.failure(reason("source_unavailable"))
         }
+        diagnostics.decodeReused = opened.reused
+        diagnostics.decoded = opened.decoded
+        diagnostics.streaming = opened.streaming
+        val source = opened.source
 
         // WorkManager's foreground service keeps the process alive; the partial wake lock keeps the
         // CPU running under Doze while decoding. The timeout is a backstop in case release is missed.
@@ -139,7 +116,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                     discardPartialsOnCancel = { stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP }
                 )
                 diagnostics.write(outcome, started)
-                if (outcome is AnalysisOutcome.Completed && prepared.decoded) decodeCache.discard()
+                if (outcome is AnalysisOutcome.Completed && opened.decoded) decodeCache.discard()
                 return when (outcome) {
                     is AnalysisOutcome.Completed -> Result.success(
                         workDataOf(
@@ -208,6 +185,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         var decodeNanos = 0L
         var decodeReused = false
         var resampleNanos = 0L
+        var streaming: com.barrandfarm.podwash.analysis.decode.StreamingDecodedSource? = null
         var decoded = false
 
         fun write(outcome: AnalysisOutcome, started: Long) = write(
@@ -227,6 +205,10 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
             artifacts: com.barrandfarm.podwash.analysis.CommittedArtifacts? = null
         ) {
             val elapsed = SystemClock.elapsedRealtimeNanos() - started
+            streaming?.stats()?.let {
+                decodeNanos = it.decodeNanos
+                resampleNanos = it.resampleNanos
+            }
             val json = buildJsonObject {
                 put("episode_id", episodeId)
                 put("attempt", attempt)
@@ -237,7 +219,8 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                 put("decode_reused", decodeReused)
                 put("decode_ms", decodeNanos / 1e6)
                 put("resample_ms", resampleNanos / 1e6)
-                put("analysis_ms", (elapsed - decodeNanos) / 1e6)
+                // Decoding overlaps recognition when streaming, so the two do not sum to elapsed_ms.
+                put("decode_streamed", streaming != null)
                 if (artifacts != null) {
                     put("word_count", artifacts.words.size)
                     put("interval_count", artifacts.intervals.size)
