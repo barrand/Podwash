@@ -43,6 +43,51 @@ agent once its prerequisite lands.
 - [ ] **Brand and store assets.** Provide or approve the launcher icon,
   adaptive icon, Play screenshots, privacy policy updates, and Data Safety
   answers.
+- [ ] **GitHub Actions secrets and the first push.** The keystore and
+  `google-services.json` secrets are listed in
+  [foundation notes §4](backlog-notes/foundation.md). The new `android.yml`
+  and `contracts.yml` workflows have not run on GitHub yet.
+- [ ] **iOS contract tests on a Mac.** The Swift tests don't yet read the new
+  `contracts/cleaning/*.json` fixtures. Xcode isn't available on this
+  Windows machine.
+- [ ] **Behavior choices made without you.** Each has a default in place. To
+  review them:
+  - Episodes are keyed by feed URL plus episode ID everywhere. iOS uses the
+    bare ID in most places.
+  - Terminally failed Up Next entries never block a handoff.
+  - Handoffs are staged, then committed.
+  - Interval cache keys include an audio revision. iOS doesn't have this.
+  - A transcript stays readable after a model change but is not reused for
+    analysis.
+  - The RSS parser is more lenient than iOS's: items with no date are kept,
+    items with no title are dropped.
+  - Unsubscribing keeps History.
+  - Seeking into a skip span plays it.
+  - The sleep timer has an "End of episode" option.
+  - Undo applies a change immediately and reverts it within 5 s.
+  - The queue is reordered with buttons rather than drag handles.
+  - The full player is a screen, not a bottom sheet.
+  - Several new strings have no iOS source.
+
+  Details are in the area notes linked below.
+
+## Area notes
+
+Each workstream keeps its detailed list of decisions, integration steps, and
+on-device checks in one of these files:
+
+- [Core cleaning](backlog-notes/core-cleaning.md): word matching, intervals,
+  cache keys, transcript.
+- [Core queue](backlog-notes/core-queue.md): queue, Smart Autoplay,
+  preparation, history, session restore.
+- [Data layer](backlog-notes/data-layer.md): Room, DataStore, RSS, iTunes,
+  downloads. Includes 7 on-device checks.
+- [Playback](backlog-notes/playback.md): Media3 service, mute, skip, overlay,
+  Android Auto. Includes 12 on-device checks.
+- [UI](backlog-notes/ui.md): brand assets, copy, design sign-off, TalkBack,
+  and large-font checks.
+- [Foundation](backlog-notes/foundation.md): keystore, Play Console, Firebase,
+  CI secrets, and deferred Gradle work.
 
 ## Needs the phone
 
