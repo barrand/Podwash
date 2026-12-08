@@ -142,6 +142,33 @@ class DownloadWorkTest {
     }
 
     @Test
+    fun `a listener request takes over an automatic download waiting for wifi`() = runBlocking {
+        repo.enqueue(key("a"), automatic = true)
+        assertTrue(db.downloads().get(FEED, "a")!!.automatic)
+
+        // Another automatic pass leaves it alone.
+        repo.enqueue(key("a"), automatic = true)
+        assertTrue(db.downloads().get(FEED, "a")!!.automatic)
+
+        repo.enqueue(key("a"), automatic = false)
+        val record = db.downloads().get(FEED, "a")!!
+        assertFalse(record.automatic)
+        assertFalse(record.requireUnmetered)
+        val live = workManager.getWorkInfosForUniqueWork(WorkManagerDownloadRepository.workName(key("a")))
+            .get().filter { !it.state.isFinished }
+        assertEquals(NetworkType.CONNECTED, live.single().constraints.requiredNetworkType)
+    }
+
+    @Test
+    fun `retry makes an automatic download the listener's`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(404))
+        repo.enqueue(key("a"), automatic = true, requireUnmeteredForAutomatic = false)
+        runToEnd("a")
+        assertTrue(db.downloads().get(FEED, "a")!!.automatic)
+        assertFalse(repo.retry(key("a"))!!.automatic)
+    }
+
+    @Test
     fun `removing a download deletes the file but keeps listening state`() = runBlocking {
         states.update(key("a")) { it.recordProgress(12.0, 100.0).copy(isPlayed = true) }
         server.enqueue(audioResponse())

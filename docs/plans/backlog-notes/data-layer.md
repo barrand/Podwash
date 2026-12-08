@@ -61,5 +61,11 @@ need the app, a device, or a decision.
   endpoints), matching the `:core` ad-spans client. Top charts come from Apple's
   marketing RSS endpoint plus an iTunes lookup. That endpoint is not used on iOS;
   its JSON fixture in the tests is synthetic.
+- Schema v2 (`Migrations.MIGRATION_1_2`) adds `downloads.automatic` (who owns a transfer:
+  only automatic ones are cancelled when they leave the readiness window; a listener
+  enqueue or Retry takes one over) and `activity_dismissals` (Activity failures the
+  listener dismissed, with the diagnostic code). `MigrationsTest` builds the v1 database
+  from `schemas/.../1.json` and lets Room migrate and validate it; Room's
+  `MigrationTestHelper` rejects the database path under Robolectric on Windows.
 - Settings use their own DataStore keys. No migration from iOS is needed, since
   there is no sync.

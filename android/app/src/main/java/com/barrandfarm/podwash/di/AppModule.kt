@@ -125,7 +125,8 @@ object AppModule {
         network = ConnectivityNetworkMonitor(context),
         scope = scope,
         buildId = "${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_STAMP}, ${BuildConfig.GIT_SHA})",
-        cloud = FacadeCloudAds(cloud, available = BuildConfig.FIREBASE_CONFIGURED)
+        cloud = FacadeCloudAds(cloud, available = BuildConfig.FIREBASE_CONFIGURED),
+        dismissals = data.activityDismissals
     )
 
     @Provides
