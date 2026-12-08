@@ -26,16 +26,74 @@ produced an INT8 decoder with a `cross_attention_weights` output. Its encoder,
 decoder, and vocabulary total 103,752,044 bytes. The phone's decoder SHA-256 was
 `4d50c2393945cc34de13b02c197110c0b29f97979335720304ba9c945591cb9a`.
 
+## Long-episode run
+
+The [December 8, 2026 long-episode results](results/oneplus9-vosk-long-2026-12-08.json)
+were measured on the same OnePlus 9 5G. Vosk processed a 60-minute fixture in
+3 cold runs with the screen off, with a median elapsed time of **6.39 minutes**
+against the 15-minute limit. All audio processing stayed on the phone.
+
+The fixture is LibriVox's public-domain, multi-reader dramatic reading of
+[*A Doll's House*](https://archive.org/details/dollshouse_2610_librivox). Acts 2
+and 3 were joined and cut at exactly 3,600 s. The phone decoded the two MP3s and
+resampled the result to 16 kHz mono outside the timed window. The pinned WAV is
+115,200,044 bytes with SHA-256
+`31393f0902492ba8708b324a6e644f773c896a23b44e1fe3e4c36c0505842ff3`. The results
+file records the source checksums. Keep the audio outside the repository.
+
+| Run | Elapsed | Model load | Decode | Intervals + persist | Words | Peak RSS (VmHWM) | Thermal status (max) | Battery temperature (max) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold 1 | 382.6 s | 0.44 s | 381.3 s | 0.77 s | 8,293 | 556 MiB | 0 | 31.3 °C |
+| Cold 2 | 384.3 s | 0.70 s | 382.8 s | 0.78 s | 8,290 | 554 MiB | 0 | 29.7 °C |
+| Cold 3 | 383.1 s | 0.70 s | 381.6 s | 0.78 s | 8,295 | 552 MiB | 0 | 29.1 °C |
+
+- **Measured window:** from opening the WAV until the atomic, fsynced rename of
+  both `transcript.json` and `intervals.json`. The window includes model load.
+  The model is `vosk-model-small-en-us-0.15`, 70.9 MB unpacked.
+- **Conditions:** each run used a debug-only `dataSync` foreground service in
+  its own process, holding a partial wake lock. The app was force-stopped
+  before each run.
+- **Memory:** sampled PSS peaked at 435–439 MiB.
+- **Thermal:** thermal status stayed `0`, and thermal headroom never dropped
+  below 0.48.
+- **Screen:** the screen was on for the first ~5 s of each run, the delay
+  before the host turned it off. It stayed off, and the phone dozed, for the
+  rest of the run.
+- **Limitations:** the phone was on USB power at 10% battery, so Doze never
+  engaged. No default-profile word appears in the fixture, so every run saved
+  0 intervals. Word counts differed by up to 5 between runs. The
+  [verification backlog](../../docs/plans/android-verification-backlog.md)
+  tracks the unplugged rerun, a non-empty interval run, and compressed-audio
+  decoding inside the timed window.
+
+**Second engine.** On the same WAV, whisper.cpp `v1.9.6` with `tiny.en-q5_1`,
+4 threads and one beam took **580.5 s (9.7 minutes)** in a single screen-off
+run. That covers model load through the JSON output. Encoding took 287 s,
+decoding 142 s, and prompt processing 117 s. Peak RSS was 739 MiB, thermal
+status stayed `0`, and the battery peaked at 29.1 °C. The run used an `adb`
+shell process rather than an app foreground service and did not build
+intervals, so it is a throughput comparison only. It fits the 15-minute
+budget at about 1.5× Vosk's time. The configuration still fails the 200 ms
+drift gate on the short clip (235 ms). The engine choice stays open until
+representative speech clips are scored.
+
+To reproduce, install the debug APK and the Vosk model as described in the
+[prototype runbook](../README.md). Then run:
+
+```text
+python scripts/run-android-asr-long-benchmark.py --adb <adb> prepare dollshouse_2_ibsen_64kb.mp3 dollshouse_3_ibsen_64kb.mp3 --max-seconds 3600 --pull <host.wav>
+python scripts/run-android-asr-long-benchmark.py --adb <adb> run --fixture-sha256 31393f0902492ba8708b324a6e644f773c896a23b44e1fe3e4c36c0505842ff3 --out <results.json> --pull-dir <dir> --runs 3
+```
+
 ## Handoff
 
 - Phase 0 is closed. The [plan](../../docs/plans/android-native-port.md#phase-1--feasibility-cruxes)
   and [parity matrix](../../docs/plans/android-parity-matrix.md) still govern
   production behavior. The recorded results cover one synthetic short clip.
-- Start the next ASR work with **Vosk's long-episode baseline** on the OnePlus,
-  since it's the only tested configuration to pass this clip. Use a pinned,
-  representative 60-minute English recording. Measure model startup, decoding,
-  and persistence of both transcript and intervals in the screen-off run. The
-  short Vosk prototype uses a small WAV and does not implement this path yet.
+- Vosk's [long-episode baseline](#long-episode-run) is recorded, with a median
+  of 6.39 minutes for 60 minutes of audio. Open follow-ups, including an
+  unplugged run and compressed audio in the timed window, are in the
+  [verification backlog](../../docs/plans/android-verification-backlog.md).
 - Keep a second recognizer in the short-fixture comparison. The three measured
   whisper.cpp configurations and two Sherpa exports are documented above.
   Expand the annotated clips to include natural speech before choosing an

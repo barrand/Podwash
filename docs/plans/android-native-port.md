@@ -195,8 +195,13 @@ The [short-clip runs](../../android/benchmarks/README.md) completed on Android
 measured 235, 322, and 582 ms maximum drift respectively against the 200 ms
 limit. The published sherpa-onnx decoder returned no timestamps. The local
 attention export returned timestamps and measured 457 ms drift on the phone.
-Vosk passed the short clip at 82 ms. Start its long-episode baseline next and
-continue screening another engine on annotated clips.
+Vosk passed the short clip at 82 ms. On December 8 it processed a pinned
+60-minute public-domain recording in a median of 6.39 minutes across three
+screen-off cold runs (peak RSS 556 MiB, thermal status 0). whisper.cpp
+`tiny.en-q5_1` took 9.7 minutes on the same audio. See the
+[long-episode run](../../android/benchmarks/README.md#long-episode-run).
+Continue screening another engine on annotated natural-speech clips before
+choosing.
 
 The first short-clip comparison on the OnePlus used these candidates:
 

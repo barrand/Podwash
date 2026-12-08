@@ -1,0 +1,214 @@
+{
+  "recorded": "2026-12-08",
+  "device": {
+    "model": "LE2117",
+    "build": "LE2117_14.0.0.900(EX01)",
+    "android": "14",
+    "sdk": "34",
+    "soc": "SM8350",
+    "ram_kb": 7439808
+  },
+  "engine": {
+    "name": "Vosk",
+    "library": "com.alphacephei:vosk-android:0.3.75",
+    "model": "vosk-model-small-en-us-0.15",
+    "model_zip_sha256": "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
+    "model_unpacked_bytes": 70898967,
+    "chunk_bytes": 8000,
+    "threads": "library default"
+  },
+  "fixture": {
+    "title": "A Doll's House (Henrik Ibsen), LibriVox dramatic reading, Acts 2 and 3 joined and cut at 3600.000 s",
+    "source": "https://archive.org/details/dollshouse_2610_librivox",
+    "license": "Public Domain Mark 1.0 (LibriVox)",
+    "sources": [
+      {
+        "name": "dollshouse_2_ibsen_64kb.mp3",
+        "bytes": 26533445,
+        "sha1": "60f42e58656a502786796b5b8b0a023007c23477",
+        "sha256": "bf159162f12cdf7ccc125787b5de4ef65a70cf10e6b56ca506a6d0185d4b708f"
+      },
+      {
+        "name": "dollshouse_3_ibsen_64kb.mp3",
+        "bytes": 27104111,
+        "sha1": "08771c8f93ab9aad55f39f0d33c8a304fbcbb295",
+        "sha256": "90a3627912f9de329c7ea7e09c41fe746a420c6ef384dfbeb6c83f5e6df64ffa"
+      }
+    ],
+    "preparation": "Decoded on the phone with MediaCodec (22,050 Hz mono), resampled to 16 kHz by FixturePreparation.kt (Blackman-windowed sinc, 32 taps per side, 0.9 x Nyquist cutoff); 6.6 min, outside the timed window.",
+    "wav_sha256": "31393f0902492ba8708b324a6e644f773c896a23b44e1fe3e4c36c0505842ff3",
+    "wav_bytes": 115200044,
+    "duration_s": 3600.0,
+    "format": "16 kHz mono 16-bit PCM WAV"
+  },
+  "measured_window": "From opening the local WAV to the fsynced atomic rename of transcript.json and intervals.json, in a dataSync foreground service (own process, partial wake lock).",
+  "target_words": 176,
+  "target_profile": "PRD default (fWord, sWord, dWord, racialSlur)",
+  "runs": [
+    {
+      "run_id": "vosk-cold-1",
+      "status": "complete",
+      "elapsed_ms": 382550.9,
+      "real_time_factor": 0.1063,
+      "cpu_ms": 379877,
+      "stages_ms": {
+        "open_audio_ms": 1.1,
+        "model_load_ms": 435.6,
+        "decode_ms": 381345.5,
+        "intervals_ms": 619.7,
+        "persist_ms": 148.9
+      },
+      "word_count": 8293,
+      "interval_count": 0,
+      "transcript_bytes": 377396,
+      "vm_hwm_kb": 569836,
+      "max_sampled_pss_kb": 449963,
+      "max_sampled_rss_kb": 569452,
+      "thermal": {
+        "status_start": 0,
+        "status_max": 0,
+        "status_end": 0,
+        "headroom_start": 0.574,
+        "headroom_min": 0.526,
+        "battery_temp_c_start": 31.1,
+        "battery_temp_c_max": 31.3,
+        "battery_temp_c_end": 29.9
+      },
+      "screen": {
+        "samples": 380,
+        "interactive_samples": 5,
+        "display_on_samples": 6,
+        "host_wakes_after_sleep": 0,
+        "host_wakefulness_seen": [
+          "Dozing"
+        ],
+        "note": "Screen on for the first ~5 s of the window (launch settle delay), off thereafter."
+      },
+      "power": {
+        "plugged": 2,
+        "device_idle_start": false,
+        "device_idle_end": false,
+        "battery_level_start": 10
+      }
+    },
+    {
+      "run_id": "vosk-cold-2",
+      "status": "complete",
+      "elapsed_ms": 384286.8,
+      "real_time_factor": 0.1067,
+      "cpu_ms": 381572,
+      "stages_ms": {
+        "open_audio_ms": 1.6,
+        "model_load_ms": 695.0,
+        "decode_ms": 382810.9,
+        "intervals_ms": 620.4,
+        "persist_ms": 158.9
+      },
+      "word_count": 8290,
+      "interval_count": 0,
+      "transcript_bytes": 377271,
+      "vm_hwm_kb": 567140,
+      "max_sampled_pss_kb": 449824,
+      "max_sampled_rss_kb": 567036,
+      "thermal": {
+        "status_start": 0,
+        "status_max": 0,
+        "status_end": 0,
+        "headroom_start": 0.502,
+        "headroom_min": 0.501,
+        "battery_temp_c_start": 29.7,
+        "battery_temp_c_max": 29.7,
+        "battery_temp_c_end": 29.1
+      },
+      "screen": {
+        "samples": 381,
+        "interactive_samples": 5,
+        "display_on_samples": 6,
+        "host_wakes_after_sleep": 0,
+        "host_wakefulness_seen": [
+          "Dozing"
+        ],
+        "note": "Screen on for the first ~5 s of the window (launch settle delay), off thereafter."
+      },
+      "power": {
+        "plugged": 2,
+        "device_idle_start": false,
+        "device_idle_end": false,
+        "battery_level_start": 11
+      }
+    },
+    {
+      "run_id": "vosk-cold-3",
+      "status": "complete",
+      "elapsed_ms": 383114.8,
+      "real_time_factor": 0.1064,
+      "cpu_ms": 380430,
+      "stages_ms": {
+        "open_audio_ms": 3.8,
+        "model_load_ms": 704.1,
+        "decode_ms": 381629.6,
+        "intervals_ms": 624.2,
+        "persist_ms": 153.1
+      },
+      "word_count": 8295,
+      "interval_count": 0,
+      "transcript_bytes": 377466,
+      "vm_hwm_kb": 565456,
+      "max_sampled_pss_kb": 445452,
+      "max_sampled_rss_kb": 565348,
+      "thermal": {
+        "status_start": 0,
+        "status_max": 0,
+        "status_end": 0,
+        "headroom_start": 0.483,
+        "headroom_min": 0.483,
+        "battery_temp_c_start": 28.9,
+        "battery_temp_c_max": 29.1,
+        "battery_temp_c_end": 28.7
+      },
+      "screen": {
+        "samples": 380,
+        "interactive_samples": 5,
+        "display_on_samples": 6,
+        "host_wakes_after_sleep": 0,
+        "host_wakefulness_seen": [
+          "Dozing"
+        ],
+        "note": "Screen on for the first ~5 s of the window (launch settle delay), off thereafter."
+      },
+      "power": {
+        "plugged": 2,
+        "device_idle_start": false,
+        "device_idle_end": false,
+        "battery_level_start": 11
+      }
+    }
+  ],
+  "comparison": [
+    {
+      "engine": "whisper.cpp v1.9.6 whisper-cli, tiny.en-q5_1 (SHA-256 c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b, 32,166,155 bytes), 4 threads, one beam, CPU only",
+      "runs": 1,
+      "process": "adb shell process under nohup (not an app foreground service)",
+      "screen": "Turned off 5 s before start; host saw Dozing throughout, 0 wakes",
+      "whisper_total_ms": 580517.69,
+      "whisper_timings_ms": {
+        "load": 101.61,
+        "mel": 7423.05,
+        "sample": 16145.93,
+        "encode": 287258.84,
+        "decode": 141917.05,
+        "prompt": 117381.2
+      },
+      "fallbacks": "5 p / 0 h",
+      "real_time_factor": 0.1613,
+      "vm_hwm_kb": 756672,
+      "thermal": {
+        "status_max": 0,
+        "battery_temp_c_start": 28.7,
+        "battery_temp_c_max": 29.1
+      },
+      "output_json_bytes": 3008907,
+      "note": "Elapsed time is whisper-cli's own total (model load through JSON output). The wrapper's date-based timer was unusable on toybox. Intervals were not built. Host-observed window 11:42:43-11:52:59 bounds it. Short-clip drift already fails the 200 ms gate (235 ms)."
+    }
+  ]
+}
