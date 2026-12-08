@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PodWashAndroid"
-include(":app", ":core", ":analysis")
+include(":app", ":core", ":analysis", ":data", ":playback")
