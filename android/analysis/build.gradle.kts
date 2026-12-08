@@ -17,7 +17,8 @@ android {
 
 dependencies {
     implementation(project(":core"))
-    implementation("androidx.work:work-runtime-ktx:2.10.1")
+    // Exposed: EpisodeAnalysisWorker.enqueue returns a WorkManager Operation.
+    api("androidx.work:work-runtime-ktx:2.10.1")
     implementation("com.alphacephei:vosk-android:0.3.75")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     // The JSON tree API only; no serialization compiler plugin is needed.

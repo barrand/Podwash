@@ -8,6 +8,42 @@ the [port plan](android-native-port.md), then delete the item here.
 Unless an item says otherwise, the phone is the OnePlus 9 5G (`LE2117`,
 Android 14).
 
+Build work runs without stopping for questions: where a choice was needed,
+the assumption is written into the item below or into the session hand-over
+notes merged from `docs/plans/backlog-notes/`.
+
+## Needs you
+
+These items can't be done without you: credentials, accounts, physical
+actions, or product decisions. Everything else in this file can be run by an
+agent once its prerequisite lands.
+
+- [ ] **Charge the phone, then allow the unplugged runs.** The battery was at
+  10–12% on December 8. The Doze and unplugged checks below need it above about
+  50%.
+- [ ] **Firebase project files.** Register the Android app
+  (`com.barrandfarm.podwash`) in the existing Firebase project, then provide
+  `android/app/google-services.json`. Turn on Play Integrity for App Check.
+  The build is meant to work without the file until then.
+- [ ] **Signing and Play Console.** Provide an upload keystore, as
+  `keystore.properties` or CI secrets (never committed), and create the Play
+  Console app and Internal Testing track.
+- [ ] **Decisions (assumed defaults in parentheses).**
+  - Screen-off gate wording (the screen turns off within 15 s and stays off).
+  - Model distribution (download on first use, checksum-verified, because
+    bundling the 70.9 MB model leaves little room under the 150 MB app limit).
+  - Engine choice (Vosk for now, behind the recognizer interface).
+- [ ] **Annotated natural-speech clips.** The engine choice needs short
+  multi-speaker clips with word boundaries marked by a person, not by a
+  recognizer. Either annotate a few minutes or approve a rights-cleared corpus
+  that already has word timings.
+- [ ] **Listening sign-off.** Listen to the mute, skip, beep, and quack overlays
+  through the handset and Bluetooth once playback lands. Automated PCM checks
+  cover alignment; only a person can judge how they sound.
+- [ ] **Brand and store assets.** Provide or approve the launcher icon,
+  adaptive icon, Play screenshots, privacy policy updates, and Data Safety
+  answers.
+
 ## Needs the phone
 
 - [ ] **Vosk long run, simulated unplugged.** With the battery above about 50%,

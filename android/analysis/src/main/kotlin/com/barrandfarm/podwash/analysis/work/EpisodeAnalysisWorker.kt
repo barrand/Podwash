@@ -27,6 +27,12 @@ import com.barrandfarm.podwash.analysis.AnalysisRequest
 import com.barrandfarm.podwash.analysis.SourceUnavailableException
 import com.barrandfarm.podwash.analysis.StorageProbe
 import com.barrandfarm.podwash.analysis.WavPcmSource
+import com.barrandfarm.podwash.analysis.decode.DecodedAudioCache
+import com.barrandfarm.podwash.analysis.decode.UnsupportedAudioException
+import android.os.SystemClock
+import java.io.IOException
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.barrandfarm.podwash.analysis.vosk.VoskRecognizerEngine
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -68,9 +74,38 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
             return Result.retry()
         }
 
-        val source = try {
-            WavPcmSource(audio)
+        val started = SystemClock.elapsedRealtimeNanos()
+        val store = AnalysisArtifactStore(File(applicationContext.filesDir, STORE_DIRECTORY))
+        val diagnostics = Diagnostics(store, episodeId, runAttemptCount)
+        // MP3/AAC is decoded once into a cached 16 kHz WAV inside the job directory; a retry or a
+        // recreated process reuses it, so the checkpoint's source fingerprint stays valid.
+        val decodeCache = DecodedAudioCache(File(store.jobDirectory(episodeId), "decoded"))
+        val prepared = try {
+            withContext(Dispatchers.IO) { decodeCache.prepare(audio) { isStopped } }
+        } catch (error: DecodedAudioCache.InsufficientSpaceException) {
+            diagnostics.write("low_storage", started)
+            return Result.failure(workDataOf(KEY_FAILURE to "low_storage", KEY_REQUIRED_BYTES to error.required))
+        } catch (error: UnsupportedAudioException) {
+            diagnostics.write("source_unavailable", started)
+            return Result.failure(reason("source_unavailable"))
         } catch (error: SourceUnavailableException) {
+            diagnostics.write("source_unavailable", started)
+            return Result.failure(reason("source_unavailable"))
+        } catch (error: java.util.concurrent.CancellationException) {
+            if (stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP) decodeCache.discard()
+            throw error
+        } catch (error: IOException) {
+            diagnostics.write("decode_io_error", started)
+            return if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.failure(reason("retries_exhausted"))
+        }
+        diagnostics.decodeNanos = prepared.decodeNanos
+        diagnostics.decodeReused = prepared.reused
+        diagnostics.decoded = prepared.decoded
+
+        val source = try {
+            WavPcmSource(prepared.wav)
+        } catch (error: SourceUnavailableException) {
+            diagnostics.write("source_unavailable", started)
             return Result.failure(reason("source_unavailable"))
         }
 
@@ -82,7 +117,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         try {
             VoskRecognizerEngine(File(applicationContext.filesDir, VoskRecognizerEngine.MODEL_DIRECTORY)).use { engine ->
                 val job = AnalysisJob(
-                    store = AnalysisArtifactStore(File(applicationContext.filesDir, STORE_DIRECTORY)),
+                    store = store,
                     engine = engine,
                     storage = StorageProbe.UsableSpace,
                     progress = progressReporter(),
@@ -91,6 +126,8 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                     AnalysisRequest(episodeId, source, words),
                     discardPartialsOnCancel = { stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP },
                 )
+                diagnostics.write(outcome, started)
+                if (outcome is AnalysisOutcome.Completed && prepared.decoded) decodeCache.discard()
                 return when (outcome) {
                     is AnalysisOutcome.Completed -> Result.success(
                         workDataOf(
@@ -145,6 +182,54 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
 
     private fun reason(value: String) = workDataOf(KEY_FAILURE to value)
 
+    /**
+     * Writes `<job dir>/last-run.json` after each attempt: timings and outcome for diagnostics and
+     * the on-device benchmark. Never read by playback.
+     */
+    private class Diagnostics(val store: AnalysisArtifactStore, val episodeId: String, val attempt: Int) {
+        var decodeNanos = 0L
+        var decodeReused = false
+        var decoded = false
+
+        fun write(outcome: AnalysisOutcome, started: Long) = write(
+            when (outcome) {
+                is AnalysisOutcome.Completed -> "completed"
+                is AnalysisOutcome.RetryableFailure -> "retryable_failure"
+                is AnalysisOutcome.PermanentFailure -> "permanent_failure:${outcome.reason}"
+                is AnalysisOutcome.InsufficientStorage -> "low_storage:${outcome.stage}"
+            },
+            started,
+            (outcome as? AnalysisOutcome.Completed)?.artifacts,
+        )
+
+        fun write(outcome: String, started: Long, artifacts: com.barrandfarm.podwash.analysis.CommittedArtifacts? = null) {
+            val elapsed = SystemClock.elapsedRealtimeNanos() - started
+            val json = buildJsonObject {
+                put("episode_id", episodeId)
+                put("attempt", attempt)
+                put("outcome", outcome)
+                put("finished_wall_ms", System.currentTimeMillis())
+                put("elapsed_ms", elapsed / 1e6)
+                put("decoded", decoded)
+                put("decode_reused", decodeReused)
+                put("decode_ms", decodeNanos / 1e6)
+                put("analysis_ms", (elapsed - decodeNanos) / 1e6)
+                if (artifacts != null) {
+                    put("word_count", artifacts.words.size)
+                    put("interval_count", artifacts.intervals.size)
+                }
+            }
+            try {
+                AnalysisArtifactStore.writeAtomically(
+                    File(store.jobDirectory(episodeId), "last-run.json"),
+                    json.toString().toByteArray(),
+                )
+            } catch (error: IOException) {
+                // Diagnostics are best-effort.
+            }
+        }
+    }
+
     companion object {
         const val KEY_EPISODE_ID = "episode_id"
         const val KEY_AUDIO_PATH = "audio_path"
@@ -161,7 +246,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
 
         fun uniqueWorkName(episodeId: String) = "episode-analysis:$episodeId"
 
-        /** Enqueues analysis of [audio], a 16 kHz mono WAV, keeping any run already queued for the episode. */
+        /** Enqueues analysis of [audio] (MP3, AAC/M4A, or 16 kHz mono WAV), keeping any run already queued for the episode. */
         fun enqueue(context: Context, episodeId: String, audio: File, words: Set<String>): Operation {
             val request = OneTimeWorkRequestBuilder<EpisodeAnalysisWorker>()
                 .setInputData(
@@ -186,7 +271,9 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         suspend fun cancel(context: Context, episodeId: String) {
             WorkManager.getInstance(context).cancelUniqueWork(uniqueWorkName(episodeId)).await()
             withContext(Dispatchers.IO) {
-                AnalysisArtifactStore(File(context.filesDir, STORE_DIRECTORY)).discardPartials(episodeId)
+                val store = AnalysisArtifactStore(File(context.filesDir, STORE_DIRECTORY))
+                store.discardPartials(episodeId)
+                DecodedAudioCache(File(store.jobDirectory(episodeId), "decoded")).discard()
             }
         }
 

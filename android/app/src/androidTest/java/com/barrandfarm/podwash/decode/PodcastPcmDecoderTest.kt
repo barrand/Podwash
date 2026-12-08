@@ -1,5 +1,8 @@
 package com.barrandfarm.podwash.decode
 
+import com.barrandfarm.podwash.analysis.decode.PodcastPcmDecoder
+import com.barrandfarm.podwash.analysis.decode.UnsupportedAudioException
+
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat

@@ -20,6 +20,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.AtomicFile
 import android.view.Display
+import com.barrandfarm.podwash.analysis.work.EpisodeAnalysisWorker
 import com.barrandfarm.podwash.core.MuteIntervals
 import com.barrandfarm.podwash.core.TimedWord
 import java.io.File
@@ -36,6 +37,9 @@ private const val ModelDir = "vosk-model-small-en-us-0.15"
 private const val ExtraRunId = "run_id"
 private const val ExtraPrepare = "prepare_sources"
 private const val ExtraMaxSeconds = "max_seconds"
+private const val ExtraWorkerEpisode = "worker_episode"
+private const val ExtraWorkerAudio = "worker_audio"
+private const val ExtraWorkerCancel = "worker_cancel"
 private const val SampleIntervalMs = 1_000L
 
 /**
@@ -45,10 +49,25 @@ private const val SampleIntervalMs = 1_000L
  *   adb shell am start -n com.barrandfarm.podwash/.AsrBenchmarkActivity --es run_id cold-1
  *   adb shell am start -n com.barrandfarm.podwash/.AsrBenchmarkActivity \
  *       --es prepare_sources a.mp3,b.mp3 --ei max_seconds 3600
+ *   adb shell am start -n com.barrandfarm.podwash/.AsrBenchmarkActivity \
+ *       --es worker_episode ep-1 --es worker_audio a.mp3 [--ez worker_cancel true]
  */
 class AsrBenchmarkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Production path: enqueue the analysis worker on a file under files/bench/source.
+        intent.getStringExtra(ExtraWorkerEpisode)?.let { episodeId ->
+            val audio = File(filesDir, "bench/source/${File(requireNotNull(intent.getStringExtra(ExtraWorkerAudio))).name}")
+            val words = File(filesDir, "bench/words.txt").takeIf(File::isFile)?.readLines()
+                ?.map(String::trim)?.filter(String::isNotEmpty)?.toSet() ?: emptySet()
+            if (intent.getBooleanExtra(ExtraWorkerCancel, false)) {
+                kotlinx.coroutines.runBlocking { EpisodeAnalysisWorker.cancel(this@AsrBenchmarkActivity, episodeId) }
+            } else {
+                EpisodeAnalysisWorker.enqueue(this, episodeId, audio, words)
+            }
+            finish()
+            return
+        }
         val service = Intent(this, AsrBenchmarkService::class.java)
         intent.extras?.let(service::putExtras)
         startForegroundService(service)

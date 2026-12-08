@@ -3,6 +3,8 @@
 
   prepare  Push compressed source audio and build the pinned 16 kHz WAV on the phone.
   run      Cold-start the benchmark service with the screen off and collect results.
+  worker   Run the production analysis worker (decode + transcribe + commit) on a pushed
+           source file with the screen off; optionally kill, cancel, force Doze, or unplug.
 
 Keep source audio and pulled transcripts outside the repository.
 """
@@ -209,6 +211,111 @@ def run(args):
             raise SystemExit(result.get("error"))
 
 
+def job_dir(episode_id):
+    return "files/analysis/" + hashlib.sha256(episode_id.encode()).hexdigest()[:32]
+
+
+def push_words(adb, out_path):
+    words = default_words()
+    tmp = Path(out_path).with_suffix(".words.txt")
+    tmp.write_text("\n".join(words) + "\n", encoding="utf-8")
+    push_private(adb, tmp, f"{BENCH}/words.txt")
+    tmp.unlink()
+    return len(words)
+
+
+def app_pid(adb):
+    return sh(adb, "shell", f"pidof {APP_ID}", check=False).strip()
+
+
+def worker(args):
+    adb = args.adb
+    remote = f"{BENCH}/source/{Path(args.audio).name}"
+    if Path(args.audio).is_file():
+        digest = sha256(args.audio)
+        if device_sha256(adb, remote) != digest:
+            run_as(adb, f"mkdir -p {BENCH}/source")
+            push_private(adb, args.audio, remote)
+    else:
+        digest = device_sha256(adb, remote)
+    if not digest:
+        raise SystemExit(f"{remote} is not on the phone")
+    target_words = push_words(adb, args.out)
+    jd = job_dir(args.episode)
+    sh(adb, "shell", "am", "force-stop", APP_ID)
+    if not args.keep_state:
+        run_as(adb, f"rm -rf {jd}")
+    if args.unplug:
+        sh(adb, "shell", "dumpsys battery unplug")
+    events = []
+    record = {"episode_id": args.episode, "audio": Path(args.audio).name, "audio_sha256": digest,
+              "target_words": target_words, "unplugged": args.unplug, "events": events}
+    try:
+        before = device_state(adb)
+        sh(adb, "shell", "input keyevent KEYCODE_WAKEUP")
+        sh(adb, "shell", "wm dismiss-keyguard", check=False)
+        sh(adb, "shell", "am", "start", "-W", "-n", ACTIVITY, "--es", "worker_episode", args.episode,
+           "--es", "worker_audio", Path(args.audio).name)
+        start = time.monotonic()
+        time.sleep(5)
+        screen_off(adb)
+        print(f"{args.episode}: worker enqueued, screen off", flush=True)
+        killed = cancelled = idled = False
+        wakes = 0
+        samples = []
+        result = None
+        while time.monotonic() - start < args.timeout_min * 60:
+            time.sleep(10)
+            t = round(time.monotonic() - start)
+            state = device_state(adb)
+            samples.append(state)
+            if state["wakefulness"] == "Awake":
+                wakes += 1
+                screen_off(adb)
+            if args.force_idle_after_s and not idled and t >= args.force_idle_after_s:
+                events.append({"t_s": t, "event": "force_idle", "output": sh(adb, "shell", "dumpsys deviceidle force-idle", check=False).strip()})
+                idled = True
+            if args.kill_after_s and not killed and t >= args.kill_after_s:
+                pid = app_pid(adb)
+                run_as(adb, f"kill -9 {pid}", check=False)
+                events.append({"t_s": t, "event": "kill -9", "pid": pid})
+                print(f"{args.episode}: killed pid {pid} at {t}s", flush=True)
+                killed = True
+            if args.cancel_after_s and not cancelled and t >= args.cancel_after_s:
+                sh(adb, "shell", "am", "start", "-n", ACTIVITY, "--es", "worker_episode", args.episode,
+                   "--es", "worker_audio", Path(args.audio).name, "--ez", "worker_cancel", "true")
+                events.append({"t_s": t, "event": "cancel"})
+                cancelled = True
+                time.sleep(15)
+                listing = run_as(adb, f"ls -R {jd} 2>/dev/null", check=False)
+                record["after_cancel_listing"] = listing.splitlines()
+                print(f"{args.episode}: cancelled; job dir now:\n{listing}", flush=True)
+                break
+            text = run_as(adb, f"cat {jd}/last-run.json 2>/dev/null", check=False).strip()
+            if text:
+                last = json.loads(text)
+                if not events or events[-1].get("last_run") != last:
+                    events.append({"t_s": t, "last_run": last})
+                if last["outcome"] == "completed" or last["outcome"].startswith(("permanent", "low_storage", "source")):
+                    result = last
+                    break
+        record.update(host_before=before, host_after=device_state(adb), screen_wakes=wakes,
+                      host_window_s=round(time.monotonic() - start),
+                      max_thermal_status=max([int(x["thermal_status"] or 0) for x in samples] or [0]),
+                      max_battery_temp_c=max([x["battery_temp_c"] for x in samples] or [0]),
+                      wakefulness_seen=sorted({x["wakefulness"] for x in samples}),
+                      result=result)
+        record["committed_listing"] = run_as(adb, f"ls -R {jd} 2>/dev/null", check=False).splitlines()
+        record["device_idle_end"] = sh(adb, "shell", "dumpsys deviceidle get deep", check=False).strip()
+    finally:
+        if args.unplug:
+            sh(adb, "shell", "dumpsys battery reset")
+        if args.force_idle_after_s:
+            sh(adb, "shell", "dumpsys deviceidle unforce", check=False)
+    Path(args.out).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({k: record[k] for k in ("result", "host_window_s", "screen_wakes", "max_thermal_status")}, indent=2))
+
+
 def cool_down(args):
     """Wait until the battery is back near ambient before the next cold run."""
     deadline = time.monotonic() + args.cooldown_max_min * 60
@@ -239,6 +346,17 @@ def main():
     r.add_argument("--cooldown-max-min", type=float, default=20)
     r.add_argument("--pull-dir", help="Copy transcripts and intervals here (outside the repository)")
     r.set_defaults(func=run)
+    w = sub.add_parser("worker")
+    w.add_argument("--audio", required=True, help="Host file to push, or the name of one already under files/bench/source")
+    w.add_argument("--episode", required=True)
+    w.add_argument("--out", required=True)
+    w.add_argument("--timeout-min", type=float, default=40)
+    w.add_argument("--unplug", action="store_true", help="dumpsys battery unplug for the run (reset afterward)")
+    w.add_argument("--force-idle-after-s", type=int, default=0)
+    w.add_argument("--kill-after-s", type=int, default=0, help="kill -9 the app process once, after this many seconds")
+    w.add_argument("--cancel-after-s", type=int, default=0)
+    w.add_argument("--keep-state", action="store_true", help="Do not delete the job directory first")
+    w.set_defaults(func=worker)
     args = parser.parse_args()
     args.func(args)
 

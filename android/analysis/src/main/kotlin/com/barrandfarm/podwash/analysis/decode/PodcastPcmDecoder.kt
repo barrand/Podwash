@@ -1,4 +1,4 @@
-package com.barrandfarm.podwash.decode
+package com.barrandfarm.podwash.analysis.decode
 
 import android.media.AudioFormat
 import android.media.MediaCodec

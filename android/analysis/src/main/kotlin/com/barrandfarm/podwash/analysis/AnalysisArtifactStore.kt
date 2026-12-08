@@ -206,7 +206,7 @@ class AnalysisArtifactStore(private val root: File) {
         return TimedWord(o.string("word"), o.double("start"), o.double("end"))
     }
 
-    private companion object {
+    internal companion object {
         const val FORMAT = 1
         const val MARKER = "commit.json"
         const val TRANSCRIPT = "transcript.json"
