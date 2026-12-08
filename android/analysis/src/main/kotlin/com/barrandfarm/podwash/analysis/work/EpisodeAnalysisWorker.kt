@@ -116,10 +116,15 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                     storage = StorageProbe.UsableSpace,
                     progress = progressReporter()
                 )
-                val outcome = job.run(
-                    AnalysisRequest(episodeId, source, words),
-                    discardPartialsOnCancel = { stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP }
-                )
+                val outcome = try {
+                    job.run(
+                        AnalysisRequest(episodeId, source, words),
+                        discardPartialsOnCancel = { stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP }
+                    )
+                } catch (stop: kotlin.coroutines.cancellation.CancellationException) {
+                    withContext(kotlinx.coroutines.NonCancellable) { diagnostics.write("stopped:$stopReason", started) }
+                    throw stop
+                }
                 diagnostics.write(outcome, started)
                 if (outcome is AnalysisOutcome.Completed && opened.decoded) decodeCache.discard()
                 return when (outcome) {

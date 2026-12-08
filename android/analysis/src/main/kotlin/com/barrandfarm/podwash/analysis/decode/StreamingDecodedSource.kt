@@ -34,6 +34,10 @@ data class DecodeStats(
  * `decoded.wav` instead. An attempt that finds only a partial decode starts the decode again from
  * the beginning; the reader then waits until the decoder passes the checkpoint.
  *
+ * Reads block until the whole buffer is decoded (or the decode ends), so the recognizer gets the
+ * same chunks it would from the finished WAV. On December 8 returning partial buffers made the
+ * transcript differ by about 20 words from run to run.
+ *
  * [totalBytes] is estimated from the container duration until the decode finishes, then exact.
  * Errors on the decoder thread surface from [PcmReader.read]: undecodable audio as
  * [SourceUnavailableException] (permanent), other I/O as [IOException] (retryable). Closing the
@@ -83,7 +87,9 @@ class StreamingDecodedSource internal constructor(
 
             override fun read(buffer: ByteArray): Int {
                 val available = synchronized(lock) {
-                    while (!done && failure == null && written <= position) lock.wait(250)
+                    // Wait for a full buffer, not just some new bytes: the recognizer's output depends
+                    // on chunk boundaries, so chunks must be the same as reading the finished file.
+                    while (!done && failure == null && written - position < buffer.size) lock.wait(250)
                     failure?.let { throw it.asReadError() }
                     written - position
                 }
