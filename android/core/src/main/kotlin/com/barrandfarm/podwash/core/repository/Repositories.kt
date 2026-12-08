@@ -135,3 +135,14 @@ fun interface Clock {
         val SYSTEM = Clock { Instant.now() }
     }
 }
+
+/** The repositories the listening rules use, bundled for constructor injection. */
+data class ListeningStores(
+    val podcasts: PodcastRepository,
+    val states: EpisodeStateRepository,
+    val queue: QueueRepository,
+    val history: HistoryRepository,
+    val session: SessionRepository,
+    val settings: ListeningSettingsRepository,
+    val transactions: TransactionRunner = TransactionRunner.NONE,
+)
