@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "id": "podwash.cleaning.summary",
+  "provenance": "Hand-computed on 2026-12-08 from ADR-025 §3-§4. The pinned interval list is the iOS fixture PodWash/PodWashTests/Fixtures/cleaning/cleaning-summary-pinned.intervals.json, whose expected values are recorded in cleaning-summary-provenance.md beside it.",
+  "rules": [
+    {
+      "id": "summary.pinned-ios-fixture",
+      "given": { "intervalsFile": "PodWash/PodWashTests/Fixtures/cleaning/cleaning-summary-pinned.intervals.json" },
+      "expect": {
+        "profanitySectionCount": 2,
+        "adSectionCount": 2,
+        "adDurationSeconds": 90.0,
+        "formattedAdMinutes": "1.5 min",
+        "accessibilityValue": "profanity:2,ads:2,adMinutes:1.5",
+        "visibleLabel": "2 profanity · 2 ads · 1.5 min ads"
+      }
+    },
+    {
+      "id": "summary.source-filters",
+      "given": {
+        "cases": [
+          {
+            "intervals": [],
+            "profanitySectionCount": 0, "adSectionCount": 0, "adDurationSeconds": 0.0,
+            "accessibilityValue": "profanity:0,ads:0,adMinutes:0.0",
+            "visibleLabel": "0 profanity · 0 ads · 0.0 min ads"
+          },
+          {
+            "intervals": [ { "start": 5.0, "end": 6.0, "action": "skip", "source": "profanity" } ],
+            "profanitySectionCount": 1, "adSectionCount": 0, "adDurationSeconds": 0.0,
+            "accessibilityValue": "profanity:1,ads:0,adMinutes:0.0",
+            "visibleLabel": "1 profanity · 0 ads · 0.0 min ads"
+          },
+          {
+            "intervals": [ { "start": 10.0, "end": 25.0, "action": "skip", "source": "unrelatedContent" } ],
+            "profanitySectionCount": 0, "adSectionCount": 1, "adDurationSeconds": 15.0,
+            "accessibilityValue": "profanity:0,ads:1,adMinutes:0.3",
+            "visibleLabel": "0 profanity · 1 ad · 0.3 min ads"
+          },
+          {
+            "intervals": [ { "start": 40.0, "end": 30.0, "action": "mute", "source": "unrelatedContent" } ],
+            "profanitySectionCount": 0, "adSectionCount": 1, "adDurationSeconds": 0.0,
+            "accessibilityValue": "profanity:0,ads:1,adMinutes:0.0",
+            "visibleLabel": "0 profanity · 1 ad · 0.0 min ads"
+          }
+        ]
+      },
+      "expect": "Profanity counts every profanity interval of any action; ads count every unrelatedContent interval of any action; a reversed interval adds 0 s."
+    },
+    {
+      "id": "summary.minutes-round-half-up",
+      "given": {
+        "cases": [
+          { "seconds": 0.0, "text": "0.0 min" },
+          { "seconds": 2.9, "text": "0.0 min" },
+          { "seconds": 3.0, "text": "0.1 min" },
+          { "seconds": 45.0, "text": "0.8 min" },
+          { "seconds": 87.0, "text": "1.5 min" },
+          { "seconds": 90.0, "text": "1.5 min" },
+          { "seconds": 600.0, "text": "10.0 min" }
+        ]
+      },
+      "expect": "minutes = seconds / 60; rounded = floor(minutes * 10 + 0.5) / 10; one decimal with a '.' separator in every locale."
+    }
+  ]
+}
