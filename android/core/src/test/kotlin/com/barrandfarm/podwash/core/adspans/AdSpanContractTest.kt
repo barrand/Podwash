@@ -28,7 +28,7 @@ import org.junit.Test
  */
 class AdSpanContractTest {
     private val fixture: JsonObject = Json.parseToJsonElement(
-        File(requireNotNull(System.getProperty("podwash.contracts")), "phase0/ad-spans.v2.json").readText(),
+        File(requireNotNull(System.getProperty("podwash.contracts")), "phase0/ad-spans.v2.json").readText()
     ).jsonObject
     private val expected = fixture.getValue("response").jsonObject
     private val submitJson = fixture.getValue("submit").jsonObject
@@ -73,7 +73,7 @@ class AdSpanContractTest {
         assertEquals(AdSpanStatus.COMPLETE, complete.status)
         assertEquals(
             listOf(ContentSegment(1, 2, 1.0, 3.0, listOf(ContentReason.PAID_AD))),
-            complete.segments,
+            complete.segments
         )
     }
 
@@ -105,7 +105,10 @@ class AdSpanContractTest {
         val recorded = server.takeRequest()
         assertEquals("GET", recorded.method)
         assertEquals(jobId, recorded.requestUrl!!.pathSegments.last())
-        assertEquals(AdSpanContract.POLL_PATH.replace("{job_id}", jobId), recorded.requestUrl!!.encodedPath.let(::decodePath))
+        assertEquals(
+            AdSpanContract.POLL_PATH.replace("{job_id}", jobId),
+            recorded.requestUrl!!.encodedPath.let(::decodePath)
+        )
         assertEquals("Bearer id-token", recorded.getHeader("Authorization"))
         assertEquals("app-check-token", recorded.getHeader("X-Firebase-AppCheck"))
     }
@@ -134,7 +137,7 @@ class AdSpanContractTest {
     @Test fun credentialFailureSendsNothing() = runBlocking {
         credentials.fail = true
 
-        assertEquals(AdSpanApiResult.CredentialsUnavailable, api().submit(submit))
+        assertEquals(AdSpanApiResult.CredentialsUnavailable(), api().submit(submit))
         assertEquals(0, server.requestCount)
     }
 
@@ -163,10 +166,10 @@ class AdSpanContractTest {
                 AdDetectionState.Complete(
                     jobId = jobId,
                     segments = listOf(ContentSegment(1, 2, 1.0, 3.0, listOf(ContentReason.PAID_AD))),
-                    cached = true,
-                ),
+                    cached = true
+                )
             ),
-            states,
+            states
         )
         assertEquals(listOf(1.seconds, 2.seconds), sleeps)
         assertEquals("POST", server.takeRequest().method)
@@ -190,10 +193,10 @@ class AdSpanContractTest {
                 AdDetectionState.Complete(
                     jobId = jobId,
                     segments = listOf(ContentSegment(1, 2, 1.0, 3.0, listOf(ContentReason.PAID_AD))),
-                    cached = false,
-                ),
+                    cached = false
+                )
             ),
-            states,
+            states
         )
         assertEquals(listOf(policy.rateLimitRetryDelays.first()), sleeps)
         val first = server.takeRequest().body.readUtf8()
@@ -248,7 +251,10 @@ class AdSpanContractTest {
     @Test fun consentRevokedDuringRateLimitWaitStopsBeforeResubmitting() = runBlocking {
         val rateLimited = expected.getValue("rateLimited").jsonObject
         enqueue(rateLimited.int("httpStatus"), detail(rateLimited.string("detail")))
-        val detector = AdSpanDetector(api(), consentGranted = { consent }, sleep = { sleeps += it; consent = false })
+        val detector = AdSpanDetector(api(), consentGranted = { consent }, sleep = {
+            sleeps += it
+            consent = false
+        })
 
         val states = detector.detect(submit).toList()
 
@@ -285,7 +291,7 @@ class AdSpanContractTest {
             // Reason outside the frozen backend set.
             segment(startId = 1, endId = 2, start = 1.0, end = 3.0, reasons = listOf("weather")),
             // Duplicate reasons.
-            segment(startId = 1, endId = 2, start = 1.0, end = 3.0, reasons = listOf("paid_ad", "paid_ad")),
+            segment(startId = 1, endId = 2, start = 1.0, end = 3.0, reasons = listOf("paid_ad", "paid_ad"))
         )
         for (bad in cases) {
             enqueue(200, successBody("complete", submit.requestId, segments = listOf(bad)))
@@ -295,7 +301,7 @@ class AdSpanContractTest {
         enqueue(200, successBody("complete", submit.requestId, pipelineVersion = "jev-9.9.9:other:2"))
         assertEquals(
             AdDetectionState.Failed(AdDetectionFailure.INVALID_RESPONSE),
-            detector().detect(submit).toList().last(),
+            detector().detect(submit).toList().last()
         )
     }
 
@@ -304,8 +310,14 @@ class AdSpanContractTest {
         enqueue(401, detail("Invalid Firebase credential"))
         enqueue(422, """{"detail":[{"msg":"bad"}]}""")
 
-        assertEquals(AdDetectionState.Failed(AdDetectionFailure.SERVICE_UNAVAILABLE), detector().detect(submit).toList().last())
-        assertEquals(AdDetectionState.Failed(AdDetectionFailure.UNAUTHORIZED), detector().detect(submit).toList().last())
+        assertEquals(
+            AdDetectionState.Failed(AdDetectionFailure.SERVICE_UNAVAILABLE),
+            detector().detect(submit).toList().last()
+        )
+        assertEquals(
+            AdDetectionState.Failed(AdDetectionFailure.UNAUTHORIZED),
+            detector().detect(submit).toList().last()
+        )
         assertEquals(AdDetectionState.Failed(AdDetectionFailure.REJECTED), detector().detect(submit).toList().last())
         credentials.fail = true
         assertEquals(AdDetectionState.Failed(AdDetectionFailure.CREDENTIALS), detector().detect(submit).toList().last())
@@ -331,7 +343,7 @@ class AdSpanContractTest {
         cached: Boolean? = null,
         jobId: String = this.jobId,
         segments: List<JsonObject>? = null,
-        pipelineVersion: String = expected.string("pipeline_version"),
+        pipelineVersion: String = expected.string("pipeline_version")
     ): String = buildJsonObject {
         expected.getValue(result).jsonObject.forEach { (key, value) -> put(key, value) }
         put("request_id", requestId)
@@ -366,7 +378,12 @@ class AdSpanContractTest {
     private fun normalize(element: JsonElement): Any? = when (element) {
         is JsonObject -> element.mapValues { normalize(it.value) }
         is kotlinx.serialization.json.JsonArray -> element.map(::normalize)
-        is JsonPrimitive -> if (element.isString) element.content else element.content.toDoubleOrNull() ?: element.content
+        is JsonPrimitive -> if (element.isString) {
+            element.content
+        } else {
+            element.content.toDoubleOrNull()
+                ?: element.content
+        }
     }
 
     private fun decodePath(encoded: String) = java.net.URLDecoder.decode(encoded, Charsets.UTF_8)
