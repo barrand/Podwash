@@ -23,6 +23,8 @@ data class DecodeResult(
     val outputSamples: Long,
     /** Output format changes that changed the rate or channel count after audio had started. */
     val midStreamFormatChanges: Int,
+    /** Leading encoder-delay frames dropped (see [PodcastPcmDecoder]). */
+    val trimmedPrimingFrames: Long,
     val totalNanos: Long,
     /** Time inside the resampler, including the sink's own time. */
     val resampleNanos: Long
@@ -42,8 +44,13 @@ data class DecodeResult(
  * Blocking; call it from a background thread. [isCancelled] is polled between codec operations;
  * when it returns true, or the thread is interrupted, the codec is released and a
  * [CancellationException] is thrown. If the sink throws, the codec is released and the exception
- * propagates. Encoder priming and padding samples (AAC, LAME) are kept: the output timeline is the
- * decoder's timeline, which is also what the player renders.
+ * propagates.
+ *
+ * Encoder priming: when the container declares an encoder delay ([MediaFormat.KEY_ENCODER_DELAY],
+ * from the LAME/Xing header of an MP3 or `iTunSMPB`/edit list of an M4A), that many leading frames
+ * are dropped. ExoPlayer trims the same frames during playback, so word times line up with what the
+ * user hears instead of landing ~25 ms (MP3) or ~48 ms (AAC) late. Trailing padding is kept; it
+ * only adds silence after the last word.
  */
 class PodcastPcmDecoder(
     private val outputRate: Int = StreamingResampler.DefaultOutputRate,
@@ -90,6 +97,7 @@ class PodcastPcmDecoder(
                     inputFrames = session.inputFrames,
                     outputSamples = session.outputSamples,
                     midStreamFormatChanges = session.formatChanges,
+                    trimmedPrimingFrames = session.trimmedFrames,
                     totalNanos = System.nanoTime() - started,
                     resampleNanos = session.resampleNanos
                 )
@@ -113,6 +121,8 @@ class PodcastPcmDecoder(
         var outputSamples = 0L
         var formatChanges = 0
         var resampleNanos = 0L
+        var trimmedFrames = 0L
+        private var primingFrames = trackFormat.encoderDelay()
 
         private var resampler: StreamingResampler? = null
         private var shorts = ShortArray(0)
@@ -210,17 +220,30 @@ class PodcastPcmDecoder(
                 val n = view.remaining()
                 if (floats.size < n) floats = FloatArray(n)
                 view.get(floats, 0, n)
-                resampler.push(floats, 0, n / channels, channels)
-                inputFrames += n / channels
+                val frames = n / channels
+                val skip = skipPriming(frames)
+                resampler.push(floats, skip * channels, frames - skip, channels)
+                inputFrames += frames
             } else {
                 val view = buffer.slice().order(ByteOrder.nativeOrder()).asShortBuffer()
                 val n = view.remaining()
                 if (shorts.size < n) shorts = ShortArray(n)
                 view.get(shorts, 0, n)
-                resampler.push(shorts, 0, n / channels, channels)
-                inputFrames += n / channels
+                val frames = n / channels
+                val skip = skipPriming(frames)
+                resampler.push(shorts, skip * channels, frames - skip, channels)
+                inputFrames += frames
             }
             resampleNanos += System.nanoTime() - start
+        }
+
+        /** Frames to drop from the front of a buffer of [frames] while encoder delay remains. */
+        private fun skipPriming(frames: Int): Int {
+            if (primingFrames <= 0) return 0
+            val skip = minOf(primingFrames.toLong(), frames.toLong()).toInt()
+            primingFrames -= skip
+            trimmedFrames += skip
+            return skip
         }
 
         private fun finishResampler(r: StreamingResampler) {
@@ -237,5 +260,8 @@ class PodcastPcmDecoder(
         }
     }
 }
+
+private fun MediaFormat.encoderDelay(): Int =
+    if (containsKey(MediaFormat.KEY_ENCODER_DELAY)) maxOf(0, getInteger(MediaFormat.KEY_ENCODER_DELAY)) else 0
 
 class UnsupportedAudioException(message: String, cause: Throwable? = null) : Exception(message, cause)

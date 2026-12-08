@@ -13,7 +13,12 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Decode timings for one streaming decode, for diagnostics. */
-data class DecodeStats(val decodeNanos: Long, val resampleNanos: Long, val finished: Boolean)
+data class DecodeStats(
+    val decodeNanos: Long,
+    val resampleNanos: Long,
+    val finished: Boolean,
+    val trimmedPrimingFrames: Long = 0
+)
 
 /**
  * Decodes a compressed episode on a background thread into `decoded.wav.partial` while the
@@ -60,9 +65,14 @@ class StreamingDecodedSource internal constructor(
     @Volatile private var decodeNanos = 0L
 
     @Volatile private var resampleNanos = 0L
+
+    @Volatile private var trimmedPrimingFrames = 0L
     private var worker: Thread? = null
 
-    fun stats(): DecodeStats = synchronized(lock) { DecodeStats(decodeNanos, resampleNanos, done) }
+    fun stats(): DecodeStats {
+        val finished = synchronized(lock) { done }
+        return DecodeStats(decodeNanos, resampleNanos, finished, trimmedPrimingFrames)
+    }
 
     override fun openAt(byteOffset: Long): PcmReader {
         require(byteOffset >= 0 && byteOffset % 2 == 0L)
@@ -143,6 +153,7 @@ class StreamingDecodedSource internal constructor(
                 raw.write(DecodedAudioCache.header(total))
                 raw.fd.sync()
                 resampleNanos = result.resampleNanos
+                trimmedPrimingFrames = result.trimmedPrimingFrames
                 if (!partial.renameTo(wav)) throw IOException("Cannot move the decoded audio into place")
                 AnalysisArtifactStore.writeAtomically(stamp, stampText.toByteArray())
                 decodeNanos = System.nanoTime() - begin

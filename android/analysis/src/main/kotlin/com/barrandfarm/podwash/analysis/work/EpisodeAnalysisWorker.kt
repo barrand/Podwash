@@ -185,6 +185,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         var decodeNanos = 0L
         var decodeReused = false
         var resampleNanos = 0L
+        var trimmedPrimingFrames = 0L
         var streaming: com.barrandfarm.podwash.analysis.decode.StreamingDecodedSource? = null
         var decoded = false
 
@@ -208,6 +209,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
             streaming?.stats()?.let {
                 decodeNanos = it.decodeNanos
                 resampleNanos = it.resampleNanos
+                trimmedPrimingFrames = it.trimmedPrimingFrames
             }
             val json = buildJsonObject {
                 put("episode_id", episodeId)
@@ -221,6 +223,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                 put("resample_ms", resampleNanos / 1e6)
                 // Decoding overlaps recognition when streaming, so the two do not sum to elapsed_ms.
                 put("decode_streamed", streaming != null)
+                put("trimmed_priming_frames", trimmedPrimingFrames)
                 if (artifacts != null) {
                     put("word_count", artifacts.words.size)
                     put("interval_count", artifacts.intervals.size)
