@@ -1,7 +1,22 @@
 name: test
 
 on:
+  # iOS checks. Path-filtered so Android-only pushes run android.yml instead;
+  # contracts/** and backend/** run the iOS contract suites here too.
   push:
+    paths:
+      - "PodWash/**"
+      - "contracts/**"
+      - "backend/**"
+      - "scripts/verify.sh"
+      - "scripts/release-verify.sh"
+      - "scripts/check-test-isolation.sh"
+      - "scripts/check-slice-ids.sh"
+      - "scripts/test-isolation-allowlist.txt"
+      - "scripts/setup-asr-models.sh"
+      - "scripts/inject-build-stamp.sh"
+      - "scripts/copy-bundled-whisper-model.sh"
+      - ".github/workflows/test.yml"
   workflow_dispatch:
   schedule:
     # Nightly slow-suite run (03:00 UTC). The fast job runs on every push.
