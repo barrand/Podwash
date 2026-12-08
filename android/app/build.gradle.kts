@@ -6,6 +6,8 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+    id("com.google.dagger.hilt.android")
 }
 
 // ---------------------------------------------------------------------------
@@ -180,6 +182,12 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":analysis"))
+    implementation(project(":data"))
+    implementation(project(":playback"))
+    implementation("com.google.dagger:hilt-android:2.61")
+    ksp("com.google.dagger:hilt-android-compiler:2.61")
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("androidx.room:room-runtime:2.8.4")
     implementation(platform("androidx.compose:compose-bom:2025.05.01"))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.material3:material3")
@@ -206,6 +214,11 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("androidx.test.ext:junit:1.3.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("com.google.dagger:hilt-android-testing:2.61")
+    kspTest("com.google.dagger:hilt-android-compiler:2.61")
+    testImplementation("androidx.work:work-testing:2.10.1")
+    testImplementation("androidx.test:core-ktx:1.7.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("junit:junit:4.13.2")
 }
@@ -240,4 +253,11 @@ tasks
     .configureEach { dependsOn(verifyNoTestFixturesInRelease) }
 kotlin {
     compilerOptions.optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
+}
+
+// The end-to-end test serves the iOS fixture feed and audio from MockWebServer.
+tasks.withType<Test>().configureEach {
+    val fixtures = rootProject.file("../PodWash/PodWashTests/Fixtures")
+    inputs.dir(fixtures)
+    systemProperty("podwash.fixtures", fixtures.absolutePath)
 }

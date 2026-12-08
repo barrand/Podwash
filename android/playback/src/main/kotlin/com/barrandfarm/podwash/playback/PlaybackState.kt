@@ -27,6 +27,11 @@ data class PlaybackState(
     /** The user wants playback (play was pressed); may be buffering. */
     val playWhenReady: Boolean = false,
     val isBuffering: Boolean = false,
+    /**
+     * The loaded episode played to its natural end (player `STATE_ENDED`). The app's queue
+     * rules decide what plays next; the player itself never advances past a single item.
+     */
+    val ended: Boolean = false,
     val speed: Float = 1f,
     /** The censor span under the playhead (mute or skip), if any. */
     val activeSpan: CensorSpan? = null,

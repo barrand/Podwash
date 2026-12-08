@@ -41,13 +41,17 @@ class PodWashData(
     /** Set by the app to show a notification for long downloads. */
     var downloadForegroundInfo: DownloadForegroundInfo? = null,
     /** Set by the app (queue/preparation rules) to act on newly published episodes. */
-    var newEpisodesHandler: NewEpisodesHandler = NewEpisodesHandler { }
+    var newEpisodesHandler: NewEpisodesHandler = NewEpisodesHandler { },
+    /** Root for downloaded audio. Fixture launches pass a per-run directory. */
+    filesDir: java.io.File = context.applicationContext.filesDir,
+    /** Settings store; defaults to the app's DataStore file. Fixture launches pass their own. */
+    settingsRepository: SettingsRepository? = null
 ) {
     private val appContext = context.applicationContext
-    val downloadsDirectory = DownloadPaths.directory(appContext.filesDir)
+    val downloadsDirectory = DownloadPaths.directory(filesDir)
     val downloader = EpisodeDownloader(http, downloadsDirectory)
 
-    val settings: SettingsRepository by lazy { DataStoreSettingsRepository.create(appContext) }
+    val settings: SettingsRepository by lazy { settingsRepository ?: DataStoreSettingsRepository.create(appContext) }
 
     /** The :core repository ports, on Room and DataStore. */
     val listening: ListeningStores by lazy { roomListeningStores(database, settings, clock) }

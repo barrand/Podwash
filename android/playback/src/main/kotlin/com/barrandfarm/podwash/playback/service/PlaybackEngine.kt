@@ -371,6 +371,7 @@ internal class PlaybackEngine(
                 isPlaying = player.isPlaying,
                 playWhenReady = player.playWhenReady,
                 isBuffering = player.playbackState == Player.STATE_BUFFERING,
+                ended = item != null && player.playbackState == Player.STATE_ENDED,
                 speed = player.playbackParameters.speed,
                 activeSpan = enforcer.schedule.activeAt(positionMs * 1000, overrides),
                 lastSkip = enforcer.lastSkip,

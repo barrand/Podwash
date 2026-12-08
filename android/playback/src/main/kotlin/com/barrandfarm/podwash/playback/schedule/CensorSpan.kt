@@ -1,6 +1,8 @@
 package com.barrandfarm.podwash.playback.schedule
 
 import com.barrandfarm.podwash.core.MuteInterval
+import com.barrandfarm.podwash.core.cleaning.CensorInterval
+import com.barrandfarm.podwash.core.cleaning.IntervalSource
 import kotlin.math.roundToLong
 
 /** What playback does inside a [CensorSpan]. */
@@ -50,6 +52,10 @@ data class SpanKey(val startUs: Long, val endUs: Long, val action: CensorAction)
 object CensorSpans {
     fun fromMuteIntervals(intervals: List<MuteInterval>): List<CensorSpan> = intervals.mapNotNull { it.toCensorSpan() }
 
+    fun fromCensorIntervals(intervals: List<CensorInterval>): List<CensorSpan> = intervals.mapNotNull {
+        it.toCensorSpan()
+    }
+
     fun secondsToUs(seconds: Double): Long = (seconds * 1_000_000.0).roundToLong()
 }
 
@@ -61,5 +67,22 @@ fun MuteInterval.toCensorSpan(): CensorSpan? {
         endUs = CensorSpans.secondsToUs(end),
         action = CensorAction.MUTE,
         source = CensorSpan.SOURCE_PROFANITY
+    )
+}
+
+/** `null` for non-finite or empty input; the action and source carry over from `:core`. */
+fun CensorInterval.toCensorSpan(): CensorSpan? {
+    if (!start.isFinite() || !end.isFinite() || end <= start) return null
+    return CensorSpan(
+        startUs = CensorSpans.secondsToUs(start),
+        endUs = CensorSpans.secondsToUs(end),
+        action = when (action) {
+            com.barrandfarm.podwash.core.cleaning.CensorAction.MUTE -> CensorAction.MUTE
+            com.barrandfarm.podwash.core.cleaning.CensorAction.SKIP -> CensorAction.SKIP
+        },
+        source = when (source) {
+            IntervalSource.PROFANITY -> CensorSpan.SOURCE_PROFANITY
+            IntervalSource.UNRELATED_CONTENT -> CensorSpan.SOURCE_UNRELATED_CONTENT
+        }
     )
 }
