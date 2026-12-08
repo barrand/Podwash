@@ -1,0 +1,9 @@
+<resources>
+    <!-- Dark only (ADR-019). Compose draws everything; this sets the window background. -->
+    <style name="Theme.PodWash" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/podwash_surface</item>
+        <item name="android:colorAccent">@color/podwash_primary</item>
+    </style>
+    <color name="podwash_surface">#0F1419</color>
+    <color name="podwash_primary">#2A9D8F</color>
+</resources>
