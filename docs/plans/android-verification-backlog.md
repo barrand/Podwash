@@ -76,6 +76,8 @@ agent once its prerequisite lands.
 Each workstream keeps its detailed list of decisions, integration steps, and
 on-device checks in one of these files:
 
+- [Analysis](backlog-notes/analysis.md): worker API for the app, artifact
+  identity, decoder experiments.
 - [Core cleaning](backlog-notes/core-cleaning.md): word matching, intervals,
   cache keys, transcript.
 - [Core queue](backlog-notes/core-queue.md): queue, Smart Autoplay,
