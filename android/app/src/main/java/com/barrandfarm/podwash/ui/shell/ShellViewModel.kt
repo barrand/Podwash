@@ -94,6 +94,11 @@ class ShellViewModel(private val sources: UiSources, private val undoTimeoutMill
             PrimaryAction.Download -> actions.download(episode.key)
             PrimaryAction.Prepare -> actions.prepare(episode.key)
             PrimaryAction.Play -> actions.play(episode.key)
+            PrimaryAction.Pause -> if (sources.player.nowPlaying.value?.isPlaying ==
+                true
+            ) {
+                sources.player.togglePlayPause()
+            }
             PrimaryAction.Retry -> actions.retry(episode.key)
         }
     }

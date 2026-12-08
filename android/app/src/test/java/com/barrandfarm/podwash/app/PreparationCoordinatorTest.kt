@@ -13,6 +13,7 @@ import com.barrandfarm.podwash.data.settings.AppSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -150,8 +151,40 @@ class PreparationCoordinatorTest {
         assertEquals(1, e.analysis.requests.size)
 
         e.t.settings.addCustomWord("gosh")
+        advanceTimeBy(WORD_LIST_DEBOUNCE_MS + 1)
         assertEquals(2, e.analysis.requests.size)
         assertTrue("gosh" in e.analysis.requests.last().words)
+    }
+
+    @Test
+    fun wordListEditsInQuickSuccessionReanalyzeOnce() = runTest(UnconfinedTestDispatcher()) {
+        val e = env(AppSettings(autoDownloadEnabled = false))
+        e.graph.preparation.requestExplicit(a1.key)
+        e.downloads.complete(a1.key)
+        e.analysis.commit(a1.key, emptyList(), emptyList())
+
+        e.t.settings.addCustomWord("gosh")
+        advanceTimeBy(WORD_LIST_DEBOUNCE_MS / 2)
+        e.t.settings.addCustomWord("darn")
+        advanceTimeBy(WORD_LIST_DEBOUNCE_MS - 1)
+        assertEquals("still inside the quiet time", 1, e.analysis.requests.size)
+
+        advanceTimeBy(2)
+        assertEquals(2, e.analysis.requests.size)
+        assertTrue(listOf("gosh", "darn").all { it in e.analysis.requests.last().words })
+    }
+
+    @Test
+    fun aWordAddedAndRemovedWithinTheQuietTimeReanalyzesNothing() = runTest(UnconfinedTestDispatcher()) {
+        val e = env(AppSettings(autoDownloadEnabled = false))
+        e.graph.preparation.requestExplicit(a1.key)
+        e.downloads.complete(a1.key)
+        e.analysis.commit(a1.key, emptyList(), emptyList())
+
+        e.t.settings.addCustomWord("gosh")
+        e.t.settings.removeCustomWord("gosh")
+        advanceTimeBy(WORD_LIST_DEBOUNCE_MS * 2)
+        assertEquals(1, e.analysis.requests.size)
     }
 
     @Test

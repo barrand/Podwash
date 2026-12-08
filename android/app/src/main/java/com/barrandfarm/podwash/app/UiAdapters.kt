@@ -145,6 +145,7 @@ class StoresLibrarySource(
      * History is kept (data-layer decision).
      */
     override suspend fun unsubscribe(feedUrl: String) {
+        // Feed removed: its cached ad spans and queued ad checks go too.
         val keys = stores.podcasts.observeAllEpisodes().first().map { it.key }.filter { it.feedUrl == feedUrl } +
             stores.states.observeStates().first().keys.filter { it.feedUrl == feedUrl }
         preparation.forgetAnalysis(keys.toSet())

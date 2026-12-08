@@ -7,11 +7,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -40,9 +43,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -52,11 +57,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.barrandfarm.podwash.ui.components.NoSuggestionsTextInput
 import com.barrandfarm.podwash.ui.components.SupportedSpeeds
 import com.barrandfarm.podwash.ui.components.speedLabel
 import com.barrandfarm.podwash.ui.data.AdRemovalPreset
 import com.barrandfarm.podwash.ui.data.CensorMode
 import com.barrandfarm.podwash.ui.data.MuteOverlay
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private fun presetTitle(p: AdRemovalPreset) = when (p) {
     AdRemovalPreset.Obvious -> "Skip obvious interruptions"
@@ -74,7 +82,8 @@ private fun presetDetail(p: AdRemovalPreset) = when (p) {
 fun SettingsScreen(state: SettingsUiState, viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
     val s = state.settings
     val uri = LocalUriHandler.current
-    LazyColumn(modifier.fillMaxSize().testTag("settingsList")) {
+    // Edge-to-edge: the window doesn't resize for the keyboard, so the list makes room itself.
+    LazyColumn(modifier.fillMaxSize().imePadding().testTag("settingsList")) {
         section("Cleaning defaults")
         item {
             ChoiceRow("Default cleaning action", CensorMode.entries, s.censorMode, {
@@ -150,30 +159,43 @@ fun SettingsScreen(state: SettingsUiState, viewModel: SettingsViewModel, modifie
 
         section("Custom words")
         item {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = state.customWordDraft,
-                    onValueChange = viewModel::onDraftChange,
-                    label = { Text("Custom word") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { viewModel.addCustomWord() }),
-                    modifier = Modifier.weight(1f).testTag("customWordField")
-                )
-                Button(
-                    onClick = viewModel::addCustomWord,
-                    enabled = state.canAddCustomWord,
-                    modifier = Modifier.heightIn(min = 48.dp)
+            val bringIntoView = remember { BringIntoViewRequester() }
+            val scope = rememberCoroutineScope()
+            NoSuggestionsTextInput {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).bringIntoViewRequester(bringIntoView),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Add")
+                    OutlinedTextField(
+                        value = state.customWordDraft,
+                        onValueChange = viewModel::onDraftChange,
+                        label = { Text("Custom word") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { viewModel.addCustomWord() }),
+                        modifier = Modifier.weight(1f).testTag("customWordField").onFocusChanged { focus ->
+                            // Once the keyboard has animated in and the list has shrunk, bring
+                            // the field and its Add button above it.
+                            if (focus.isFocused) {
+                                scope.launch {
+                                    delay(KEYBOARD_SETTLE_MS)
+                                    bringIntoView.bringIntoView()
+                                }
+                            }
+                        }
+                    )
+                    Button(
+                        onClick = viewModel::addCustomWord,
+                        enabled = state.canAddCustomWord,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Add")
+                    }
                 }
             }
             if (s.customWords.isEmpty()) {
@@ -309,3 +331,6 @@ private fun LinkRow(title: String, onClick: () -> Unit) {
         modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Open in browser", onClick = onClick)
     )
 }
+
+/** The keyboard animates in over about 250 ms; bring the field into view after it. */
+private const val KEYBOARD_SETTLE_MS = 350L

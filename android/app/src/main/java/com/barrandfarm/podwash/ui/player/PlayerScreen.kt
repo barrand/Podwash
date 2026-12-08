@@ -2,10 +2,12 @@ package com.barrandfarm.podwash.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Subject
@@ -32,7 +33,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -49,7 +50,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.barrandfarm.podwash.ui.components.Artwork
 import com.barrandfarm.podwash.ui.components.SuperSeekBar
 import com.barrandfarm.podwash.ui.components.formatClock
 import com.barrandfarm.podwash.ui.components.speedLabel
@@ -84,21 +87,55 @@ fun PlayerScreen(nowPlaying: NowPlaying?, callbacks: PlayerCallbacks, modifier: 
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Nothing is playing") }
         return
     }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        PlayerContent(
+            nowPlaying,
+            callbacks,
+            artworkSize = artworkSize(maxWidth, maxHeight, LocalDensity.current.fontScale)
+        )
+    }
+}
+
+/**
+ * Artwork shrinks so the transport and every control below it fit the screen without
+ * scrolling: on a 1080×2400 phone at the default font the artwork is about 300dp, at 2.0×
+ * it gives way to the larger text. Below [MIN_ARTWORK] it is hidden; the column still
+ * scrolls, so nothing is ever out of reach (on-device run, December 8).
+ */
+internal fun artworkSize(maxWidth: Dp, maxHeight: Dp, fontScale: Float): Dp {
+    // Everything except the artwork: padding, gaps, transport, the controls row and the
+    // transcript button are fixed; title, show, times and labels grow with the font.
+    val chrome = FIXED_CHROME + SCALED_CHROME * fontScale
+    val byHeight = maxHeight - chrome
+    val byWidth = maxWidth - 48.dp
+    val size = minOf(MAX_ARTWORK, byWidth, byHeight)
+    return if (size < MIN_ARTWORK) 0.dp else size
+}
+
+private val MAX_ARTWORK = 320.dp
+private val MIN_ARTWORK = 96.dp
+private val FIXED_CHROME = 330.dp
+private val SCALED_CHROME = 150.dp
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlayerContent(nowPlaying: NowPlaying, callbacks: PlayerCallbacks, artworkSize: Dp) {
     Column(
-        modifier.fillMaxSize().verticalScroll(
+        Modifier.fillMaxSize().verticalScroll(
             rememberScrollState()
         ).padding(horizontal = 24.dp, vertical = 16.dp).testTag("playerScreen"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.MusicNote, contentDescription = null, modifier = Modifier.size(96.dp))
-            }
+        if (artworkSize > 0.dp) {
+            Artwork(
+                nowPlaying.artworkUrl,
+                Modifier.size(artworkSize).testTag("playerArtwork"),
+                cornerRadius = 24.dp,
+                iconSize = 96.dp.coerceAtMost(artworkSize / 2),
+                placeholder = Icons.Filled.MusicNote,
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            )
         }
         Text(
             nowPlaying.title,
@@ -182,7 +219,11 @@ fun PlayerScreen(nowPlaying: NowPlaying?, callbacks: PlayerCallbacks, modifier: 
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
             OutlinedButton(
                 onClick = callbacks.onCycleSpeed,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("speedButton").semantics {

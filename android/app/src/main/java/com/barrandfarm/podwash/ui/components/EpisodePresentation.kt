@@ -8,7 +8,7 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-enum class PrimaryAction { Download, Prepare, Play, Retry }
+enum class PrimaryAction { Download, Prepare, Play, Pause, Retry }
 
 enum class StatusTone { Neutral, Active, Ready, Warning, Error }
 
@@ -78,6 +78,17 @@ fun presentReadiness(readiness: Readiness, now: Instant = Instant.now()): Readin
         PrimarySlot.Action(PrimaryAction.Retry)
     )
 }
+
+/**
+ * The row's Play becomes Pause while that episode is the one playing (on-device run,
+ * December 8); every other slot is unchanged.
+ */
+fun ReadinessPresentation.forPlayback(isPlayingThis: Boolean): ReadinessPresentation =
+    if (isPlayingThis && slot == PrimarySlot.Action(PrimaryAction.Play)) {
+        copy(slot = PrimarySlot.Action(PrimaryAction.Pause))
+    } else {
+        this
+    }
 
 internal fun retryText(retryAt: Instant?, now: Instant): String {
     if (retryAt == null) return "Retrying automatically"

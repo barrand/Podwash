@@ -203,6 +203,10 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
+    // Show and episode artwork: memory and disk cache, fetched with the OkHttp the other modules use.
+    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.alphacephei:vosk-android:0.3.75")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     // Deterministic test fixtures: debug and test classpaths only. The

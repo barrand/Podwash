@@ -1,8 +1,8 @@
 package com.barrandfarm.podwash.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +67,7 @@ object SuperSeekBarModel {
 /**
  * Super seek bar: green content track with yellow ad bands and red mute
  * markers once analysis is complete; colorless while in flight or off.
- * Seeks on tap and at drag end.
+ * Seeks on tap and at drag end; the whole 48dp-tall box takes the touch.
  */
 @Composable
 fun SuperSeekBar(
@@ -85,6 +86,8 @@ fun SuperSeekBar(
     val ads = if (complete) SuperSeekBarModel.bands(adSpans, duration) else emptyList()
     val mutes = if (complete) SuperSeekBarModel.bands(muteSpans, duration) else emptyList()
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val currentOnSeek by rememberUpdatedState(onSeek)
+    val currentDuration by rememberUpdatedState(duration)
     val shown = dragFraction ?: SuperSeekBarModel.playhead(position, duration)
     val state = buildString {
         append("${formatClock(position)} of ${formatClock(duration)}")
@@ -109,20 +112,34 @@ fun SuperSeekBar(
             }
             .then(
                 if (enabled && duration > 0) {
-                    Modifier
-                        .pointerInput(duration) {
-                            detectTapGestures { offset -> onSeek((offset.x / size.width).coerceIn(0f, 1f) * duration) }
+                    Modifier.pointerInput(Unit) {
+                        // One detector for tap and scrub: the playhead follows the finger from
+                        // touch-down and the seek lands on release (iOS SuperSeekBarView). Keyed on
+                        // Unit with updated state so a recomposition mid-drag (the position ticks
+                        // every second) never restarts the gesture.
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            fun fraction(x: Float) = (x / size.width).coerceIn(0f, 1f)
+                            var last = fraction(down.position.x)
+                            dragFraction = last
+                            down.consume()
+                            try {
+                                while (true) {
+                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) {
+                                        change.consume()
+                                        currentOnSeek(last * currentDuration)
+                                        break
+                                    }
+                                    last = fraction(change.position.x)
+                                    dragFraction = last
+                                    change.consume()
+                                }
+                            } finally {
+                                dragFraction = null
+                            }
                         }
-                        .pointerInput(duration) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { offset -> dragFraction = (offset.x / size.width).coerceIn(0f, 1f) },
-                                onDragEnd = {
-                                    dragFraction?.let { onSeek(it * duration) }
-                                    dragFraction = null
-                                },
-                                onDragCancel = { dragFraction = null }
-                            ) { change, _ -> dragFraction = (change.position.x / size.width).coerceIn(0f, 1f) }
-                        }
+                    }
                 } else {
                     Modifier
                 }
