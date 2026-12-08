@@ -23,5 +23,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     // The JSON tree API only; no serialization compiler plugin is needed.
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    // Speech model download (ModelInstaller); same version as :core and :data.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
