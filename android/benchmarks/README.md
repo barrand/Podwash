@@ -110,9 +110,20 @@ the 176-word default profile (0 matches in this fixture).
   is a Binder round trip, so decode time follows system load rather than
   codec work. Overlapping the decode with recognition (run 3) brought the
   total to 6.8 minutes, within 2 s of the decode alone. The decode is now the
-  critical path: the recognizer waits on it. Faster recognition will not
-  help until decoding gets faster, for example with a pure-JVM MP3 decoder
-  that avoids the per-buffer IPC.
+  critical path: the recognizer waits on it.
+- **MP3 frame packing fixes the decoder.** Each codec input buffer costs one
+  Binder round trip, and the extractor hands out one MP3 frame at a time.
+  Packing 8 frames into each input buffer decoded the 55 minutes in **67.0 s
+  instead of 450.6 s**, decode only. The 16 kHz output was bit-identical: the
+  same 53,009,370 samples and PCM CRC32 `1446223079`, with 576 priming frames
+  trimmed in both. Packing is now the default (`DEFAULT_MP3_FRAMES_PER_INPUT
+  = 8`).
+- **Deterministic chunks.** Runs 3 to 5 used a streaming reader that returned
+  partial buffers, so Vosk saw different chunk boundaries each run, and
+  transcripts of the same MP3 differed by up to about 25 words. With full
+  buffers, an uninterrupted run gave 7,593 words. A run killed at 256 s gave
+  7,589 words: it resumed from a checkpoint at 61.5 MB (about 32 minutes in),
+  which is within Vosk's ±5-word spread.
 - **Resampling:** 85 s for 55 minutes in the debuggable build, about 40x
   realtime. That is far slower than the roughly 1,600x the desktop JVM
   manages. Measure it again on a release or `profileable` build before

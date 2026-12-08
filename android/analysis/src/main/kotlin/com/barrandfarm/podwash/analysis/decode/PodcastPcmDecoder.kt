@@ -56,12 +56,12 @@ class PodcastPcmDecoder(
     private val outputRate: Int = StreamingResampler.DefaultOutputRate,
     private val timeoutUs: Long = 10_000,
     /**
-     * Experimental: compressed frames packed into one codec input buffer for MP3. Each buffer is a
-     * Binder round trip to `media.swcodec`, which bounds decode speed on the OnePlus 9 (about
-     * 2.8 ms per frame). Packing only helps if the codec decodes every frame in a buffer; measure
-     * with the debug `decode_bench` entry point, which also checksums the PCM, before enabling.
+     * Compressed MP3 frames packed into one codec input buffer. Each buffer is a Binder round trip
+     * to `media.swcodec`, which bounded decode speed on the OnePlus 9 (about 3 ms per frame). On
+     * December 8, packing 8 frames decoded 55 minutes in 67 s instead of 451 s, with a bit-identical
+     * PCM checksum (debug `decode_bench`). 1 restores one frame per buffer.
      */
-    private val mp3FramesPerInput: Int = 1
+    private val mp3FramesPerInput: Int = DEFAULT_MP3_FRAMES_PER_INPUT
 ) {
     fun decode(file: File, sink: Pcm16Sink, isCancelled: () -> Boolean = { false }): DecodeResult =
         decode({ setDataSource(file.absolutePath) }, sink, isCancelled)
@@ -282,6 +282,9 @@ class PodcastPcmDecoder(
 }
 
 private const val MAX_MP3_FRAME_BYTES = 2_881
+
+/** Measured on the OnePlus 9 (Android 14, platform software MP3 decoder); see [PodcastPcmDecoder]. */
+const val DEFAULT_MP3_FRAMES_PER_INPUT = 8
 
 private fun MediaFormat.encoderDelay(): Int =
     if (containsKey(MediaFormat.KEY_ENCODER_DELAY)) maxOf(0, getInteger(MediaFormat.KEY_ENCODER_DELAY)) else 0

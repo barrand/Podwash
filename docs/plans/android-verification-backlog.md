@@ -114,11 +114,12 @@ on-device checks in one of these files:
   run on a device. The timed MP3 path itself is verified: see
   [production worker on compressed audio](../../android/benchmarks/README.md#production-worker-on-compressed-audio),
   407 s for 55 minutes with decoding overlapped.
-- [ ] **Decoder speed.** The platform MP3 decoder is now the critical path
-  (406 s of the 407 s run), and it is bound by IPC with `media.swcodec`, not by
-  CPU. Try a pure-JVM or NDK MP3 decoder behind `PodcastPcmDecoder`, and time
-  the resampler on a release or `profileable` build (85 s per hour in the debug
-  build).
+- [ ] **Decoder speed on AAC and other phones.** MP3 frame packing took the
+  decode from 451 s to 67 s on the OnePlus 9, with identical PCM. Check that
+  an M4A/AAC episode, which isn't packed, isn't IPC-bound in the same way. Also
+  check that packing gives identical PCM on a second device (an emulator
+  counts), because a codec that decodes only the first frame of a buffer would
+  silently drop audio. Time the resampler on a release or `profileable` build.
 - [ ] **Encoder priming trim on device.** `last-run.json` should show a
   non-zero `trimmed_priming_frames` for an MP3 and an M4A episode. The
   mute-alignment check in [playback notes](backlog-notes/playback.md) then
@@ -141,12 +142,12 @@ on-device checks in one of these files:
   benchmark service (about 6.4 minutes). Check that `device_idle` became true,
   that the partial wake lock `PodWash:episode-analysis` was held
   (`dumpsys power`), and that the foreground notification was shown.
-- [ ] **Process kill during recognition.** On December 8, `kill -9` at 304 s
-  (during decoding, before the decode overlapped recognition) was rescheduled
-  within about 10 s and completed with the same 7,599 words and one `gen-1`.
-  The resume from `partial/checkpoint.json` still needs a kill after the first
-  checkpoint: `last-run.json` then shows non-zero `checkpoint_bytes_at_start`.
-  Also try `am kill`.
+- [x] **Process kill during recognition** passed on December 8. `kill -9` at
+  256 s resumed from a checkpoint at 61.5 MB and committed one `gen-1` with
+  7,589 words, against 7,593 uninterrupted. Still to try: `am kill`. Also
+  unexplained: the completing attempt was number 2, and attempt 1 left no
+  diagnostics, so WorkManager probably counted the reschedule after the kill
+  as an attempt. Five attempts are allowed, so each kill uses up two of them.
 - [x] **User cancellation during decode** passed on December 8: cancelling at
   120 s left no `partial/` and no `gen-N/`. Still to check: the notification
   goes away, and an earlier committed result stays readable after a cancelled
