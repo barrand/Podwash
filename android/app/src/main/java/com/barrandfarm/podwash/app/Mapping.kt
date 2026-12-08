@@ -1,5 +1,7 @@
 package com.barrandfarm.podwash.app
 
+import com.barrandfarm.podwash.core.adspans.AdSkipSpans
+import com.barrandfarm.podwash.core.adspans.ContentSegment
 import com.barrandfarm.podwash.core.cleaning.CensorAction
 import com.barrandfarm.podwash.core.cleaning.CensorInterval
 import com.barrandfarm.podwash.core.cleaning.CleaningSettings
@@ -100,8 +102,26 @@ fun playbackIntervals(
     }
 }
 
-/** UI settings screen state. */
-fun AppSettings.toUi(buildId: String): SettingsState = SettingsState(
+/**
+ * Committed intervals with the cloud ad [segments] the listener's skip preset removes
+ * (`AdSkipSpans`). Ads keep `source = unrelatedContent`, so [playbackIntervals] applies the
+ * Skip Ads switch, its action and the playback mode to them like any unrelated content.
+ */
+fun withAds(
+    committed: List<CensorInterval>,
+    segments: List<ContentSegment>,
+    settings: AppSettings
+): List<CensorInterval> = if (segments.isEmpty()) {
+    committed
+} else {
+    AdSkipSpans.combine(committed, AdSkipSpans.intervals(segments, settings.toCleaning().skipPreset))
+}
+
+/**
+ * UI settings screen state. [cloudAdDetection] comes from the cloud consent store
+ * (`CloudAdDetection`), not from the `:data` cloud flags, which the app no longer uses.
+ */
+fun AppSettings.toUi(buildId: String, cloudAdDetection: Boolean = false): SettingsState = SettingsState(
     categories = WordCategories.allIds.map {
         WordCategory(
             it,
@@ -124,7 +144,7 @@ fun AppSettings.toUi(buildId: String): SettingsState = SettingsState(
         DataSkipPreset.More -> AdRemovalPreset.More
         DataSkipPreset.Most -> AdRemovalPreset.Most
     },
-    cloudAdDetection = canUseCloudProcessing,
+    cloudAdDetection = cloudAdDetection,
     smartAutoplay = smartAutoplayEnabled,
     keepEpisodesReady = autoDownloadEnabled,
     buildId = buildId

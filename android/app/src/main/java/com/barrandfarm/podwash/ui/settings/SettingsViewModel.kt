@@ -82,5 +82,6 @@ class SettingsViewModel(private val source: SettingsSource) : ViewModel() {
 
     fun declineConsent() {
         consent.value = false
+        source.declineCloudAdDetection()
     }
 }

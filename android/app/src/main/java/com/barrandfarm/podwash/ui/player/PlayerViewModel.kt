@@ -18,6 +18,7 @@ class PlayerViewModel(private val player: PlayerSource) : ViewModel() {
     fun next() = player.next()
     fun setSpeed(speed: Float) = player.setSpeed(speed)
     fun setSleepTimer(timer: SleepTimer) = player.setSleepTimer(timer)
+    fun replaySkippedAd() = player.replaySkippedAd()
 
     /** Cycles 0.75 → 1.0 → 1.25 → 1.5 → 2.0 → 3.0 and wraps. */
     fun cycleSpeed() {

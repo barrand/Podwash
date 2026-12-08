@@ -67,6 +67,9 @@ interface PlayerSource {
     fun setSpeed(speed: Float)
     fun setSleepTimer(timer: SleepTimer)
     fun next()
+
+    /** Plays the ad that was just skipped; it is not skipped again this episode. */
+    fun replaySkippedAd() {}
 }
 
 interface TranscriptSource {
@@ -88,9 +91,20 @@ interface SettingsSource {
 
     /** Only called after explicit consent (on) or to withdraw it (off). */
     fun setCloudAdDetection(enabled: Boolean)
+
+    /** "Not now" on the cloud disclosure: nothing is sent and it is not offered again. */
+    fun declineCloudAdDetection() {}
+
+    /**
+     * The first-use cloud disclosure is due (an explicit download waits on the answer). Answer
+     * with [setCloudAdDetection] `true` or [declineCloudAdDetection].
+     */
+    val cloudConsentPrompt: StateFlow<Boolean> get() = NoConsentPrompt
     fun setSmartAutoplay(enabled: Boolean)
     fun setKeepEpisodesReady(enabled: Boolean)
 }
+
+private val NoConsentPrompt: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)
 
 interface HistorySource {
     /** Newest completion first, one entry per episode per feed. */

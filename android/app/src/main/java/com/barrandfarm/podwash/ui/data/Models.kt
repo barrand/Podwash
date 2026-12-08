@@ -96,7 +96,9 @@ data class NowPlaying(
     val muteSpans: List<TimeSpan> = emptyList(),
     val adSpans: List<TimeSpan> = emptyList(),
     val hasTranscript: Boolean = false,
-    val upNextCount: Int = 0
+    val upNextCount: Int = 0,
+    /** Seconds of ad the player just skipped; shows "Skipped ~Ns, tap to play" until it passes. */
+    val skippedAdSeconds: Double? = null
 )
 
 enum class WordKind { Spoken, Muted, SkippedAd }

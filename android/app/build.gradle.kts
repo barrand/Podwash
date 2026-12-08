@@ -185,6 +185,7 @@ dependencies {
     implementation(project(":analysis"))
     implementation(project(":data"))
     implementation(project(":playback"))
+    implementation(project(":cloud"))
     implementation("com.google.dagger:hilt-android:2.61")
     ksp("com.google.dagger:hilt-android-compiler:2.61")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
@@ -287,7 +288,8 @@ val r8RequiredClasses =
         "com.sun.jna.CallbackReference",
         "com.sun.jna.Memory",
         // WorkManager instantiates workers by their persisted class name.
-        "com.barrandfarm.podwash.analysis.work.EpisodeAnalysisWorker"
+        "com.barrandfarm.podwash.analysis.work.EpisodeAnalysisWorker",
+        "com.barrandfarm.podwash.cloud.AdDetectionWorker"
     )
 
 // Members that must survive under their own names, as R8's seeds.txt prints
@@ -307,7 +309,9 @@ val r8RequiredSeeds =
         "org.vosk.LibVosk: void vosk_recognizer_free(com.sun.jna.Pointer)",
         "org.vosk.LibVosk: void vosk_model_free(com.sun.jna.Pointer)",
         "com.barrandfarm.podwash.analysis.work.EpisodeAnalysisWorker: " +
-            "EpisodeAnalysisWorker(android.content.Context,androidx.work.WorkerParameters)"
+            "EpisodeAnalysisWorker(android.content.Context,androidx.work.WorkerParameters)",
+        "com.barrandfarm.podwash.cloud.AdDetectionWorker: " +
+            "AdDetectionWorker(android.content.Context,androidx.work.WorkerParameters)"
     )
 
 // No member of these classes may be renamed or removed.

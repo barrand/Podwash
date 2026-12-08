@@ -2,8 +2,14 @@ package com.barrandfarm.podwash.app
 
 import com.barrandfarm.podwash.analysis.CommittedArtifacts
 import com.barrandfarm.podwash.analysis.work.AnalysisStatus
+import com.barrandfarm.podwash.cloud.CloudAdStatus
 import com.barrandfarm.podwash.core.TimedWord
+import com.barrandfarm.podwash.core.adspans.CloudConsentEvent
+import com.barrandfarm.podwash.core.adspans.CloudConsentMachine
+import com.barrandfarm.podwash.core.adspans.CloudConsentState
+import com.barrandfarm.podwash.core.adspans.EpisodeMetadata
 import com.barrandfarm.podwash.core.cleaning.CensorInterval
+import com.barrandfarm.podwash.core.model.CloudFailureCategory
 import com.barrandfarm.podwash.core.model.DownloadState
 import com.barrandfarm.podwash.core.model.Episode
 import com.barrandfarm.podwash.core.model.EpisodeKey
@@ -228,6 +234,9 @@ class FakePlayer : PlaybackPort {
     override fun setSpeed(speed: Float) {
         commands += "speed:$speed"
     }
+    override fun replayLastSkip() {
+        commands += "replayLastSkip"
+    }
     override fun setSleepTimer(request: SleepTimerRequest) {
         commands += "sleep:$request"
         if (request ==
@@ -282,5 +291,57 @@ fun testGraph(
     player: PlaybackPort = FakePlayer(),
     feeds: FeedOps = FakeFeedOps(t.podcasts),
     catalog: Catalog = FakeCatalog(),
-    network: NetworkMonitor = NetworkMonitor { NetworkConditions.WIFI }
-) = AppGraph(t.stores, feeds, catalog, downloads, t.settings, analysis, player, network, scope, "test-build")
+    network: NetworkMonitor = NetworkMonitor { NetworkConditions.WIFI },
+    cloud: CloudAds = NoCloudAds
+) = AppGraph(t.stores, feeds, catalog, downloads, t.settings, analysis, player, network, scope, "test-build", cloud)
+
+/**
+ * Cloud ad detection without Firebase: consent follows `CloudConsentMachine` like the real
+ * store, requests are recorded, and the test drives each episode's [CloudAdStatus]. Withdrawal
+ * turns in-flight checks into `ConsentRequired`, as `CloudAdDetection` does.
+ */
+class FakeCloudAds(override val available: Boolean = true) : CloudAds {
+    data class Request(val key: EpisodeKey, val words: List<TimedWord>, val metadata: EpisodeMetadata)
+
+    val consentState = MutableStateFlow(CloudConsentState())
+    val requests = mutableListOf<Request>()
+    val invalidated = mutableListOf<EpisodeKey>()
+    val statuses = MutableStateFlow<Map<EpisodeKey, CloudAdStatus>>(emptyMap())
+
+    /** What [request] answers for a consented upload. */
+    var onRequest: (EpisodeKey) -> CloudAdStatus = { CloudAdStatus.Queued }
+
+    override val consent: Flow<CloudConsentState> = consentState
+    override suspend fun currentConsent() = consentState.value
+    override suspend fun accept() = dispatch(CloudConsentEvent.Accept)
+    override suspend fun decline() = dispatch(CloudConsentEvent.Decline)
+    override suspend fun withdraw() = dispatch(CloudConsentEvent.Withdraw)
+
+    private fun dispatch(event: CloudConsentEvent) {
+        val transition = CloudConsentMachine.reduce(consentState.value, event)
+        consentState.value = transition.state
+        if (transition.cancelInFlight) {
+            statuses.update { map ->
+                map.mapValues { (_, s) -> if (s.isInFlight) CloudAdStatus.ConsentRequired else s }
+            }
+        }
+    }
+
+    override suspend fun request(key: EpisodeKey, words: List<TimedWord>, metadata: EpisodeMetadata): CloudAdStatus {
+        if (!available) return CloudAdStatus.Unavailable(CloudFailureCategory.CONFIGURATION)
+        if (!consentState.value.canUpload) return CloudAdStatus.ConsentRequired
+        requests += Request(key, words, metadata)
+        val status = onRequest(key)
+        set(key, status)
+        return status
+    }
+
+    override fun status(key: EpisodeKey): Flow<CloudAdStatus> = statuses.map { it[key] ?: CloudAdStatus.Idle }
+
+    override suspend fun invalidate(key: EpisodeKey) {
+        invalidated += key
+        statuses.update { it - key }
+    }
+
+    fun set(key: EpisodeKey, status: CloudAdStatus) = statuses.update { it + (key to status) }
+}

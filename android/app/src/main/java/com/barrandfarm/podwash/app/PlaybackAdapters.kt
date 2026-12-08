@@ -1,5 +1,6 @@
 package com.barrandfarm.podwash.app
 
+import com.barrandfarm.podwash.core.adspans.ContentSegment
 import com.barrandfarm.podwash.core.cleaning.CensorInterval
 import com.barrandfarm.podwash.core.model.DownloadState
 import com.barrandfarm.podwash.core.model.Episode
@@ -107,13 +108,15 @@ class StatesPositionStore(private val stores: ListeningStores, private val scope
 
 /**
  * Censor spans for playback: the episode's committed intervals (`AnalysisArtifactStore` through
- * [AnalysisGateway]) with the current cleaning settings applied. Re-emits when analysis
- * finishes, settings change, or the listener picks Play Original / Without Ad Skipping.
+ * [AnalysisGateway]) plus cloud ad spans under the listener's skip preset
+ * (`AdSkipSpans.combine`), with the current cleaning settings applied. Re-emits when analysis
+ * finishes, ads arrive, settings change, or the listener picks Play Original / Without Ad Skipping.
  */
 class AnalysisCensorSpans(
     private val analysis: AnalysisGateway,
     private val settings: Flow<AppSettings>,
-    private val overrides: PlaybackOverrides
+    private val overrides: PlaybackOverrides,
+    private val adSegments: (EpisodeKey) -> Flow<List<ContentSegment>> = { flowOf(emptyList()) }
 ) : CensorSpanSource {
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun spans(episodeId: String): Flow<List<CensorSpan>> {
@@ -125,11 +128,12 @@ class AnalysisCensorSpans(
     fun intervals(key: EpisodeKey): Flow<List<CensorInterval>> = combine(
         analysis.observe(key),
         settings,
-        overrides.all.map { it[key] ?: PlaybackMode.CLEANED }.distinctUntilChanged()
-    ) { _, s: AppSettings, mode: PlaybackMode -> s to mode }
-        .mapLatest { (s, mode) ->
+        overrides.all.map { it[key] ?: PlaybackMode.CLEANED }.distinctUntilChanged(),
+        adSegments(key)
+    ) { _, s: AppSettings, mode: PlaybackMode, ads: List<ContentSegment> -> Triple(s, mode, ads) }
+        .mapLatest { (s, mode, ads) ->
             val committed = analysis.result(key)?.intervals.orEmpty()
-            playbackIntervals(committed, s, mode)
+            playbackIntervals(withAds(committed, ads, s), s, mode)
         }
         .distinctUntilChanged()
 }

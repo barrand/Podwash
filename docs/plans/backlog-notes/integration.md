@@ -33,6 +33,11 @@ the way, and what still needs a device or a decision from you.
   episode title, and mirrors `AnalysisStatus` into `PreparationState` (progress comes from
   WorkInfo). A word-list change re-analyzes downloaded episodes (only the intervals are
   rebuilt). Removing a download deletes its analysis and suppresses automatic re-download.
+- **Cloud ad detection.** One `CloudAdDetection` per process (`di/AppModule`), created
+  first in `Application.onCreate`. `AppGraph` reaches it through the `CloudAds` port: consent
+  from Settings and the first-use disclosure, upload after local analysis, `CheckingAds` /
+  `AdCheckDelayed` / cloud `NeedsAttention`, and ad intervals merged into playback. See
+  `cloud.md` §5.
 - **Advancing.** `PlaybackCoordinator` owns handoffs. The player holds one episode at a
   time. A natural end (`PlaybackState.ended`, added for this) goes through
   `QueueAdvancer.onPlaybackEnded`; Play loads the next episode, Wait pauses, Stop clears.

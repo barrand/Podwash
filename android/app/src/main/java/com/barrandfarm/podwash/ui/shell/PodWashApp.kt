@@ -80,6 +80,7 @@ import com.barrandfarm.podwash.ui.player.PlayerViewModel
 import com.barrandfarm.podwash.ui.queue.QueueCallbacks
 import com.barrandfarm.podwash.ui.queue.QueueScreen
 import com.barrandfarm.podwash.ui.queue.QueueViewModel
+import com.barrandfarm.podwash.ui.settings.CloudConsentDialog
 import com.barrandfarm.podwash.ui.settings.SettingsScreen
 import com.barrandfarm.podwash.ui.settings.SettingsViewModel
 import com.barrandfarm.podwash.ui.theme.BrandColors
@@ -110,6 +111,16 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
         val onPlayer = destination?.route == Routes.PLAYER
         val snackbar = remember { SnackbarHostState() }
         val focus = LocalFocusManager.current
+
+        // First-use cloud disclosure before an explicit download (iOS
+        // requestCloudConsentBeforeDownload); either answer lets the download go ahead.
+        val cloudPrompt by sources.settings.cloudConsentPrompt.collectAsStateWithLifecycle()
+        if (cloudPrompt) {
+            CloudConsentDialog(
+                onAccept = { sources.settings.setCloudAdDetection(true) },
+                onDecline = sources.settings::declineCloudAdDetection
+            )
+        }
 
         LaunchedEffect(undo) {
             val message = undo ?: return@LaunchedEffect
@@ -290,7 +301,8 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                                     onSleepTimer = player::setSleepTimer,
                                     onOpenTranscript = {
                                         nowPlaying?.let { navController.navigate(Routes.transcript(it.key)) }
-                                    }
+                                    },
+                                    onReplaySkippedAd = player::replaySkippedAd
                                 )
                             )
                         }
