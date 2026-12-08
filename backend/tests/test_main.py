@@ -1,6 +1,11 @@
 import asyncio
+import json
+from pathlib import Path
 import time
 import unittest
+from unittest.mock import Mock, patch
+
+from fastapi.testclient import TestClient
 
 from app.main import (
     AdSpanRequest,
@@ -21,6 +26,8 @@ from app.main import (
     ContentSegment,
     MODEL,
     response_uses_jev,
+    app,
+    verify_request,
 )
 
 
@@ -53,6 +60,53 @@ class FakeJev:
                 reason = question_id.rsplit("-also-", 1)[1]
                 answers[question_id] = {"type": "noul", "noul": 1.0 if reason == "paid_ad" else 0.0}
         return {"model": "jev-1.13.0", "usage": {"input_tokens": 100, "output_tokens": 0}, "answers": answers}
+
+
+class SharedAdSpanContractTests(unittest.TestCase):
+    def test_submit_poll_retry_and_cloud_disabled(self):
+        path = Path(__file__).resolve().parents[2] / "contracts/phase0/ad-spans.v2.json"
+        fixture = json.loads(path.read_text(encoding="utf-8"))
+        expected = fixture["response"]
+        submit_path = fixture["submitPath"]
+        poll_path = fixture["pollPath"]
+        paths = app.openapi()["paths"]
+        request_schema = paths[submit_path]["post"]["requestBody"]["content"]["application/json"]["schema"]
+        self.assertEqual(request_schema["$ref"], "#/components/schemas/AdSpanRequest")
+        for route, method in ((submit_path, "post"), (poll_path, "get")):
+            response_schema = paths[route][method]["responses"]["200"]["content"]["application/json"]["schema"]
+            self.assertEqual(response_schema["$ref"], "#/components/schemas/AdSpanResponse")
+
+        payload = fixture["submit"]
+        service = Service(MemoryCache(), FakeJev(), b"contract-key")
+        job = service.cache_key(AdSpanRequest.model_validate(payload))
+        self.assertTrue(asyncio.run(service.cache.begin(job, time.time() + 60)))
+        limiter = Mock()
+        limiter.allow.side_effect = [True, False, True, True]
+
+        def assert_success(response, result, request_id, **overrides):
+            self.assertEqual(response.status_code, 200)
+            body = dict(expected[result], request_id=request_id, job_id=job,
+                        schema_version=fixture["schemaVersion"], pipeline_version=expected["pipeline_version"])
+            body.update(overrides)
+            self.assertEqual(response.json(), body)
+
+        with patch.object(app.state, "service", service, create=True), \
+             patch.object(app.state, "rate_limiter", limiter, create=True), \
+             patch.dict(app.dependency_overrides, {verify_request: lambda: None}):
+            client = TestClient(app)
+            url = poll_path.format(job_id=job)
+            assert_success(client.post(submit_path, json=payload), "processing", payload["request_id"])
+            assert_success(client.get(url), "processing", "")
+            throttled = client.post(submit_path, json=payload)
+            self.assertEqual(throttled.status_code, expected["rateLimited"]["httpStatus"])
+            self.assertEqual(throttled.json(), {"detail": expected["rateLimited"]["detail"]})
+            asyncio.run(service.cache.abandon(job))
+            assert_success(client.post(submit_path, json=payload), "complete", payload["request_id"])
+            assert_success(client.get(url), "complete", "", cached=True)
+            service.enabled = False
+            disabled = client.post(submit_path, json=payload)
+            self.assertEqual(disabled.status_code, expected["cloudDisabled"]["httpStatus"])
+            self.assertEqual(disabled.json(), {"detail": expected["cloudDisabled"]["detail"]})
 
 
 class ServiceTests(unittest.TestCase):

@@ -1,7 +1,9 @@
 # Native Android Port Plan
 
-**Status:** Planning only. Creating this document does not authorize Android
-implementation, Firebase changes, Play Console setup, or deployment.
+**Status (December 8, 2026):** The Phase 0 prototype passed subscription,
+download, offline transcription, and resume after relaunch on the OnePlus 9 5G
+running Android 14. The audible mute check is pending. The initial behavior
+ontology is in `contracts/`.
 
 ## Summary
 
@@ -30,7 +32,8 @@ evaluation data, and documentation are shared.
 - Initial Android release is free with all functionality unlocked.
 - iOS receives bug fixes only while Android catches up.
 - Strict tests-first workflow with automated milestone gates.
-- Play Internal Testing used from the first installable milestone.
+- Play Internal Testing starts with the first signed project build in Phase 2.
+  The Phase 0 prototype is installed locally on the benchmark phone.
 - Free CI/emulator tooling plus one physical Android benchmark phone.
 - Initial Play availability limited to the benchmarked device family/specification
   tier.
@@ -65,6 +68,11 @@ and state machines run as fast JVM tests.
 
 ### Android stack
 
+- Start with `compileSdk = 37` and `targetSdk = 37` (Android 17). Keep
+  `minSdk = 31` (Android 12) and support `arm64-v8a`. Android 14 (API 34) is
+  a required compatibility checkpoint. Verify the current
+  [Google Play target API requirement](https://support.google.com/googleplay/android-developer/answer/11926878)
+  before each Play milestone.
 - Jetpack Compose, Material 3, Navigation Compose, and adaptive layouts.
 - Coroutines and `Flow` for asynchronous state.
 - Hilt for dependency injection and deterministic test replacement.
@@ -75,7 +83,9 @@ and state machines run as fast JVM tests.
 - Files for downloads, transcripts, interval artifacts, and the ASR model.
 - Media3 ExoPlayer inside a `MediaLibraryService` for background playback, system
   controls, Bluetooth, and Android Auto.
-- WorkManager foreground workers for durable downloads and episode analysis.
+- Evaluate WorkManager foreground workers for durable downloads and episode
+  analysis in Phase 1. Verify [long-running job quotas](https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/long-running)
+  on the target OS before choosing how to schedule each type of work.
 - Retrofit/OkHttp with Kotlin serialization for iTunes and Cloud Run JSON.
 - Platform XML pull parsing for RSS.
 - Coil for artwork.
@@ -87,7 +97,18 @@ playback](https://developer.android.com/media/media3/session/background-playback
 
 ### Canonical cross-platform contracts
 
-Create versioned, machine-readable fixtures for:
+The [behavior ontology](../../contracts/README.md) starts at the iOS parity
+baseline `82f2da5`. Its rules describe the initial state, event, expected
+outcome, and source or test reference. Three contracts are in place:
+
+| Contract | Current coverage |
+| --- | --- |
+| [Core loop](../../contracts/phase0/core-loop.v1.json) | Timed word matching, mute intervals, and resume. Kotlin matching tests passed. Swift uses the same matching fixture, with the test run pending on macOS. Resume was verified on the OnePlus. |
+| [History replay](../../contracts/phase0/history-replay.v1.json) | Records when playback accepts a queued replay, consumes its entry, resets progress, and eventually updates History. Android implementation and parity tests follow in a later slice. |
+| [Ad detection API](../../contracts/phase0/ad-spans.v2.json) | Backend tests passed for submit, poll, retry after rate limiting, and cloud-disabled behavior. Android client integration follows in Phase 5. |
+
+Extend the versioned fixtures as each parity slice is implemented. The full
+coverage includes:
 
 - `TimedWord`: `word`, `start`, and `end`.
 - `CensorInterval`: `start`, `end`, `action`, and `source`.
@@ -100,9 +121,10 @@ Create versioned, machine-readable fixtures for:
 - Consent and cloud-disabled behavior.
 - Queue, resume, played-state, and smart-order scenarios.
 
-Both Swift and Kotlin test suites must consume or validate the same canonical
-fixtures. A contract change must update the specification, canonical fixture, iOS
-test, Android test, and backend test atomically.
+Swift and Kotlin tests consume or validate the same canonical fixtures as each
+behavior is implemented. A contract change updates the specification, fixtures,
+and affected test suites in the same change. The backend suite covers shared API
+behavior.
 
 No backend route or payload change is planned. The Android client registers as
 another Firebase app and sends Android Firebase Auth and App Check tokens to the
@@ -110,25 +132,56 @@ existing generic verification path.
 
 ## Delivery phases
 
-### Phase 0 — Freeze the target and establish contracts
+### Phase 0 — Prove the core podcast loop
 
-- Record the exact physical Android phone model, OS version, RAM, chipset, and
-  free storage.
-- Freeze new iOS feature development; bug fixes and contract corrections remain
-  allowed.
-- Create a checklist of every current user-visible iOS behavior, including
-  settings and diagnostics.
-- Establish `contracts/` as the canonical machine-readable behavior source.
-- Add backend schema/contract tests without changing production behavior.
-- Define Android verification tiers and evidence format analogous to
-  `scripts/verify.sh`.
+The first milestone is an installable prototype on the OnePlus 9 5G benchmark
+phone. Record its installed OS build during verification. Use a separate
+Android 17 device or emulator for target OS behavior checks. Use the controlled
+RSS feed and short English episode in the [prototype runbook](../../android/README.md)
+to exercise this flow:
 
-**Exit gate:** approved parity matrix, canonical contract suite, exact
-benchmark-device record, and no unresolved interpretation of “feature parity.”
+1. Subscribe to the feed and download one episode.
+2. With the audio and model installed, turn on airplane mode. Transcribe the
+   episode on-device and build a timed profanity interval from the transcript.
+3. Play the downloaded episode through Media3 and verify that a known word is
+   muted during its interval and adjacent speech remains audible.
+4. Pause after the interval, close the app process, and relaunch while still
+   offline. Resume the same downloaded episode at the saved position and verify
+   the word is still muted when seeking back and playing through it again.
+
+Full player UI, cloud ad detection, and Android Auto follow in later phases.
+
+**Progress on December 8, 2026.** The signed debug APK was installed on a
+OnePlus 9 5G (`LE2117`, Android 14/API 34). The controlled RSS download matched
+the pinned checksum. In airplane mode with Wi-Fi and the feed tunnel off,
+Vosk recognized all nine words and prepared a 0.910–1.560 s mute interval for
+`brown`. The player restored its paused position at 1.619 s after a force stop,
+then resumed to 3.218 s offline. The mute interval persisted and the original
+WAV's checksum was unchanged. The Android build, Kotlin contract test, and
+backend tests passed. See the [benchmark record](../../android/README.md#benchmark-device).
+
+**Remaining in Phase 0.** Listen on the handset after reopening and seeking
+back to confirm the word is muted and adjacent speech is audible. Complete the
+parity matrix for the pinned iOS baseline. The Android 17 runtime checks and
+long-episode performance benchmarks remain in Phase 1.
+
+Use iOS commit `82f2da5` as the initial parity baseline. Build the parity matrix
+from the user-visible behavior at that commit, including Listening History,
+replay after audio cleanup, preparation recovery, settings, and diagnostics.
+iOS bug fixes and contract corrections can continue during the port. Review
+their impact on the shared specs and the parity matrix as they land.
+
+**Exit gate:** the complete loop passes on the benchmark phone, including
+offline transcription, cleaned playback, and resume after process restart.
+Record the phone model, OS version, RAM, chipset, and free storage along with
+the APK and verification results. The parity baseline, initial contracts, and
+evidence format for Android verification are recorded for the next phase.
 
 ### Phase 1 — Feasibility cruxes
 
-Build disposable technical spikes before production UI or persistence.
+Build on the Phase 0 prototype and qualify the individual components before
+production UI or persistence. Phase 0 proves the short-episode loop. This phase
+sets the long-episode, timing, and background reliability gates.
 
 #### On-device ASR
 
@@ -181,6 +234,9 @@ It must prove:
   transport controls to the Desktop Head Unit.
 - Prove download and analysis workers behave under screen-off, network loss,
   cancellation, and process death.
+- Verify background playback and audio focus on Android 17 with the app
+  targeting API 37, including the
+  [background audio requirements](https://developer.android.com/about/versions/17/changes/bg-audio).
 
 **Exit gate:** all crux thresholds pass on the benchmark phone. If ASR or precise
 playback fails, stop the port and revisit product constraints in a new decision
@@ -188,10 +244,11 @@ document.
 
 ### Phase 2 — Android foundation and automated pipeline
 
-- Create the Kotlin/Compose project under `android/`.
+- Establish the production Kotlin/Compose project under `android/`, keeping
+  prototype code that passes the Phase 1 gates.
 - Use application ID `com.barrandfarm.podwash`.
-- Set `minSdk` to Android 12/API 31, support `arm64-v8a`, and target the latest
-  Play-required stable SDK at implementation time.
+- Configure the compile, target, and minimum SDKs from the Android stack above.
+- Define Android verification tiers analogous to `scripts/verify.sh`.
 - Establish modules and dependency injection.
 - Add debug, test, internal, and release configurations.
 - Add deterministic fixture injection without production code paths reading live
@@ -211,7 +268,7 @@ tests publish evidence, and an internal build installs on the physical phone.
 
 ### Phase 3 — Normal podcast player
 
-Build a complete non-cleaning vertical slice first:
+Expand the prototype into a complete normal podcast player:
 
 - Material 3 navigation for Library, Queue, Discover, and Settings.
 - iTunes discovery and search.
@@ -245,7 +302,8 @@ background, terminate, relaunch, and resume without any cleaning feature enabled
 
 **Exit gate:** every shared matching golden passes, audio thresholds pass on
 emulator and phone, and the complete profanity flow works offline after model
-installation.
+installation. Run the full Phase 0 loop on API 34 using an Android 14 phone or
+an emulator that supports the app's native ASR library.
 
 ### Phase 5 — Cloud ad detection and skip experience
 
@@ -267,9 +325,10 @@ consent acceptance/decline/withdrawal flows pass automation.
 
 ### Phase 6 — Remaining parity and Android Auto
 
-- Close every remaining parity-matrix item, including smart ordering, preparation
-  shelf, warm planning, settings, diagnostics, privacy/support links, empty/error
-  states, and interruption handling.
+- Close every remaining parity-matrix item, including Listening History, replay
+  after audio cleanup, smart ordering, background activity and preparation
+  recovery, warm planning, settings, diagnostics, privacy/support links,
+  empty/error states, and interruption handling.
 - Complete polished Material 3 phone and tablet layouts.
 - Expose Library, Queue, recent/resumable episodes, metadata, and supported
   controls through `MediaLibraryService`.
@@ -289,6 +348,8 @@ pass, and the repeatable DHU checklist passes.
   model-update recovery.
 - Run an emulator matrix:
   - API 31 phone.
+  - API 34 phone, with a regression check for the Phase 0 loop.
+  - Target API phone if it differs from the latest stable API.
   - Latest stable API phone.
   - Latest stable API tablet.
   - One foldable layout profile for adaptive-layout regression only.
@@ -351,8 +412,7 @@ automatable assertion.
 
 ## Assumptions and boundaries
 
-- The exact benchmark phone must be recorded before Phase 1 begins.
-- No Android implementation starts merely because this document is committed.
+- Select and record the exact benchmark phone during Phase 0.
 - The server remains shared and unchanged unless Android contract tests expose a
   platform-neutral defect.
 - No modified podcast audio is created, stored, uploaded, or redistributed.

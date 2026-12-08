@@ -1,0 +1,31 @@
+{
+  "id": "backend.ad-spans.submit-and-poll",
+  "schemaVersion": 2,
+  "submitPath": "/v1/ad-spans",
+  "pollPath": "/v1/ad-spans/{job_id}",
+  "submit": {
+    "request_id": "phase0-contract-request",
+    "episode_id": "phase0-contract-episode",
+    "episode": { "show": "Contract Show", "title": "Synthetic episode" },
+    "sentences": [
+      { "id": 0, "start": 0, "end": 1, "text": "This is the intro." },
+      { "id": 1, "start": 1, "end": 2, "text": "This episode is sponsored by Acme." },
+      { "id": 2, "start": 2, "end": 3, "text": "Visit Acme for more information." },
+      { "id": 3, "start": 3, "end": 4, "text": "Now back to the show." }
+    ]
+  },
+  "response": {
+    "pipeline_version": "jev-1.13.0:typed-blocks-v7.1:2",
+    "processing": { "status": "processing", "cached": true, "segments": [] },
+    "complete": {
+      "status": "complete",
+      "cached": false,
+      "segments": [
+        { "start_sentence_id": 1, "end_sentence_id": 2, "start": 1, "end": 3, "reasons": ["paid_ad"] }
+      ]
+    },
+    "rateLimited": { "httpStatus": 429, "detail": "Rate limit exceeded" },
+    "cloudDisabled": { "httpStatus": 503, "detail": "Cloud ad detection is disabled" }
+  },
+  "source": ["backend/app/main.py", "PodWash/PodWash/CloudAdSpanClient.swift"]
+}

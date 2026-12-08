@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "podwash.phase0.core-loop",
+  "parityBaseline": "82f2da5",
+  "episode": {
+    "id": "podwash-phase0-pangram",
+    "audio": "PodWash/PodWashTests/Fixtures/asr/speech-pangram.wav",
+    "sha256": "f6f40c9de5c14ba0ca0cc5ef97b1898226715f367c739ea8b3a2ecaab2e0826a",
+    "annotatedWords": "PodWash/PodWashTests/Fixtures/asr/asr_fixture_expected.json"
+  },
+  "rules": [
+    {
+      "id": "cleaning.match.exact-word",
+      "given": {
+        "configuredWords": [" BROWN! "],
+        "words": [
+          { "word": "quick", "start": 0.603, "end": 0.984 },
+          { "word": "Brown,", "start": 0.984, "end": 1.486 },
+          { "word": "fox", "start": 1.486, "end": 1.954 },
+          { "word": "brownish", "start": 2.575, "end": 3.013 }
+        ]
+      },
+      "event": "buildMuteIntervals",
+      "expect": {
+        "intervals": [
+          { "start": 0.904, "end": 1.606, "action": "mute", "source": "profanity" }
+        ]
+      },
+      "source": ["docs/specs/matching-spec.md", "PodWash/PodWash/IntervalBuilder.swift"]
+    },
+    {
+      "id": "playback.resume.downloaded-episode",
+      "given": {
+        "episodeId": "podwash-phase0-pangram",
+        "positionSeconds": 2.5,
+        "downloadPresent": true,
+        "networkAvailable": false
+      },
+      "event": "pauseAndRelaunch",
+      "expect": {
+        "episodeId": "podwash-phase0-pangram",
+        "positionSeconds": 2.5,
+        "playWhenReady": false,
+        "previouslyPreparedIntervalsAvailable": true
+      },
+      "source": ["docs/adr/027-restore-now-playing-session.md", "PodWash/PodWash/ResumePositionStore.swift"]
+    }
+  ]
+}

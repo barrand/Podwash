@@ -22,6 +22,36 @@ final class IntervalBuilderTests: XCTestCase {
         let end: Double
     }
 
+    func testAndroidPhase0SharedMuteInterval() throws {
+        struct Rule: Decodable {
+            struct Input: Decodable {
+                let configuredWords: Set<String>
+                let words: [TimedWord]
+            }
+            struct Output: Decodable {
+                let intervals: [CensorInterval]
+            }
+            let given: Input
+            let expect: Output
+        }
+
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("contracts/phase0/core-loop.v1.json")
+        let fixture = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        let rules = try XCTUnwrap(fixture?["rules"] as? [[String: Any]])
+        let rawRule = try XCTUnwrap(rules.first { $0["id"] as? String == "cleaning.match.exact-word" })
+        let rule = try JSONDecoder().decode(Rule.self, from: JSONSerialization.data(withJSONObject: rawRule))
+        let given = rule.given
+        let expected = rule.expect.intervals
+        let actual = IntervalBuilder.buildIntervals(from: given.words, targetSet: given.configuredWords)
+        assertIntervals(actual, matchGolden: expected.map { GoldenInterval(start: $0.start, end: $0.end) })
+        XCTAssertEqual(actual.map(\.action), expected.map(\.action))
+        XCTAssertEqual(actual.map(\.source), expected.map(\.source))
+    }
+
     // MARK: - Fixture loading
 
     /// Load fixture JSON by stem + extension. Tries the test bundle first
