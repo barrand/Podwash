@@ -4,7 +4,8 @@
 Android 14 passed subscription, download, offline transcription, resume after
 relaunch, and measured and audible mute checks. The
 [parity matrix](android-parity-matrix.md) and initial behavior ontology in
-`contracts/` are in place. Phase 1 begins with the speech recognition benchmark.
+`contracts/` are in place. Phase 1 short-clip results and next steps are in the
+[benchmark handoff](../../android/benchmarks/README.md#handoff).
 
 ## Summary
 
@@ -189,14 +190,21 @@ sets the long-episode, timing, and background reliability gates.
 
 #### On-device ASR
 
-Start with two candidates on the OnePlus 9 5G:
+The [short-clip runs](../../android/benchmarks/README.md) completed on Android
+14. The `whisper.cpp` tiny one-beam, tiny five-beam, and base one-beam runs
+measured 235, 322, and 582 ms maximum drift respectively against the 200 ms
+limit. The published sherpa-onnx decoder returned no timestamps. The local
+attention export returned timestamps and measured 457 ms drift on the phone.
+Vosk passed the short clip at 82 ms. Start its long-episode baseline next and
+continue screening another engine on annotated clips.
+
+The first short-clip comparison on the OnePlus used these candidates:
 
 - [`whisper.cpp`](https://github.com/ggml-org/whisper.cpp) with its quantized
   English `tiny.en-q5_1` model.
 - [sherpa-onnx `tiny.en` INT8](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/whisper/tiny.en.html)
-  as the first ONNX candidate. Use its [token timestamp output](https://github.com/k2-fsa/sherpa-onnx/blob/master/sherpa-onnx/kotlin-api/OfflineRecognizer.kt)
-  to produce the word ranges the app needs. Verify the end boundaries against
-  the annotated clip before running the hour-long test.
+  as the first ONNX candidate. The attention export's [token timestamp output](https://github.com/k2-fsa/sherpa-onnx/blob/master/sherpa-onnx/kotlin-api/OfflineRecognizer.kt)
+  supplied the word ranges used in the timing comparison.
 
 Keep Vosk's Phase 0 result as a short-fixture baseline (nine words, zero token
 errors, and 82 ms maximum boundary drift). Pin each candidate's
