@@ -48,6 +48,46 @@ on for iOS; confirm it applies to the project, not per app).
 3. Expect `Submitting → Polling → Complete` and one `paid_ad` span 1.0–3.0 s.
 4. Then a bounded production smoke request from a Play Internal build (Play Integrity).
 
+### First production smoke test (December 8, 2026)
+
+Debug build of `claude/cloud-test` (the cloud, playback, housekeeping and UI-fix branches
+merged) with `google-services.json`, on the OnePlus 9 against the production endpoint. There
+is no staging backend, so step 2's synthetic request was skipped.
+
+Passed:
+
+- Firebase starts, the debug App Check provider logs its token, and anonymous Auth signs in.
+- Turning on Skip ads shows the first-use disclosure; accepting it queues a check right away
+  for the planned, already-cleaned episode (Up First, December 7). Played episodes are not
+  checked, by design.
+- With the debug token registered, the check completed in about 10 s (job
+  `jev-1.13.0:typed-blocks-v7.1:2:…`) and was cached under `files/cloud/ad-spans`.
+- Returned segments: 765.11–783.23 s (`network_id`, `production_credit`, `signoff`) and
+  783.23–785.36 s (`signoff`), the episode's closing credits. Neither counts under Obvious
+  or More, so nothing is skipped by default, which is correct.
+- Under **Skip most interruptions**, playback from 12:36 jumped from 12:41 to 13:05: the
+  span is skipped in the player. The preset was set back to Obvious afterwards.
+
+Found:
+
+1. **Before the token was registered,** App Check returned 403 `App attestation failed`; the
+   job used its 5 attempts (about 8 min) and was dropped. Registering the token later does
+   not revive it. The only way to re-queue was turning cloud ad detection off and on (which
+   shows the disclosure again). There is no per-episode retry in the row or its menu.
+2. **The row did not show the failure.** After the process restarted, the episode read
+   "Ready to play offline" with no sign that the ad check failed (`NeedsAttention(Cloud)` is
+   expected). Not confirmed whether the row showed it before the restart.
+3. **Row summaries never count cloud ads.** `CleaningSummaries` builds the
+   "N profanity · N ads · N min ads" line from local intervals only, so Android always says
+   "0 ads", even with an active, skipped cloud span.
+4. **Not flagged by the backend (its call, not an app bug):** the December 7 episode's
+   promo for The Sunday Story (about 12:05–12:40) came back without a
+   `cross_show_promo` or `publisher_promo` segment.
+
+Not checked: a `paid_ad` or `underwriting` span (neither episode's audio had one; NPR's
+sponsor break starts after the transcript ends), Play Integrity from a Play Internal build,
+and withdrawal.
+
 ## 5. Integration into `:app` — done
 
 `:app` depends on `:cloud` and cloud ad detection works end to end in code. JVM tests use a fake
