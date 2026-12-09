@@ -74,12 +74,16 @@ Found:
    job used its 5 attempts (about 8 min) and was dropped. Registering the token later does
    not revive it. The only way to re-queue was turning cloud ad detection off and on (which
    shows the disclosure again). There is no per-episode retry in the row or its menu.
+   **Fixed in `31e1a86e`:** the background check is now followed, so its terminal failure
+   becomes `NeedsAttention(Cloud)` and the row's Retry runs only the ad check again.
 2. **The row did not show the failure.** After the process restarted, the episode read
    "Ready to play offline" with no sign that the ad check failed (`NeedsAttention(Cloud)` is
-   expected). Not confirmed whether the row showed it before the restart.
+   expected). Cause: checks started when consent is granted after preparation
+   (`checkAdsForPlanned`) dropped their status. **Fixed in `31e1a86e`** (same change as 1).
 3. **Row summaries never count cloud ads.** `CleaningSummaries` builds the
    "N profanity · N ads · N min ads" line from local intervals only, so Android always says
-   "0 ads", even with an active, skipped cloud span.
+   "0 ads", even with an active, skipped cloud span. **Fixed in `31e1a86e`:** the summary
+   merges the segments the skip preset removes, as the player does.
 4. **Not flagged by the backend (its call, not an app bug):** the December 7 episode's
    promo for The Sunday Story (about 12:05–12:40) came back without a
    `cross_show_promo` or `publisher_promo` segment.
