@@ -88,6 +88,13 @@ Found:
    promo for The Sunday Story (about 12:05–12:40) came back without a
    `cross_show_promo` or `publisher_promo` segment.
 
+Re-checked on the phone with `31e1a86e`: under Skip most interruptions the December 7 row
+reads "11 profanity · 1 ad · 0.3 min ads" (the two adjacent segments merge into one 20 s
+span); under Obvious it reads 0 ads, as it should. The December 6 episode went through the
+normal path untouched: automatic download, local cleaning, then a cloud check (one
+`production_credit`/`signoff` segment, 1256.5–1274.8 s). The failure-and-retry fix is
+covered by `CloudAdsIntegrationTest` only; it was not reproduced on the phone.
+
 Not checked: a `paid_ad` or `underwriting` span (neither episode's audio had one; NPR's
 sponsor break starts after the transcript ends), Play Integrity from a Play Internal build,
 and withdrawal.
