@@ -54,7 +54,7 @@ class AppGraph(
         cloud = cloud
     )
 
-    val cleaningSummaries = CleaningSummaries(stores.states, analysis, scope)
+    val cleaningSummaries = CleaningSummaries(stores.states, analysis, scope, settings.settings) { cloud.segments(it) }
 
     val catalog: StateFlow<CatalogSnapshot> =
         EpisodeRows.snapshots(stores, preparation.windowOwned, cleaningSummaries.summaries)

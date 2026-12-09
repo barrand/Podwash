@@ -1,6 +1,7 @@
 package com.barrandfarm.podwash.app
 
 import com.barrandfarm.podwash.analysis.work.AnalysisStatus
+import com.barrandfarm.podwash.cloud.CloudAdStatus
 import com.barrandfarm.podwash.core.adspans.EpisodeMetadata
 import com.barrandfarm.podwash.core.model.DownloadState
 import com.barrandfarm.podwash.core.model.EpisodeKey
@@ -438,7 +439,9 @@ class PreparationCoordinator(
 
     /**
      * Consent was granted or Skip Ads turned on: check the planned episodes that are already
-     * prepared. Their readiness is not held back; ad bands appear when results arrive.
+     * prepared. Their readiness is not held back; ad bands appear when results arrive. A check
+     * that fails for good still reaches the row as `NeedsAttention(Cloud)`, whose Retry runs
+     * the check again ([retry]).
      */
     private suspend fun checkAdsForPlanned() {
         val keys = (plan.value.requests.map { it.key } + listOfNotNull(stores.session.session()?.key)).distinct()
@@ -446,7 +449,28 @@ class PreparationCoordinator(
             val state = stores.states.state(key)
             if (state.download != DownloadState.Downloaded || state.preparation != PreparationState.Ready) continue
             val words = adCheckTranscript(key) ?: continue
-            orNull { cloud.request(key, words, metadata(key)) }
+            val status = orNull { cloud.request(key, words, metadata(key)) } ?: continue
+            if (status is CloudAdStatus.Failed) markAdCheckFailed(key, status) else watchForFailure(key)
+        }
+    }
+
+    /** Follows a background ad check of a Ready episode; only a terminal failure changes it. */
+    private fun watchForFailure(key: EpisodeKey) {
+        if (adWatching[key]?.isActive == true) return
+        adWatching[key] = scope.launch {
+            cloud.status(key)
+                .transformWhile { status ->
+                    emit(status)
+                    status.isInFlight
+                }
+                .collect { status -> if (status is CloudAdStatus.Failed) markAdCheckFailed(key, status) }
+            adWatching.remove(key)
+        }
+    }
+
+    private suspend fun markAdCheckFailed(key: EpisodeKey, failed: CloudAdStatus.Failed) {
+        stores.states.update(key) {
+            if (it.preparation == PreparationState.Ready) it.copy(preparation = failed.toPreparation()) else it
         }
     }
 }

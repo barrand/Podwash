@@ -16,6 +16,7 @@ import com.barrandfarm.podwash.data.settings.AppSettings
 import com.barrandfarm.podwash.data.settings.SkipPreset
 import com.barrandfarm.podwash.playback.schedule.CensorSpan
 import com.barrandfarm.podwash.playback.schedule.SkipJump
+import com.barrandfarm.podwash.ui.data.CleaningSummary
 import com.barrandfarm.podwash.ui.data.FailureReason
 import com.barrandfarm.podwash.ui.data.TimeSpan
 import com.barrandfarm.podwash.ui.data.TranscriptContent
@@ -282,6 +283,46 @@ class CloudAdsIntegrationTest {
         assertEquals(listOf(a1.key), e.fake.requests.map { it.key })
         // Readiness is not held back by a check started after preparation.
         assertEquals(PreparationState.Ready, e.preparation(a1.key))
+    }
+
+    @Test
+    fun aBackgroundCheckThatFailsForGoodNeedsAttentionAndRetries() = runTest(UnconfinedTestDispatcher()) {
+        val e = env()
+        e.graph.ui.settings.declineCloudAdDetection()
+        e.prepare(a1.key)
+        e.graph.ui.actions.play(a1.key.toUi())
+        e.graph.ui.settings.setCloudAdDetection(true)
+        assertEquals(1, e.fake.requests.size)
+
+        // Delays keep the episode Ready; only the terminal failure reaches the row.
+        e.fake.set(a1.key, CloudAdStatus.Delayed(CloudFailureCategory.UNAUTHORIZED, 1))
+        assertEquals(PreparationState.Ready, e.preparation(a1.key))
+        e.fake.set(a1.key, CloudAdStatus.Failed(CloudFailureCategory.UNAUTHORIZED))
+        assertEquals(
+            PreparationState.NeedsAttention(PreparationFailureReason.Cloud(CloudFailureCategory.UNAUTHORIZED)),
+            e.preparation(a1.key)
+        )
+        assertTrue(e.graph.catalog.value.row(a1.key)!!.canPlayWithoutAdSkipping)
+
+        e.graph.ui.actions.retry(a1.key.toUi())
+        assertEquals(2, e.fake.requests.size)
+        assertEquals(1, e.analysis.requests.size)
+        assertEquals(PreparationState.CheckingAds, e.preparation(a1.key))
+        e.fake.set(a1.key, CloudAdStatus.Complete(listOf(paidAd), "job", fromCache = false))
+        assertEquals(PreparationState.Ready, e.preparation(a1.key))
+    }
+
+    @Test
+    fun rowSummariesCountTheCloudAdsThePresetSkips() = runTest(UnconfinedTestDispatcher()) {
+        val e = env()
+        e.graph.ui.settings.setCloudAdDetection(true)
+        e.prepare(a1.key)
+        e.fake.set(a1.key, CloudAdStatus.Complete(listOf(paidAd, credit), "job", fromCache = false))
+        assertEquals(PreparationState.Ready, e.preparation(a1.key))
+        assertEquals(CleaningSummary(1, 1, 10.0), e.graph.catalog.value.row(a1.key)!!.cleaningSummary)
+
+        e.t.settings.update { it.copy(skipPreset = SkipPreset.Most) }
+        assertEquals(CleaningSummary(1, 2, 13.0), e.graph.catalog.value.row(a1.key)!!.cleaningSummary)
     }
 
     @Test
