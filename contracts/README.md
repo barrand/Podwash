@@ -59,3 +59,14 @@ The short test episode is the [existing synthetic pangram](../PodWash/PodWashTes
 `brown` is a test-only custom match word. The annotated transcript is the
 independent timing reference. The [offline device run](../android/README.md#benchmark-device)
 obtained the word and its timing directly from the on-device recognizer.
+
+## iPhone to Android transfer (`transfer/`)
+
+- [`transfer/transfer.v1.json`](transfer/transfer.v1.json) is a hand-written
+  example of the one-time transfer file from the
+  [transfer spec](../docs/specs/ios-to-android-transfer.md). The iOS exporter
+  test seeds a store from it, exports, and compares the result with the file,
+  leaving out the `expected` key. The Android importer test imports it against
+  canned feeds and checks the `expected` goldens: an episode matched by its
+  audio URL after its GUID changed, an episode no longer in its feed, a feed
+  that fails, an undated history entry and a replay queue entry.

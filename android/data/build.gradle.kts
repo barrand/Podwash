@@ -51,4 +51,8 @@ tasks.withType<Test>().configureEach {
     val fixtures = rootProject.file("../PodWash/PodWashTests/Fixtures")
     inputs.dir(fixtures)
     systemProperty("podwash.fixtures", fixtures.absolutePath)
+    // The transfer importer test reads contracts/transfer.
+    val contracts = rootProject.file("../contracts")
+    inputs.dir(contracts)
+    systemProperty("podwash.contracts", contracts.absolutePath)
 }

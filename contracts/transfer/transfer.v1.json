@@ -1,0 +1,160 @@
+{
+  "format": "podwash.transfer",
+  "version": 1,
+  "exportedAt": 1765300000000,
+  "source": { "platform": "ios", "appVersion": "fixture" },
+  "settings": {
+    "enabledWordCategories": ["dWord", "fWord", "godsName"],
+    "customWords": ["heck", "gosh"],
+    "cleaningAction": "skip",
+    "unrelatedContentEnabled": true,
+    "unrelatedContentAction": "mute",
+    "skipPreset": "more",
+    "muteOverlay": "quack",
+    "defaultPlaybackSpeed": 1.5,
+    "smartAutoplayEnabled": false,
+    "autoDownloadEnabled": true,
+    "cloudProcessingWanted": true
+  },
+  "podcasts": [
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/alpha",
+      "title": "Alpha Show",
+      "collectionId": 111,
+      "subscribedAt": 1700000000000,
+      "isBinge": true,
+      "lastHeardAt": 1765100000000,
+      "cleaningEnabled": true,
+      "unrelatedContentEnabled": true
+    },
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/beta",
+      "title": "Beta Show",
+      "collectionId": null,
+      "subscribedAt": 1710000000000,
+      "isBinge": false,
+      "lastHeardAt": null,
+      "cleaningEnabled": false,
+      "unrelatedContentEnabled": true
+    },
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/gone",
+      "title": "Gone Show",
+      "collectionId": null,
+      "subscribedAt": 1720000000000,
+      "isBinge": false,
+      "lastHeardAt": null,
+      "cleaningEnabled": true,
+      "unrelatedContentEnabled": true
+    }
+  ],
+  "episodes": [
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/alpha",
+      "episodeId": "alpha-1",
+      "positionSeconds": 1234.5,
+      "isPlayed": false,
+      "dismissedFromAutoplay": false,
+      "wasDownloaded": true,
+      "preparation": "explicit",
+      "match": { "audioUrl": "https://fixture.podwash.tests/audio/alpha-1.mp3", "title": "Alpha One", "pubDate": 1764000000000 }
+    },
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/alpha",
+      "episodeId": "alpha-2",
+      "positionSeconds": 3600.0,
+      "isPlayed": true,
+      "dismissedFromAutoplay": true,
+      "wasDownloaded": true,
+      "match": { "audioUrl": "https://fixture.podwash.tests/audio/alpha-2.mp3", "title": "Alpha Two", "pubDate": 1763000000000 }
+    },
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/alpha",
+      "episodeId": "alpha-retired",
+      "positionSeconds": 10.0,
+      "isPlayed": false,
+      "dismissedFromAutoplay": false,
+      "wasDownloaded": false,
+      "match": { "audioUrl": "https://fixture.podwash.tests/audio/alpha-retired.mp3", "title": "Alpha Retired", "pubDate": 1700000000000 }
+    },
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/beta",
+      "episodeId": "beta-old-guid",
+      "positionSeconds": 60.0,
+      "isPlayed": false,
+      "dismissedFromAutoplay": false,
+      "wasDownloaded": false,
+      "match": { "audioUrl": "https://fixture.podwash.tests/audio/beta-1.mp3", "title": "Beta One", "pubDate": 1764500000000 }
+    },
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/beta",
+      "episodeId": "beta-2",
+      "positionSeconds": 0.0,
+      "isPlayed": false,
+      "dismissedFromAutoplay": false,
+      "wasDownloaded": false,
+      "preparation": "suppressed",
+      "match": { "audioUrl": "https://fixture.podwash.tests/audio/beta-2.mp3", "title": "Beta Two", "pubDate": 1764600000000 }
+    },
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/gone",
+      "episodeId": "gone-1",
+      "positionSeconds": 42.0,
+      "isPlayed": false,
+      "dismissedFromAutoplay": false,
+      "wasDownloaded": true,
+      "match": { "audioUrl": "https://fixture.podwash.tests/audio/gone-1.mp3", "title": "Gone One", "pubDate": 1764000000000 }
+    }
+  ],
+  "queue": [
+    { "feedUrl": "https://fixture.podwash.tests/transfer/alpha", "episodeId": "alpha-1", "intent": "play" },
+    { "feedUrl": "https://fixture.podwash.tests/transfer/beta", "episodeId": "beta-old-guid", "intent": "play" },
+    { "feedUrl": "https://fixture.podwash.tests/transfer/alpha", "episodeId": "alpha-retired", "intent": "play" },
+    { "feedUrl": "https://fixture.podwash.tests/transfer/alpha", "episodeId": "alpha-2", "intent": "replay" }
+  ],
+  "history": [
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/alpha",
+      "episodeId": "alpha-2",
+      "episodeTitle": "Alpha Two",
+      "showTitle": "Alpha Show",
+      "publishedAt": 1763000000000,
+      "audioUrl": "https://fixture.podwash.tests/audio/alpha-2.mp3",
+      "completedAt": 1765000000000,
+      "completedRunId": "run-alpha-2"
+    },
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/beta",
+      "episodeId": "beta-0",
+      "episodeTitle": "Beta Zero",
+      "showTitle": "Beta Show",
+      "publishedAt": 1760000000000,
+      "audioUrl": null,
+      "completedAt": null,
+      "completedRunId": null
+    },
+    {
+      "feedUrl": "https://fixture.podwash.tests/transfer/unsubscribed",
+      "episodeId": "old-1",
+      "episodeTitle": "Old Show Finale",
+      "showTitle": "Old Show",
+      "publishedAt": 1650000000000,
+      "audioUrl": "https://fixture.podwash.tests/audio/old-1.mp3",
+      "completedAt": 1655000000000,
+      "completedRunId": "run-old-1"
+    }
+  ],
+  "nowPlaying": { "feedUrl": "https://fixture.podwash.tests/transfer/alpha", "episodeId": "alpha-1" },
+  "expected": {
+    "note": "Import goldens for the canned feeds in the Kotlin test: alpha serves alpha-1 and alpha-2; beta serves beta-new-guid (audio beta-1.mp3) and beta-2; gone fails with Network. Exporters must not write this key; importers ignore it.",
+    "subscribed": ["https://fixture.podwash.tests/transfer/alpha", "https://fixture.podwash.tests/transfer/beta"],
+    "failedFeeds": ["https://fixture.podwash.tests/transfer/gone"],
+    "matchedEpisodes": 4,
+    "remapped": { "beta-old-guid": "beta-new-guid" },
+    "unmatchedEpisodes": ["alpha-retired"],
+    "queue": [["alpha-1", "PLAY"], ["beta-new-guid", "PLAY"], ["alpha-2", "REPLAY"]],
+    "historyRows": 3,
+    "downloadRequests": ["alpha-1"],
+    "askCloudConsent": true
+  }
+}

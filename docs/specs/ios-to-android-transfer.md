@@ -131,8 +131,9 @@ automatic preparation suppressed.
   `"explicit"` if the episode is in `explicitEpisodeIDs`, `"suppressed"` if it is in
   `automaticallySuppressedEpisodeIDs`, otherwise omitted.
 - **`wasDownloaded`** is a request, not state: Android queues a fresh download for
-  unplayed episodes and follows its Wi-Fi setting. iOS `"failed"` is exported as
-  false.
+  unplayed episodes. It is a listener download (`automatic = false`), because the
+  "keep two ready" window cancels automatic downloads outside it. So it does not
+  wait for Wi-Fi. iOS `"failed"` is exported as false.
 - **`episodeCleaningEnabled` is not exported.** iOS resets it on every feed upsert
   (`PodcastStore.swift:313`), so it isn't durable intent.
 - **`match`** is used only when `(feedUrl, episodeId)` finds nothing. The importer
@@ -226,8 +227,8 @@ automatic preparation suppressed.
      entries that are not already in it. Drop unmatched entries.
    - **Now playing:** see §4.6.
 5. **Write settings** (§4.1).
-6. **Queue re-downloads** for matched, unplayed episodes with `wasDownloaded`, then
-   let the normal preparation pipeline analyze them.
+6. **Queue re-downloads** for matched, unplayed episodes with `wasDownloaded`, as
+   listener downloads (§4.3). The normal preparation pipeline then analyzes them.
 7. **Show the result:**
    - counts imported;
    - failed feeds, with **Retry**;

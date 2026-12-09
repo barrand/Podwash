@@ -1,6 +1,6 @@
 # iOS → Android transfer implementation plan
 
-**Status:** In progress, started 2026-12-09.
+**Status:** A, B and C built on `claude/ios-android-transfer` (2026-12-09). The Android unit tier is green. The iOS exporter is compiled and tested only by iOS CI (no Mac in this session). D is still open.
 
 **Spec:** [ios-to-android-transfer.md](../specs/ios-to-android-transfer.md).
 
