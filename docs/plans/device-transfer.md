@@ -1,8 +1,8 @@
 # Device transfer implementation plan
 
-**Status:** 2026-12-09. Changing from the file-based iPhone → Android move to a code
-handoff in every direction. The importer, exporter and fixture from the first
-version stay. Their file UI is removed.
+**Status:** 2026-12-09. A–D built on `claude/ios-android-transfer`. The backend
+tests (32), the Android unit tier (586) and the iOS unit tier on CI (372) pass. E (deploy)
+needs Bryce's go-ahead; F (device check) needs the deployed server.
 
 **Spec:** [device-transfer.md](../specs/device-transfer.md).
 
