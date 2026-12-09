@@ -11,7 +11,7 @@ and `:playback` adapters implement the `ui.data` source interfaces.
   headphones). The launcher uses the default icon for now.
 - **Show artwork:** rows show a microphone placeholder. Choose an image loader
   (Coil is the usual pick) and approve the placeholder style.
-- **Wordmark:** the top bar shows "PodWash" as text in brand teal. Confirm
+- **Wordmark:** the top bar shows "PodWash" as text in brand blue. Confirm
   whether to keep text or use an image wordmark.
 
 ## Copy to confirm
@@ -49,7 +49,7 @@ and `:playback` adapters implement the `ui.data` source interfaces.
 - **Tablets:** at widths of 840dp and up, Library shows subscriptions and
   episodes side by side, and the navigation bar becomes a rail. Review on a
   real tablet and in a foldable posture.
-- **Seek bar colors:** content is green, ads are amber and mute markers are red
+- **Seek bar colors:** content is green, ads are orange and mute markers are red
   (`TimelineColors`). Confirm the colors against the dark surface.
 
 ## On-device checks

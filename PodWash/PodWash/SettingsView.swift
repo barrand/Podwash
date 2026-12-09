@@ -787,7 +787,7 @@ struct CloudAdDetectionConsentSheet: View {
     }
 }
 
-/// Primary actions use the brand teal with an explicit semantic foreground.
+/// Primary actions use the brand blue with an explicit semantic foreground.
 /// SwiftUI's `.borderedProminent` style uses a white label for the app tint,
 /// which does not meet text contrast requirements for this teal.
 private struct BrandPrimaryButtonStyle: ButtonStyle {

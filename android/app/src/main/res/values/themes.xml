@@ -4,6 +4,6 @@
         <item name="android:windowBackground">@color/podwash_surface</item>
         <item name="android:colorAccent">@color/podwash_primary</item>
     </style>
-    <color name="podwash_surface">#0F1419</color>
-    <color name="podwash_primary">#2A9D8F</color>
+    <color name="podwash_surface">#0A0C10</color>
+    <color name="podwash_primary">#71B7FF</color>
 </resources>

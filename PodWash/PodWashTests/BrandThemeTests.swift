@@ -5,7 +5,7 @@
 //  Slice 21 — Visual identity & branding (ADR-019). AC1–AC4.
 //
 //  Fixture provenance:
-//  - sRGB components pinned in docs/slices/slice-21-visual-identity.md (user 2026-07-10);
+//  - sRGB components pinned in docs/adr/019-brand-theme.md (palette v2, user 2026-12-08);
 //    hand-transcribed from product decisions — not generated from BrandTheme implementation.
 //  - CFBundleDisplayName "PodWash" — same slice pin (exact, case-sensitive).
 //  - AppIcon ios-marketing contract — Apple asset-catalog rules + slice AC4 structural gate.
@@ -55,25 +55,25 @@ final class BrandThemeTests: XCTestCase {
     // MARK: - AC1: semantic token sRGB components
 
     func testSemanticTokensMatchApprovedSRGB() {
-        assertComponent(BrandTheme.primaryRed, 0.165, name: "primary.red")
-        assertComponent(BrandTheme.primaryGreen, 0.616, name: "primary.green")
-        assertComponent(BrandTheme.primaryBlue, 0.561, name: "primary.blue")
+        assertComponent(BrandTheme.primaryRed, 0.443, name: "primary.red")
+        assertComponent(BrandTheme.primaryGreen, 0.718, name: "primary.green")
+        assertComponent(BrandTheme.primaryBlue, 1.000, name: "primary.blue")
 
-        assertComponent(BrandTheme.accentRed, 0.914, name: "accent.red")
-        assertComponent(BrandTheme.accentGreen, 0.769, name: "accent.green")
-        assertComponent(BrandTheme.accentBlue, 0.416, name: "accent.blue")
+        assertComponent(BrandTheme.accentRed, 0.996, name: "accent.red")
+        assertComponent(BrandTheme.accentGreen, 0.604, name: "accent.green")
+        assertComponent(BrandTheme.accentBlue, 0.176, name: "accent.blue")
 
-        assertComponent(BrandTheme.surfaceRed, 0.059, name: "surface.red")
-        assertComponent(BrandTheme.surfaceGreen, 0.078, name: "surface.green")
-        assertComponent(BrandTheme.surfaceBlue, 0.098, name: "surface.blue")
+        assertComponent(BrandTheme.surfaceRed, 0.039, name: "surface.red")
+        assertComponent(BrandTheme.surfaceGreen, 0.047, name: "surface.green")
+        assertComponent(BrandTheme.surfaceBlue, 0.063, name: "surface.blue")
 
-        assertComponent(BrandTheme.onPrimaryRed, 0.059, name: "onPrimary.red")
-        assertComponent(BrandTheme.onPrimaryGreen, 0.078, name: "onPrimary.green")
-        assertComponent(BrandTheme.onPrimaryBlue, 0.098, name: "onPrimary.blue")
+        assertComponent(BrandTheme.onPrimaryRed, 0.039, name: "onPrimary.red")
+        assertComponent(BrandTheme.onPrimaryGreen, 0.047, name: "onPrimary.green")
+        assertComponent(BrandTheme.onPrimaryBlue, 0.063, name: "onPrimary.blue")
 
-        assertComponent(BrandTheme.onSurfaceRed, 0.910, name: "onSurface.red")
-        assertComponent(BrandTheme.onSurfaceGreen, 0.918, name: "onSurface.green")
-        assertComponent(BrandTheme.onSurfaceBlue, 0.929, name: "onSurface.blue")
+        assertComponent(BrandTheme.onSurfaceRed, 0.941, name: "onSurface.red")
+        assertComponent(BrandTheme.onSurfaceGreen, 0.953, name: "onSurface.green")
+        assertComponent(BrandTheme.onSurfaceBlue, 0.965, name: "onSurface.blue")
     }
 
     func testPrimaryFilledControlTextMeetsWCAGAAContrast() {

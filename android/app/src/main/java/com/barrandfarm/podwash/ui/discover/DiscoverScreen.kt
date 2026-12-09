@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -141,7 +140,7 @@ private fun CatalogRow(show: CatalogShow, subscribed: Boolean, subscribing: Bool
                     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text("Subscribed", Modifier.padding(start = 4.dp))
                 }
-                else -> FilledTonalButton(
+                else -> OutlinedButton(
                     onClick = onSubscribe,
                     modifier = Modifier.heightIn(min = 48.dp).semantics {
                         contentDescription =

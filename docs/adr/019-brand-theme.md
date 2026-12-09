@@ -18,7 +18,7 @@ chrome. Product decisions (2026-07-10) are closed:
 |-----|-------|
 | Display name | **`PodWash`** (exact, case-sensitive) |
 | Theme mode | **Dark only** — `.preferredColorScheme(.dark)` at root; no light palette; no settings toggle |
-| Palette v1 | primary `#2A9D8F`, accent `#E9C46A`, surface `#0F1419`, onPrimary `#0F1419`, onSurface `#E8EAED` (sRGB in Decision §2) |
+| Palette v2 | primary `#71B7FF`, accent `#FE9A2D`, surface `#0A0C10`, onPrimary `#0A0C10`, onSurface `#F0F3F6` (sRGB in Decision §2) |
 | App Icon | Option A — soap bubble + headphones → `AppIcon.appiconset` |
 
 Acceptance is structural (sRGB ± **0.001**, bundle string, catalog files) plus
@@ -28,6 +28,10 @@ visual review.
 **Numbering note:** Slice 21 drafts said `011-brand-theme.md`; **011** is already
 remote commands ([ADR-011](011-remote-commands-background-audio.md)). This decision
 is **ADR-019**.
+
+**Amendment (2026-12-08):** the user replaced palette v1 (teal `#2A9D8F` and
+gold `#E9C46A`) with palette v2, taken from GitHub's dark high contrast theme.
+`accent` now marks ads only. The App Icon still uses the v1 colors.
 
 ## Empirical validation
 
@@ -77,25 +81,25 @@ enum BrandTheme {
 
     // MARK: sRGB components (0…1) — test contract AC1 (± 0.001)
 
-    static let primaryRed: Double = 0.165
-    static let primaryGreen: Double = 0.616
-    static let primaryBlue: Double = 0.561
+    static let primaryRed: Double = 0.443
+    static let primaryGreen: Double = 0.718
+    static let primaryBlue: Double = 1.000
 
-    static let accentRed: Double = 0.914
-    static let accentGreen: Double = 0.769
-    static let accentBlue: Double = 0.416
+    static let accentRed: Double = 0.996
+    static let accentGreen: Double = 0.604
+    static let accentBlue: Double = 0.176
 
-    static let surfaceRed: Double = 0.059
-    static let surfaceGreen: Double = 0.078
-    static let surfaceBlue: Double = 0.098
+    static let surfaceRed: Double = 0.039
+    static let surfaceGreen: Double = 0.047
+    static let surfaceBlue: Double = 0.063
 
-    static let onPrimaryRed: Double = 0.059
-    static let onPrimaryGreen: Double = 0.078
-    static let onPrimaryBlue: Double = 0.098
+    static let onPrimaryRed: Double = 0.039
+    static let onPrimaryGreen: Double = 0.047
+    static let onPrimaryBlue: Double = 0.063
 
-    static let onSurfaceRed: Double = 0.910
-    static let onSurfaceGreen: Double = 0.918
-    static let onSurfaceBlue: Double = 0.929
+    static let onSurfaceRed: Double = 0.941
+    static let onSurfaceGreen: Double = 0.953
+    static let onSurfaceBlue: Double = 0.965
 
     // MARK: SwiftUI colors (built from the components above)
 

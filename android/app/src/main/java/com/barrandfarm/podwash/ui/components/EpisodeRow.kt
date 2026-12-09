@@ -1,5 +1,6 @@
 package com.barrandfarm.podwash.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +22,12 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.barrandfarm.podwash.ui.data.Episode
 import com.barrandfarm.podwash.ui.data.EpisodeKey
+import com.barrandfarm.podwash.ui.theme.BrandColors
 import com.barrandfarm.podwash.ui.theme.TimelineColors
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -93,7 +96,11 @@ fun EpisodeRow(
                 episode.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = if (episode.isPlayed) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (episode.isPlayed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                color = if (episode.isPlayed) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
                 maxLines = if (stacked) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -146,7 +153,7 @@ private fun StatusLine(status: String, tone: StatusTone) {
         StatusTone.Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
         StatusTone.Active -> MaterialTheme.colorScheme.secondary
         StatusTone.Ready -> TimelineColors.Content
-        StatusTone.Warning -> Color(0xFFFFB74D)
+        StatusTone.Warning -> BrandColors.Warning
         StatusTone.Error -> MaterialTheme.colorScheme.error
     }
     val icon = when (tone) {
@@ -178,10 +185,21 @@ private fun PrimarySlotControl(presentation: ReadinessPresentation, onAction: (P
                 PrimaryAction.Pause -> Icons.Filled.Pause to "Pause"
                 PrimaryAction.Retry -> Icons.Filled.Refresh to "Retry"
             }
-            FilledTonalIconButton(
-                onClick = { onAction(slot.action) },
-                modifier = Modifier.size(48.dp).semantics { contentDescription = "$label $title" }
-            ) { Icon(icon, contentDescription = null) }
+            val onClick = { onAction(slot.action) }
+            val modifier = Modifier.size(48.dp).semantics { contentDescription = "$label $title" }
+            // Only Play is filled, so it stands out from the other row actions.
+            if (slot.action == PrimaryAction.Play) {
+                FilledIconButton(onClick = onClick, modifier = modifier) { Icon(icon, contentDescription = null) }
+            } else {
+                OutlinedIconButton(
+                    onClick = onClick,
+                    modifier = modifier,
+                    colors = IconButtonDefaults.outlinedIconButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) { Icon(icon, contentDescription = null) }
+            }
         }
         PrimarySlot.Waiting -> Box(
             Modifier.size(48.dp).semantics { contentDescription = presentation.status },
@@ -217,7 +235,11 @@ private fun MoreMenu(episode: Episode, context: RowContext, isNowPlaying: Boolea
                     text = {
                         Text(
                             label,
-                            color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                            color = if (action.destructive) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
                         )
                     },
                     onClick = {

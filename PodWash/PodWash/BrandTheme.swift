@@ -14,27 +14,27 @@ enum BrandTheme {
 
     // MARK: sRGB components (0…1) — test contract AC1 (± 0.001)
 
-    static let primaryRed: Double = 0.165
-    static let primaryGreen: Double = 0.616
-    static let primaryBlue: Double = 0.561
+    static let primaryRed: Double = 0.443
+    static let primaryGreen: Double = 0.718
+    static let primaryBlue: Double = 1.000
 
-    static let accentRed: Double = 0.914
-    static let accentGreen: Double = 0.769
-    static let accentBlue: Double = 0.416
+    static let accentRed: Double = 0.996
+    static let accentGreen: Double = 0.604
+    static let accentBlue: Double = 0.176
 
-    static let surfaceRed: Double = 0.059
-    static let surfaceGreen: Double = 0.078
-    static let surfaceBlue: Double = 0.098
+    static let surfaceRed: Double = 0.039
+    static let surfaceGreen: Double = 0.047
+    static let surfaceBlue: Double = 0.063
 
-    // The primary teal is too light for white text (3.3:1). Use the surface
+    // The primary blue is too light for white text (2.1:1). Use the surface
     // ink so labels on a primary-filled control meet the 4.5:1 text target.
     static let onPrimaryRed: Double = surfaceRed
     static let onPrimaryGreen: Double = surfaceGreen
     static let onPrimaryBlue: Double = surfaceBlue
 
-    static let onSurfaceRed: Double = 0.910
-    static let onSurfaceGreen: Double = 0.918
-    static let onSurfaceBlue: Double = 0.929
+    static let onSurfaceRed: Double = 0.941
+    static let onSurfaceGreen: Double = 0.953
+    static let onSurfaceBlue: Double = 0.965
 
     // MARK: SwiftUI colors (built from the components above)
 

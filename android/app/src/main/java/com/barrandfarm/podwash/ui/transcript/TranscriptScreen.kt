@@ -96,7 +96,7 @@ private fun ReadyTranscript(
 private fun TranscriptBlockView(block: TranscriptBlock, activeWordIndex: Int, position: Double) {
     val onSurface = MaterialTheme.colorScheme.onSurface
     val muted = TimelineColors.MuteMarker
-    val ad = BrandColors.Accent
+    val ad = TimelineColors.AdBand
     val text = buildAnnotatedString {
         block.words.forEachIndexed { i, word ->
             val global = block.firstWordIndex + i

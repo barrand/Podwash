@@ -6,63 +6,71 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 /**
- * PodWash brand tokens (ADR-019). Values mirror iOS `BrandTheme` sRGB components.
+ * PodWash brand tokens (ADR-019), after GitHub's dark high contrast theme.
+ * Primary, Surface and OnSurface mirror iOS `BrandTheme`.
  * Dark appearance only; there is no light palette.
  */
 object BrandColors {
     const val DISPLAY_NAME = "PodWash"
 
-    val Primary = Color(red = 0.165f, green = 0.616f, blue = 0.561f) // #2A9D8F
-    val Accent = Color(red = 0.914f, green = 0.769f, blue = 0.416f) // #E9C46A
-    val Surface = Color(red = 0.059f, green = 0.078f, blue = 0.098f) // #0F1419
+    val Primary = Color(0xFF71B7FF)
+    val Surface = Color(0xFF0A0C10)
 
-    /** The teal is too light for white text, so labels on primary use surface ink. */
+    /** The blue is too light for white text, so labels on primary use surface ink. */
     val OnPrimary = Surface
-    val OnSurface = Color(red = 0.910f, green = 0.918f, blue = 0.929f) // #E8EAED
+    val OnSurface = Color(0xFFF0F3F6)
 
-    val SurfaceContainer = Color(0xFF182027)
-    val SurfaceContainerHigh = Color(0xFF212A32)
-    val SurfaceContainerHighest = Color(0xFF2B353E)
-    val OnSurfaceVariant = Color(0xFFB4BCC4)
-    val Outline = Color(0xFF6B757E)
-    val Error = Color(0xFFF2B8B5)
-    val OnError = Color(0xFF601410)
+    val SurfaceContainer = Color(0xFF161B22)
+    val SurfaceContainerHigh = Color(0xFF1F242C)
+    val SurfaceContainerHighest = Color(0xFF272B33)
+    val OnSurfaceVariant = Color(0xFFBDC4CC)
+    val Outline = Color(0xFF7A828E)
+    val Warning = Color(0xFFFE9A2D)
+    val Error = Color(0xFFFF6A69)
+    val OnError = Surface
 }
 
-/** Seek-bar paint (ADR-023/030). Independent of brand tokens. */
+/** Seek-bar and transcript paint (ADR-023/030). */
 object TimelineColors {
-    val Content = Color(0xFF4CAF50)
-    val AdBand = Color(0xFFFFC107)
-    val MuteMarker = Color(0xFFE53935)
-    val Track = Color(0xFF3A444D)
+    val Content = Color(0xFF26CD4D)
+    val AdBand = Color(0xFFFE9A2D)
+    val MuteMarker = BrandColors.Error
+    val Track = Color(0xFF484F58)
 }
 
 private val PodWashColors = darkColorScheme(
     primary = BrandColors.Primary,
     onPrimary = BrandColors.OnPrimary,
-    primaryContainer = Color(0xFF0E4F47),
-    onPrimaryContainer = Color(0xFFB7F0E6),
-    secondary = BrandColors.Accent,
-    onSecondary = BrandColors.Surface,
-    secondaryContainer = Color(0xFF4F3F10),
-    onSecondaryContainer = Color(0xFFFFE6A6),
-    tertiary = BrandColors.Accent,
-    onTertiary = BrandColors.Surface,
+    primaryContainer = Color(0xFF0C2D6B),
+    onPrimaryContainer = Color(0xFFCAE8FF),
+    // Material paints tabs, segmented buttons and progress tracks from the secondary roles.
+    secondary = BrandColors.Primary,
+    onSecondary = BrandColors.OnPrimary,
+    secondaryContainer = Color(0xFF2C4057),
+    onSecondaryContainer = Color(0xFFCAE8FF),
+    tertiary = BrandColors.Primary,
+    onTertiary = BrandColors.OnPrimary,
     background = BrandColors.Surface,
     onBackground = BrandColors.OnSurface,
     surface = BrandColors.Surface,
     onSurface = BrandColors.OnSurface,
     surfaceVariant = BrandColors.SurfaceContainerHigh,
     onSurfaceVariant = BrandColors.OnSurfaceVariant,
-    surfaceContainerLowest = Color(0xFF0A0E12),
-    surfaceContainerLow = Color(0xFF141B21),
+    surfaceContainerLowest = Color(0xFF010409),
+    surfaceContainerLow = Color(0xFF0F1218),
     surfaceContainer = BrandColors.SurfaceContainer,
     surfaceContainerHigh = BrandColors.SurfaceContainerHigh,
     surfaceContainerHighest = BrandColors.SurfaceContainerHighest,
+    // Snackbars (Undo) invert the surface.
+    inverseSurface = BrandColors.OnSurface,
+    inverseOnSurface = BrandColors.Surface,
+    inversePrimary = Color(0xFF0349B4),
     outline = BrandColors.Outline,
-    outlineVariant = Color(0xFF3A444D),
+    outlineVariant = BrandColors.Outline,
     error = BrandColors.Error,
-    onError = BrandColors.OnError
+    onError = BrandColors.OnError,
+    errorContainer = Color(0xFF67060C),
+    onErrorContainer = Color(0xFFFFDEDB)
 )
 
 @Composable
