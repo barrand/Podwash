@@ -2,8 +2,10 @@ package com.barrandfarm.podwash.playback.service
 
 import android.net.Uri
 import android.os.Bundle
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaConstants
 import com.barrandfarm.podwash.playback.library.BrowseNode
 import com.barrandfarm.podwash.playback.library.BrowseTree
@@ -12,6 +14,7 @@ import com.barrandfarm.podwash.playback.library.Completion
 import com.barrandfarm.podwash.playback.library.PlaybackEpisode
 
 /** Conversions between PodWash's browse/episode types and Media3 `MediaItem`s. */
+@OptIn(UnstableApi::class)
 internal object MediaItems {
     fun episodeItem(episode: PlaybackEpisode): MediaItem = MediaItem.Builder()
         .setMediaId(BrowseTree.mediaIdFor(episode.id))
