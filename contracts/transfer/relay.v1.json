@@ -1,0 +1,50 @@
+{
+  "contract": "podwash.transfer.relay",
+  "version": 1,
+  "spec": "docs/specs/device-transfer.md#6-server-the-code-handoff",
+  "auth": {
+    "headers": ["Authorization", "X-Firebase-AppCheck"],
+    "ownerHeader": "X-Transfer-Owner"
+  },
+  "paths": {
+    "create": { "method": "POST", "path": "/v1/transfers" },
+    "fetch": { "method": "GET", "path": "/v1/transfers/{word}" },
+    "complete": { "method": "POST", "path": "/v1/transfers/{word}/complete" },
+    "status": { "method": "GET", "path": "/v1/transfers/{word}/status" },
+    "cancel": { "method": "DELETE", "path": "/v1/transfers/{word}" }
+  },
+  "payload": {
+    "contentType": "application/octet-stream",
+    "encoding": "raw DEFLATE (RFC 1951) of the UTF-8 transfer document JSON",
+    "maxBytes": 4194304,
+    "chunkBytes": 900000
+  },
+  "lifetimes": {
+    "liveSeconds": 900,
+    "restSeconds": 86400
+  },
+  "limits": {
+    "wrongWordsPerPhone": { "count": 5, "windowSeconds": 900 },
+    "wrongWordsGlobal": { "count": 30, "windowSeconds": 3600 },
+    "sendsPerPhone": { "count": 10, "windowSeconds": 3600 }
+  },
+  "responses": {
+    "created": {
+      "httpStatus": 200,
+      "example": { "word": "castle", "expires_at": 1765200900000, "owner_token": "q1b2Vt3J6aF0sQ9kX7c4nR8wY5hL2pE1uZ0mA6dG3oI" }
+    },
+    "fetched": { "httpStatus": 200 },
+    "completed": { "httpStatus": 204 },
+    "status": {
+      "httpStatus": 200,
+      "values": ["waiting", "downloaded", "completed", "expired", "cancelled"],
+      "example": { "status": "waiting", "expires_at": 1765200900000 }
+    },
+    "cancelled": { "httpStatus": 204 },
+    "notFound": { "httpStatus": 404, "detail": "No transfer with that word" },
+    "tooManyTries": { "httpStatus": 429, "detail": "Too many tries", "retryAfterHeader": true },
+    "tooManyTransfers": { "httpStatus": 429, "detail": "Too many transfers", "retryAfterHeader": true },
+    "tooLarge": { "httpStatus": 413, "detail": "Transfer is too large" },
+    "noWordFree": { "httpStatus": 503, "detail": "No transfer words are free" }
+  }
+}

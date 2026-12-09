@@ -236,6 +236,80 @@ class TransferImporterTest {
         assertTrue(p.hasSettings)
     }
 
+    @Test
+    fun `sending from android reads back the imported library`() = runBlocking {
+        importer.import(fixture)
+        val sent = TransferExporter(db, settings, "1.0 (test)", clock).export()
+
+        assertEquals("android", sent.source?.platform)
+        assertEquals(clock.now(), sent.exportedAt)
+        assertEquals(setOf(alpha, beta), sent.podcasts.map { it.feedUrl }.toSet())
+        val a = sent.podcasts.first { it.feedUrl == alpha }
+        assertEquals(1_700_000_000_000L, a.subscribedAt)
+        assertTrue(a.isBinge)
+        assertEquals(111L, a.collectionId)
+        assertNull("Android has no per-show ad toggle to send", a.unrelatedContentEnabled)
+        assertFalse(sent.podcasts.first { it.feedUrl == beta }.cleaningEnabled)
+
+        val episodes = sent.episodes.associateBy { it.episodeId }
+        assertEquals(1234.5, episodes.getValue("alpha-1").positionSeconds, 0.0)
+        assertEquals("explicit", episodes.getValue("alpha-1").preparation)
+        assertTrue(episodes.getValue("alpha-2").isPlayed)
+        assertTrue(episodes.getValue("alpha-2").dismissedFromAutoplay)
+        assertEquals(60.0, episodes.getValue("beta-new-guid").positionSeconds, 0.0)
+        assertEquals("suppressed", episodes.getValue("beta-2").preparation)
+        assertEquals(
+            "https://fixture.podwash.tests/audio/beta-1.mp3",
+            episodes.getValue("beta-new-guid").match?.audioUrl
+        )
+
+        val expectedQueue = expected["queue"]!!.jsonArray.map { row ->
+            row.jsonArray.map { it.jsonPrimitive.content }.let { (id, intent) -> listOf(id, intent.lowercase()) }
+        }
+        assertEquals(expectedQueue, sent.queue.map { listOf(it.episodeId, it.intent) })
+        assertEquals(expected["historyRows"]!!.jsonPrimitive.int, sent.history.size)
+        assertEquals(TransferEpisodeRef(alpha, "alpha-1"), sent.nowPlaying)
+
+        val s = sent.settings!!
+        assertEquals(listOf("dWord", "fWord", "godsName"), s.enabledWordCategories)
+        assertEquals(listOf("heck", "gosh"), s.customWords)
+        assertEquals("skip", s.cleaningAction)
+        assertEquals("mute", s.unrelatedContentAction)
+        assertEquals("more", s.skipPreset)
+        assertEquals("quack", s.muteOverlay)
+        assertEquals(1.5f, s.defaultPlaybackSpeed)
+        assertFalse(s.cloudProcessingWanted)
+    }
+
+    @Test
+    fun `an android transfer imports into another android phone`() = runBlocking {
+        importer.import(fixture)
+        val wire = TransferCodec.encode(TransferExporter(db, settings, "1.0 (test)", clock).export())
+
+        val otherDb = inMemoryDatabase()
+        try {
+            val otherFeeds = RoomFeedRepository(otherDb, fetcher, clock = clock, fetchTimeoutMs = 2_000)
+            val report = TransferImporter(
+                otherDb,
+                otherFeeds,
+                MemorySettings(),
+                clock
+            ).import(TransferCodec.decode(wire))
+            assertEquals(listOf(alpha, beta), report.subscribed.sorted())
+            assertTrue(report.failedFeeds.isEmpty())
+            assertTrue(report.unmatchedEpisodes.isEmpty())
+            assertEquals(
+                db.queue().entries().map { listOf(it.episodeId, it.intent) },
+                otherDb.queue().entries().map { listOf(it.episodeId, it.intent) }
+            )
+            assertEquals(1234.5, otherDb.episodeState().get(alpha, "alpha-1")!!.positionSeconds, 0.0)
+            assertEquals(60.0, otherDb.episodeState().get(beta, "beta-new-guid")!!.positionSeconds, 0.0)
+            assertEquals(3, otherDb.history().observeAll().first().size)
+        } finally {
+            otherDb.close()
+        }
+    }
+
     private suspend fun snapshot() = listOf(
         db.podcasts().getAll(),
         db.episodeState().observeAll().first().sortedBy { it.feedUrl + it.episodeId }.map { it.copy(updatedAt = 0) },
