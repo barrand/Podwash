@@ -65,8 +65,8 @@ object SuperSeekBarModel {
 }
 
 /**
- * Super seek bar: green content track with yellow ad bands and red mute
- * markers once analysis is complete; colorless while in flight or off.
+ * Super seek bar: gray track with orange ad bands and red mute
+ * markers once analysis is complete; white playhead.
  * Seeks on tap and at drag end; the whole 48dp-tall box takes the touch.
  */
 @Composable
@@ -152,21 +152,21 @@ fun SuperSeekBar(
             val radius = CornerRadius(barPx / 2, barPx / 2)
             val minWidth = 2.dp.toPx()
             drawRoundRect(
-                color = if (complete) TimelineColors.Content.copy(alpha = 0.55f) else TimelineColors.Track,
+                color = TimelineColors.Track,
                 topLeft = Offset(0f, top),
                 size = Size(size.width, barPx),
                 cornerRadius = radius
             )
             ads.forEach { band ->
                 drawRect(
-                    TimelineColors.AdBand.copy(alpha = 0.85f),
+                    TimelineColors.AdBand,
                     topLeft = Offset(band.start * size.width, top),
                     size = Size(maxOf(minWidth, (band.end - band.start) * size.width), barPx)
                 )
             }
             mutes.forEach { band ->
                 drawRect(
-                    TimelineColors.MuteMarker.copy(alpha = 0.85f),
+                    TimelineColors.MuteMarker,
                     topLeft = Offset(band.start * size.width, top),
                     size = Size(maxOf(minWidth, (band.end - band.start) * size.width), barPx)
                 )
@@ -174,7 +174,7 @@ fun SuperSeekBar(
             val x = shown * size.width
             val head = 3.dp.toPx()
             drawRoundRect(
-                BrandColors.Primary,
+                BrandColors.OnSurface,
                 topLeft = Offset((x - head / 2).coerceIn(0f, size.width - head), 0f),
                 size = Size(head, size.height),
                 cornerRadius = CornerRadius(head / 2, head / 2)

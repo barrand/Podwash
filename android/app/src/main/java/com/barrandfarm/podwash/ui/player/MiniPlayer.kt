@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -84,7 +85,7 @@ fun MiniPlayer(
                         )
                     }
                 }
-                IconButton(
+                FilledIconButton(
                     onClick = onTogglePlayPause,
                     modifier = Modifier.size(48.dp).testTag("miniPlayerPlayPause").semantics {
                         contentDescription = if (nowPlaying.isPlaying) "Pause" else "Play"
