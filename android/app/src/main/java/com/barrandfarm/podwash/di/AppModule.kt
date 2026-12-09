@@ -1,6 +1,7 @@
 package com.barrandfarm.podwash.di
 
 import android.content.Context
+import android.net.Uri
 import androidx.room.Room
 import androidx.work.WorkManager
 import com.barrandfarm.podwash.BuildConfig
@@ -11,6 +12,7 @@ import com.barrandfarm.podwash.app.FacadeCloudAds
 import com.barrandfarm.podwash.app.ITunesCatalog
 import com.barrandfarm.podwash.app.Notifications
 import com.barrandfarm.podwash.app.RepositoryFeedOps
+import com.barrandfarm.podwash.app.TransferImportController
 import com.barrandfarm.podwash.app.WorkManagerAnalysisGateway
 import com.barrandfarm.podwash.cloud.CloudAdDetection
 import com.barrandfarm.podwash.cloud.CloudConfig
@@ -21,6 +23,7 @@ import com.barrandfarm.podwash.data.db.PodWashDatabase
 import com.barrandfarm.podwash.data.feed.FeedRefreshWorker
 import com.barrandfarm.podwash.data.feed.NewEpisodesHandler
 import com.barrandfarm.podwash.data.settings.DataStoreSettingsRepository
+import com.barrandfarm.podwash.data.transfer.TransferImporter
 import com.barrandfarm.podwash.playback.PlaybackController
 import com.barrandfarm.podwash.ui.data.UiSources
 import dagger.Module
@@ -37,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The process-wide scope for app work that outlives any screen. */
 @Qualifier
@@ -126,7 +130,19 @@ object AppModule {
         scope = scope,
         buildId = "${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_STAMP}, ${BuildConfig.GIT_SHA})",
         cloud = FacadeCloudAds(cloud, available = BuildConfig.FIREBASE_CONFIGURED),
-        dismissals = data.activityDismissals
+        dismissals = data.activityDismissals,
+        transferImport = TransferImportController(
+            importer = TransferImporter(data.database, data.feeds, data.settings, data.clock),
+            downloads = data.downloads,
+            scope = scope,
+            readUri = { uri ->
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
+                        ?: throw java.io.IOException("The file could not be opened.")
+                }
+            },
+            hasSubscriptions = { data.database.podcasts().getAll().isNotEmpty() }
+        )
     )
 
     @Provides

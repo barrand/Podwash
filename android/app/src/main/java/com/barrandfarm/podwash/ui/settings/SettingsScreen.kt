@@ -239,6 +239,11 @@ fun SettingsScreen(state: SettingsUiState, viewModel: SettingsViewModel, modifie
             )
         }
 
+        viewModel.transferImport?.let { transfer ->
+            section("Move from iPhone")
+            item { ImportFromIphoneRow(transfer, onOfferCloudAds = viewModel::offerCloudAdsAfterImport) }
+        }
+
         section("Privacy & Support")
         item {
             Text(

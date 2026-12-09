@@ -23,8 +23,12 @@ struct SettingsView: View {
     /// on the nonisolated SettingsStore (UITest reads accessibilityValue post-tap).
     @State private var categoryChangeToken = 0
 
-    init(store: SettingsStore = SettingsStore()) {
+    /// Builds the one-time Android export; nil hides Move to Android (fixtures, previews).
+    private let makeTransferExporter: (() -> TransferExporter)?
+
+    init(store: SettingsStore = SettingsStore(), makeTransferExporter: (() -> TransferExporter)? = nil) {
         self.store = store
+        self.makeTransferExporter = makeTransferExporter
     }
 
     var body: some View {
@@ -44,6 +48,9 @@ struct SettingsView: View {
                     wordCategoriesSection
                     customWordsSection
                     episodeBehaviorSection
+                    if let makeTransferExporter {
+                        moveToAndroidSection(makeTransferExporter)
+                    }
                     privacyAndSupportSection
                     playbackDiagnosticsSection
                     #if DEBUG
@@ -448,6 +455,32 @@ struct SettingsView: View {
     /// Public links live in Settings alongside the controls that govern cloud
     /// processing. This keeps the Privacy Policy easy to find in-app (Apple
     /// requires it) and gives listeners a direct support path.
+    private func moveToAndroidSection(_ makeExporter: @escaping () -> TransferExporter) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Move to Android")
+                .font(.headline)
+
+            NavigationLink {
+                MoveToAndroidView(makeExporter: makeExporter)
+            } label: {
+                HStack {
+                    Label("Export for PodWash on Android", systemImage: "arrow.right.doc.on.clipboard")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.vertical, 10)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("moveToAndroidLink")
+        }
+    }
+
     private var privacyAndSupportSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Privacy & Support")

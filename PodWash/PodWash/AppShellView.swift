@@ -501,7 +501,13 @@ struct AppShellView: View {
 
     private var settingsTab: some View {
         NavigationStack {
-            SettingsView(store: model.settingsStore)
+            SettingsView(store: model.settingsStore, makeTransferExporter: {
+                TransferExporter(
+                    context: model.persistence.viewContext,
+                    settings: model.settingsStore,
+                    preparation: EpisodePreparationPreferencesStore().preferences
+                )
+            })
         }
     }
 }

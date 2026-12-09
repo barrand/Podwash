@@ -9,6 +9,7 @@ import com.barrandfarm.podwash.data.activity.InMemoryActivityDismissals
 import com.barrandfarm.podwash.data.download.DownloadRepository
 import com.barrandfarm.podwash.data.settings.SettingsRepository
 import com.barrandfarm.podwash.playback.PlaybackDependencies
+import com.barrandfarm.podwash.ui.data.TransferImportSource
 import com.barrandfarm.podwash.ui.data.UiSources
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,7 +36,9 @@ class AppGraph(
     /** Optional cloud ad detection; [NoCloudAds] leaves playback and cleaning exactly as without it. */
     val cloud: CloudAds = NoCloudAds,
     /** Activity failures the listener dismissed; Room in the app, in memory in tests. */
-    val dismissals: ActivityDismissals = InMemoryActivityDismissals()
+    val dismissals: ActivityDismissals = InMemoryActivityDismissals(),
+    /** The one-time iPhone import shown in Settings; null hides it. */
+    val transferImport: TransferImportSource? = null
 ) {
     val advancer = QueueAdvancer(stores)
     val markPlayed = MarkPlayedAction(stores)
@@ -75,7 +78,7 @@ class AppGraph(
         queue = StoresQueueSource(stores, catalog, advancer, scope),
         player = CoordinatedPlayerSource(stores, catalog, player, playback, censorSpans, analysis, scope),
         transcripts = AnalysisTranscriptSource(analysis, settings.settings) { cloud.segments(it) },
-        settings = RepositorySettingsSource(settings, buildId, scope, cloud, consentGate),
+        settings = RepositorySettingsSource(settings, buildId, scope, cloud, consentGate, transferImport),
         history = StoresHistorySource(stores, catalog),
         activity = StoresActivitySource(catalog, preparation, actions, dismissals, scope)
     )

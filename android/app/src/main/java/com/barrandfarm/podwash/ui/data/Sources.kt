@@ -102,6 +102,42 @@ interface SettingsSource {
     val cloudConsentPrompt: StateFlow<Boolean> get() = NoConsentPrompt
     fun setSmartAutoplay(enabled: Boolean)
     fun setKeepEpisodesReady(enabled: Boolean)
+
+    /** The one-time iPhone import (docs/specs/ios-to-android-transfer.md); null hides it. */
+    val transferImport: TransferImportSource? get() = null
+}
+
+/** Where the iPhone import is. */
+sealed interface ImportPhase {
+    data object Idle : ImportPhase
+    data object Reading : ImportPhase
+    data class Preview(val shows: Int, val episodes: Int, val queued: Int, val history: Int, val hasExisting: Boolean) :
+        ImportPhase
+    data class Importing(val done: Int, val total: Int) : ImportPhase
+    data class Done(
+        val shows: Int,
+        val episodes: Int,
+        val queued: Int,
+        val history: Int,
+        val downloads: Int,
+        /** Show titles whose feeds could not be fetched; Retry tries them again. */
+        val failedShows: List<String>,
+        /** "Show — Episode" for episodes the feed no longer lists. */
+        val unmatched: List<String>,
+        /** The iPhone used cloud ad detection; offer the consent dialog. */
+        val offerCloudAds: Boolean
+    ) : ImportPhase
+    data class Failed(val message: String) : ImportPhase
+}
+
+interface TransferImportSource {
+    val phase: StateFlow<ImportPhase>
+
+    /** Reads the picked file (a content URI) and shows its preview. */
+    fun open(uri: String)
+    fun confirm()
+    fun retryFailed()
+    fun dismiss()
 }
 
 private val NoConsentPrompt: StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false)

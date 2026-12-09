@@ -54,6 +54,7 @@ import com.barrandfarm.podwash.ui.data.TimeSpan
 import com.barrandfarm.podwash.ui.data.TranscriptContent
 import com.barrandfarm.podwash.ui.data.TranscriptSource
 import com.barrandfarm.podwash.ui.data.TranscriptWord
+import com.barrandfarm.podwash.ui.data.TransferImportSource
 import com.barrandfarm.podwash.ui.data.WordKind
 import com.barrandfarm.podwash.ui.shell.ShellViewModel
 import java.time.ZoneId
@@ -505,7 +506,8 @@ class RepositorySettingsSource(
     private val buildId: String,
     private val scope: CoroutineScope,
     private val cloud: CloudAds = NoCloudAds,
-    private val consentGate: CloudConsentGate? = null
+    private val consentGate: CloudConsentGate? = null,
+    override val transferImport: TransferImportSource? = null
 ) : SettingsSource {
     override val settings: StateFlow<SettingsState> =
         combine(settingsRepository.settings, cloud.consent) { s, consent -> s.toUi(buildId, consent.canUpload) }

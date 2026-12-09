@@ -35,6 +35,14 @@ class SettingsViewModel(private val source: SettingsSource) : ViewModel() {
     val state: StateFlow<SettingsUiState> = combine(source.settings, draft, consent, ::SettingsUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState(source.settings.value))
 
+    /** The one-time iPhone import, when this build offers it. */
+    val transferImport = source.transferImport
+
+    /** After an import, offer cloud ad detection again if the iPhone used it and it is off here. */
+    fun offerCloudAdsAfterImport() {
+        if (!source.settings.value.cloudAdDetection) consent.value = true
+    }
+
     fun setCategory(id: String, enabled: Boolean) = source.setCategoryEnabled(id, enabled)
     fun setCensorMode(mode: CensorMode) = source.setCensorMode(mode)
     fun setOverlay(overlay: MuteOverlay) = source.setOverlay(overlay)
