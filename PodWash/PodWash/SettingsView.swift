@@ -23,12 +23,12 @@ struct SettingsView: View {
     /// on the nonisolated SettingsStore (UITest reads accessibilityValue post-tap).
     @State private var categoryChangeToken = 0
 
-    /// Builds the one-time Android export; nil hides Move to Android (fixtures, previews).
-    private let makeTransferExporter: (() -> TransferExporter)?
+    /// Send and get a library between phones; nil hides Switch devices (fixtures, previews).
+    private let deviceTransfer: DeviceTransferServices?
 
-    init(store: SettingsStore = SettingsStore(), makeTransferExporter: (() -> TransferExporter)? = nil) {
+    init(store: SettingsStore = SettingsStore(), deviceTransfer: DeviceTransferServices? = nil) {
         self.store = store
-        self.makeTransferExporter = makeTransferExporter
+        self.deviceTransfer = deviceTransfer
     }
 
     var body: some View {
@@ -48,8 +48,8 @@ struct SettingsView: View {
                     wordCategoriesSection
                     customWordsSection
                     episodeBehaviorSection
-                    if let makeTransferExporter {
-                        moveToAndroidSection(makeTransferExporter)
+                    if let deviceTransfer {
+                        switchDevicesSection(deviceTransfer)
                     }
                     privacyAndSupportSection
                     playbackDiagnosticsSection
@@ -452,35 +452,66 @@ struct SettingsView: View {
         }
     }
 
-    /// Public links live in Settings alongside the controls that govern cloud
-    /// processing. This keeps the Privacy Policy easy to find in-app (Apple
-    /// requires it) and gives listeners a direct support path.
-    private func moveToAndroidSection(_ makeExporter: @escaping () -> TransferExporter) -> some View {
+    /// Switch devices (docs/specs/device-transfer.md §9): a one-time move of the
+    /// library to or from another phone with a one-word code.
+    private func switchDevicesSection(_ services: DeviceTransferServices) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Move to Android")
+            Text("Switch devices")
                 .font(.headline)
 
             NavigationLink {
-                MoveToAndroidView(makeExporter: makeExporter)
+                SendToDeviceView(services: services)
             } label: {
-                HStack {
-                    Label("Export for PodWash on Android", systemImage: "arrow.right.doc.on.clipboard")
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-                .padding(.vertical, 10)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-                .contentShape(Rectangle())
+                switchDevicesRow(
+                    title: "Send to another device",
+                    subtitle: "Shows, progress, Up Next, history and settings",
+                    icon: "arrow.up.forward.app"
+                )
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("moveToAndroidLink")
+            .accessibilityIdentifier("sendToDeviceLink")
+
+            NavigationLink {
+                GetFromDeviceView(services: services, settings: store)
+            } label: {
+                switchDevicesRow(
+                    title: "Get from another device",
+                    subtitle: "Enter a word from your other phone",
+                    icon: "arrow.down.app"
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("getFromDeviceLink")
         }
     }
 
+    private func switchDevicesRow(title: String, subtitle: String, icon: String) -> some View {
+        HStack {
+            Image(systemName: icon)
+                .foregroundStyle(BrandTheme.primary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Public links live in Settings alongside the controls that govern cloud
+    /// processing. This keeps the Privacy Policy easy to find in-app (Apple
+    /// requires it) and gives listeners a direct support path.
     private var privacyAndSupportSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Privacy & Support")
@@ -823,7 +854,7 @@ struct CloudAdDetectionConsentSheet: View {
 /// Primary actions use the brand blue with an explicit semantic foreground.
 /// SwiftUI's `.borderedProminent` style uses a white label for the app tint,
 /// which does not meet text contrast requirements for this teal.
-private struct BrandPrimaryButtonStyle: ButtonStyle {
+struct BrandPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -841,7 +872,7 @@ private struct BrandPrimaryButtonStyle: ButtonStyle {
 }
 
 /// Secondary actions align with the primary action without competing with it.
-private struct BrandSecondaryButtonStyle: ButtonStyle {
+struct BrandSecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold))

@@ -501,13 +501,18 @@ struct AppShellView: View {
 
     private var settingsTab: some View {
         NavigationStack {
-            SettingsView(store: model.settingsStore, makeTransferExporter: {
-                TransferExporter(
-                    context: model.persistence.viewContext,
-                    settings: model.settingsStore,
-                    preparation: EpisodePreparationPreferencesStore().preferences
-                )
-            })
+            SettingsView(store: model.settingsStore, deviceTransfer: DeviceTransferServices(
+                makeExporter: {
+                    TransferExporter(
+                        context: model.persistence.viewContext,
+                        settings: model.settingsStore,
+                        preparation: EpisodePreparationPreferencesStore().preferences
+                    )
+                },
+                makeImporter: { model.makeTransferImporter() },
+                relay: .applicationDefault(),
+                isAvailable: { FirebaseCloudBootstrap.isConfigured }
+            ))
         }
     }
 }

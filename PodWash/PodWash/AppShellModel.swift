@@ -2113,6 +2113,45 @@ final class AppShellModel {
         refreshQueuePresentation()
     }
 
+    // MARK: - Switch devices (docs/specs/device-transfer.md §8)
+
+    /// The receiver for "Get from another device". Preparation intent and the
+    /// re-downloads go through the live planner so its in-memory state stays current.
+    func makeTransferImporter() -> TransferImporter {
+        TransferImporter(
+            context: persistence.viewContext,
+            podcastStore: podcastStore,
+            settings: settingsStore,
+            feedRefreshCoordinator: feedRefreshCoordinator,
+            hooks: TransferImportHooks(
+                requestExplicitPreparation: { [weak self] id in
+                    self?.warmPlanner?.requestExplicitPreparation(episodeID: id)
+                },
+                suppressAutomaticPreparation: { [weak self] id in
+                    self?.warmPlanner?.suppressAutomaticPreparation(episodeID: id)
+                },
+                // A listener download, so the "keep two ready" window doesn't cancel it.
+                requestDownload: { [weak self] id in
+                    self?.warmPlanner?.requestExplicitPreparation(episodeID: id)
+                },
+                didApply: { [weak self] report in
+                    self?.transferImportDidApply(report)
+                }
+            )
+        )
+    }
+
+    private func transferImportDidApply(_ report: TransferImportReport) {
+        historyEntries = listeningHistory.entries()
+        if report.nowPlayingRestored, nowPlayingEpisodeID == nil {
+            didAttemptNowPlayingRestore = false
+            restoreNowPlayingSessionIfNeeded()
+        }
+        scheduleWarmForComingUp()
+        refreshQueuePresentation()
+        episodeListRevision &+= 1
+    }
+
     private func restoreQueueOrder(_ ids: [String], previous: [QueuedEpisode]) throws {
         let entries = queueStore.entries() + previous
         try queueStore.restoreEntries(ids.compactMap { id in

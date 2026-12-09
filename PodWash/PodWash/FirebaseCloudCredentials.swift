@@ -52,6 +52,9 @@ final class FirebaseCloudCredentials: CloudCredentialProviding, @unchecked Senda
 }
 
 enum FirebaseCloudBootstrap {
+    /// False when the build has no GoogleService-Info.plist; cloud features then stay off.
+    static var isConfigured: Bool { FirebaseApp.app() != nil }
+
     static func configure() {
         guard FirebaseApp.app() == nil else { return }
         // The repository cannot contain the project-specific GoogleService-Info.plist.

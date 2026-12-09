@@ -2,8 +2,9 @@
 //  TransferExporter.swift
 //  PodWash
 //
-//  One-time iPhone → Android transfer file (docs/specs/ios-to-android-transfer.md).
-//  Reads Core Data, SettingsStore and the preparation preferences; writes nothing.
+//  Builds the device transfer document (docs/specs/device-transfer.md §2–§4).
+//  TransferCodec compresses it for the relay. Reads Core Data, SettingsStore and
+//  the preparation preferences; writes nothing.
 //  Every timestamp is Unix epoch milliseconds — never JSONEncoder's default
 //  reference-date seconds.
 //
@@ -93,13 +94,6 @@ struct TransferExportFile: Codable, Equatable {
     }
 }
 
-/// Counts for the export screen.
-struct TransferExportSummary: Equatable {
-    var shows: Int
-    var historyEntries: Int
-    var queued: Int
-}
-
 struct TransferExporter {
     let context: NSManagedObjectContext
     let settings: SettingsStore
@@ -113,22 +107,6 @@ struct TransferExporter {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(makeFile(now: now, appVersion: appVersion))
-    }
-
-    /// Writes the export to a temporary file named for today, ready for a share sheet.
-    func writeTemporaryFile(now: Date = Date()) throws -> URL {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PodWash-Transfer-\(formatter.string(from: now)).podwash.json")
-        try export(now: now).write(to: url, options: .atomic)
-        return url
-    }
-
-    func summary() throws -> TransferExportSummary {
-        let file = try makeFile()
-        return TransferExportSummary(shows: file.podcasts.count, historyEntries: file.history.count, queued: file.queue.count)
     }
 
     static var currentAppVersion: String {
