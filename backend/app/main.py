@@ -22,6 +22,8 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field, model_validator
 
+from .transfer import router as transfer_router, transfer_service_from_environment
+
 MODEL = "jev-latest"
 VERSIONED_MODEL_PATTERN = re.compile(r"^jev-\d+\.\d+\.\d+$")
 PROMPT_VERSION = "typed-blocks-v7.1"
@@ -573,6 +575,7 @@ def service_from_environment() -> Service:
 
 
 app = FastAPI(title="PodWash Jev interruption gateway")
+app.include_router(transfer_router)
 
 
 async def verify_request(request: Request, x_firebase_appcheck: Optional[str] = Header(default=None), authorization: Optional[str] = Header(default=None)) -> None:
@@ -610,3 +613,4 @@ async def ad_span_status(job_id: str, request: Request) -> AdSpanResponse:
 async def startup() -> None:
     app.state.service = service_from_environment()
     app.state.rate_limiter = InMemoryRateLimiter()
+    app.state.transfers = transfer_service_from_environment()

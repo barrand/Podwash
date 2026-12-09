@@ -9,7 +9,7 @@ import com.barrandfarm.podwash.data.activity.InMemoryActivityDismissals
 import com.barrandfarm.podwash.data.download.DownloadRepository
 import com.barrandfarm.podwash.data.settings.SettingsRepository
 import com.barrandfarm.podwash.playback.PlaybackDependencies
-import com.barrandfarm.podwash.ui.data.TransferImportSource
+import com.barrandfarm.podwash.ui.data.DeviceTransferSource
 import com.barrandfarm.podwash.ui.data.UiSources
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,7 +38,7 @@ class AppGraph(
     /** Activity failures the listener dismissed; Room in the app, in memory in tests. */
     val dismissals: ActivityDismissals = InMemoryActivityDismissals(),
     /** The one-time iPhone import shown in Settings; null hides it. */
-    val transferImport: TransferImportSource? = null
+    val deviceTransfer: DeviceTransferSource? = null
 ) {
     val advancer = QueueAdvancer(stores)
     val markPlayed = MarkPlayedAction(stores)
@@ -78,7 +78,7 @@ class AppGraph(
         queue = StoresQueueSource(stores, catalog, advancer, scope),
         player = CoordinatedPlayerSource(stores, catalog, player, playback, censorSpans, analysis, scope),
         transcripts = AnalysisTranscriptSource(analysis, settings.settings) { cloud.segments(it) },
-        settings = RepositorySettingsSource(settings, buildId, scope, cloud, consentGate, transferImport),
+        settings = RepositorySettingsSource(settings, buildId, scope, cloud, consentGate, deviceTransfer),
         history = StoresHistorySource(stores, catalog),
         activity = StoresActivitySource(catalog, preparation, actions, dismissals, scope)
     )

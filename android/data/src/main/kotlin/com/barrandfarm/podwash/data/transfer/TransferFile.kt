@@ -5,9 +5,9 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /**
- * The one-time iPhone → Android transfer file (docs/specs/ios-to-android-transfer.md).
+ * The transfer document both apps send and receive (docs/specs/device-transfer.md §2–§4).
  * Times are Unix epoch ms, positions are seconds. Unknown keys are ignored and
- * missing optional keys fall back to Android defaults.
+ * missing optional keys fall back to this phone's defaults.
  */
 @Serializable
 data class TransferFile(
@@ -44,7 +44,7 @@ data class TransferSettings(
     val defaultPlaybackSpeed: Float? = null,
     val smartAutoplayEnabled: Boolean? = null,
     val autoDownloadEnabled: Boolean? = null,
-    /** The iPhone had cloud processing on with consent. Never written as consent here. */
+    /** The sending phone had cloud processing on with consent. Never written as consent here. */
     val cloudProcessingWanted: Boolean = false
 )
 
@@ -57,8 +57,8 @@ data class TransferPodcast(
     val isBinge: Boolean = false,
     val lastHeardAt: Long? = null,
     val cleaningEnabled: Boolean = true,
-    /** iOS per-show ad toggle; Android has no per-show equivalent yet, so it is ignored. */
-    val unrelatedContentEnabled: Boolean = true
+    /** iOS per-show ad toggle; Android has none, so it neither sends nor applies it. */
+    val unrelatedContentEnabled: Boolean? = null
 )
 
 @Serializable
@@ -109,18 +109,18 @@ object TransferParser {
         coerceInputValues = true
     }
 
-    /** Throws [TransferFormatException] for anything that is not a transfer file this app can read. */
+    /** Throws [TransferFormatException] for anything that is not a transfer this app can read. */
     fun parse(bytes: ByteArray): TransferFile {
         val file = try {
             json.decodeFromString(TransferFile.serializer(), bytes.decodeToString())
         } catch (e: SerializationException) {
-            throw TransferFormatException("Not a PodWash transfer file", e)
+            throw TransferFormatException("Not a PodWash transfer", e)
         } catch (e: IllegalArgumentException) {
-            throw TransferFormatException("Not a PodWash transfer file", e)
+            throw TransferFormatException("Not a PodWash transfer", e)
         }
-        if (file.format != TransferFile.FORMAT) throw TransferFormatException("Not a PodWash transfer file")
+        if (file.format != TransferFile.FORMAT) throw TransferFormatException("Not a PodWash transfer")
         if (file.version < 1 || file.version > TransferFile.MAX_VERSION) {
-            throw TransferFormatException("This transfer file needs a newer version of PodWash")
+            throw TransferFormatException("Update PodWash on this phone, then try again.")
         }
         return file
     }

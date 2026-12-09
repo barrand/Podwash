@@ -103,14 +103,37 @@ interface SettingsSource {
     fun setSmartAutoplay(enabled: Boolean)
     fun setKeepEpisodesReady(enabled: Boolean)
 
-    /** The one-time iPhone import (docs/specs/ios-to-android-transfer.md); null hides it. */
-    val transferImport: TransferImportSource? get() = null
+    /** Switch devices (docs/specs/device-transfer.md); null hides the section. */
+    val deviceTransfer: DeviceTransferSource? get() = null
 }
 
-/** Where the iPhone import is. */
+/** Settings → Switch devices → Send to another device. */
+sealed interface SendPhase {
+    data object Idle : SendPhase
+    data object Preparing : SendPhase
+
+    /** The word is live until [expiresAt] (epoch ms). */
+    data class Showing(
+        val word: String,
+        val expiresAt: Long,
+        val shows: Int,
+        val history: Int,
+        val queued: Int,
+        /** The other phone has downloaded the library and is importing it. */
+        val importing: Boolean
+    ) : SendPhase
+    data object Moved : SendPhase
+    data object Expired : SendPhase
+    data class Failed(val message: String) : SendPhase
+}
+
+/** Settings → Switch devices → Get from another device. */
 sealed interface ImportPhase {
     data object Idle : ImportPhase
-    data object Reading : ImportPhase
+
+    /** Waiting for a word; [message] explains the last attempt, if any. */
+    data class EnterWord(val message: String? = null) : ImportPhase
+    data object Fetching : ImportPhase
     data class Preview(val shows: Int, val episodes: Int, val queued: Int, val history: Int, val hasExisting: Boolean) :
         ImportPhase
     data class Importing(val done: Int, val total: Int) : ImportPhase
@@ -124,17 +147,31 @@ sealed interface ImportPhase {
         val failedShows: List<String>,
         /** "Show — Episode" for episodes the feed no longer lists. */
         val unmatched: List<String>,
-        /** The iPhone used cloud ad detection; offer the consent dialog. */
+        /** The other phone used cloud ad detection; offer the consent dialog. */
         val offerCloudAds: Boolean
     ) : ImportPhase
     data class Failed(val message: String) : ImportPhase
 }
 
-interface TransferImportSource {
-    val phase: StateFlow<ImportPhase>
+interface DeviceTransferSource {
+    val send: StateFlow<SendPhase>
 
-    /** Reads the picked file (a content URI) and shows its preview. */
-    fun open(uri: String)
+    /** Uploads this phone's library and shows its word. */
+    fun startSend()
+
+    /** Deletes the copy on the server and closes the send screen. */
+    fun cancelSend()
+
+    /** Closes the send screen; a live word stays live until it expires. */
+    fun closeSend()
+
+    val receive: StateFlow<ImportPhase>
+    fun startReceive()
+
+    /** Words from the list that start with [input] (after 2 letters). */
+    fun suggestions(input: String): List<String>
+    fun isWord(input: String): Boolean
+    fun fetch(word: String)
     fun confirm()
     fun retryFailed()
     fun dismiss()

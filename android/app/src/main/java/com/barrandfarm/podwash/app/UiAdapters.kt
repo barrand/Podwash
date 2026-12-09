@@ -32,6 +32,7 @@ import com.barrandfarm.podwash.ui.data.AdRemovalPreset
 import com.barrandfarm.podwash.ui.data.AnalysisChrome
 import com.barrandfarm.podwash.ui.data.CatalogShow
 import com.barrandfarm.podwash.ui.data.CensorMode
+import com.barrandfarm.podwash.ui.data.DeviceTransferSource
 import com.barrandfarm.podwash.ui.data.DiscoverSource
 import com.barrandfarm.podwash.ui.data.Episode as UiEpisode
 import com.barrandfarm.podwash.ui.data.EpisodeActions
@@ -54,7 +55,6 @@ import com.barrandfarm.podwash.ui.data.TimeSpan
 import com.barrandfarm.podwash.ui.data.TranscriptContent
 import com.barrandfarm.podwash.ui.data.TranscriptSource
 import com.barrandfarm.podwash.ui.data.TranscriptWord
-import com.barrandfarm.podwash.ui.data.TransferImportSource
 import com.barrandfarm.podwash.ui.data.WordKind
 import com.barrandfarm.podwash.ui.shell.ShellViewModel
 import java.time.ZoneId
@@ -507,7 +507,7 @@ class RepositorySettingsSource(
     private val scope: CoroutineScope,
     private val cloud: CloudAds = NoCloudAds,
     private val consentGate: CloudConsentGate? = null,
-    override val transferImport: TransferImportSource? = null
+    override val deviceTransfer: DeviceTransferSource? = null
 ) : SettingsSource {
     override val settings: StateFlow<SettingsState> =
         combine(settingsRepository.settings, cloud.consent) { s, consent -> s.toUi(buildId, consent.canUpload) }

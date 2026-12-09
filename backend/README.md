@@ -7,3 +7,9 @@ The service accepts schema-v2 timed transcript sentences and bounded episode con
 For local tests: `PYTHONPATH=backend python3 -m unittest backend.tests.test_main`.
 
 For the opt-in live provider smoke test, set `TYPESAFE_API_KEY` and run `PODWASH_RUN_LIVE_JEV=1 PYTHONPATH=backend python3 -m unittest backend.tests.test_live_jev`. It sends a bounded synthetic podcast transcript through the production Jev pipeline and is intentionally not part of the default test suite because it makes paid provider calls.
+
+## Device transfer relay
+
+`/v1/transfers` moves a listener's library between phones with a one-word code ([spec](../docs/specs/device-transfer.md) §6, contract `contracts/transfer/relay.v1.json`). It uses the same App Check and Anonymous Auth as ad detection but not ad detection consent. The payload is an opaque DEFLATE blob, served for 15 minutes and deleted on completion, cancellation or expiry; words, owner tokens and payload bytes are never logged. Before deploying, add Firestore TTL policies on `purge_at` for `transfer_codes`, the `chunks` collection group and `transfer_guards`. `app/transfer_words.txt` must stay identical to `contracts/transfer/words.v1.txt` (a test checks it).
+
+Tests: `PYTHONPATH=backend python3 -m unittest backend.tests.test_transfer`.

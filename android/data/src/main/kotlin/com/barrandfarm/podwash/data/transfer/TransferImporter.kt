@@ -36,17 +36,17 @@ data class TransferReport(
     val unmatchedEpisodes: List<TransferEpisode>,
     val queued: Int,
     val historyImported: Int,
-    /** Matched, unplayed episodes that were downloaded on the iPhone. The caller enqueues them. */
+    /** Matched, unplayed episodes that were downloaded on the other phone. The caller enqueues them. */
     val downloadRequests: List<EpisodeKey>,
     val nowPlayingRestored: Boolean,
-    /** Show the cloud consent dialog: the iPhone had cloud processing on. */
+    /** Show the cloud consent dialog: the other phone had cloud processing on. */
     val askCloudConsent: Boolean
 )
 
 /**
- * Imports an iPhone transfer file (docs/specs/ios-to-android-transfer.md §7).
+ * Imports a transfer document from another phone (docs/specs/device-transfer.md §8).
  * Subscribes to each show, then applies the listener state in one transaction.
- * Every write is an upsert or a union by key, so importing a file twice has the
+ * Every write is an upsert or a union by key, so importing a transfer twice has the
  * same effect as importing it once. Nothing already on the device is removed.
  */
 class TransferImporter(
@@ -256,7 +256,7 @@ class TransferImporter(
         return additions.size
     }
 
-    /** Restores the iPhone's current episode only when nothing is playing here. */
+    /** Restores the other phone's current episode only when nothing is playing here. */
     private suspend fun applyNowPlaying(
         ref: TransferEpisodeRef?,
         matcher: Matcher,
@@ -283,7 +283,8 @@ class TransferImporter(
         unrelatedContentAction = enumOr(s.unrelatedContentAction, current.unrelatedContentAction),
         skipPreset = enumOr(s.skipPreset, current.skipPreset),
         muteOverlay = enumOr(s.muteOverlay, current.muteOverlay),
-        defaultPlaybackSpeed = s.defaultPlaybackSpeed ?: current.defaultPlaybackSpeed,
+        defaultPlaybackSpeed =
+        s.defaultPlaybackSpeed?.let(AppSettings::nearestSupportedSpeed) ?: current.defaultPlaybackSpeed,
         smartAutoplayEnabled = s.smartAutoplayEnabled ?: current.smartAutoplayEnabled,
         autoDownloadEnabled = s.autoDownloadEnabled ?: current.autoDownloadEnabled
     )

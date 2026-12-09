@@ -35,10 +35,10 @@ class SettingsViewModel(private val source: SettingsSource) : ViewModel() {
     val state: StateFlow<SettingsUiState> = combine(source.settings, draft, consent, ::SettingsUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState(source.settings.value))
 
-    /** The one-time iPhone import, when this build offers it. */
-    val transferImport = source.transferImport
+    /** Switch devices, when this build offers it. */
+    val deviceTransfer = source.deviceTransfer
 
-    /** After an import, offer cloud ad detection again if the iPhone used it and it is off here. */
+    /** After an import, offer cloud ad detection again if the other phone used it and it is off here. */
     fun offerCloudAdsAfterImport() {
         if (!source.settings.value.cloudAdDetection) consent.value = true
     }
