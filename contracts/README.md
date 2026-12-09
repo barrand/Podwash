@@ -60,13 +60,18 @@ The short test episode is the [existing synthetic pangram](../PodWash/PodWashTes
 independent timing reference. The [offline device run](../android/README.md#benchmark-device)
 obtained the word and its timing directly from the on-device recognizer.
 
-## iPhone to Android transfer (`transfer/`)
+## Device transfer (`transfer/`)
+
+The [device transfer spec](../docs/specs/device-transfer.md) moves a library between
+phones with a one-word code.
 
 - [`transfer/transfer.v1.json`](transfer/transfer.v1.json) is a hand-written
-  example of the one-time transfer file from the
-  [transfer spec](../docs/specs/ios-to-android-transfer.md). The iOS exporter
-  test seeds a store from it, exports, and compares the result with the file,
-  leaving out the `expected` key. The Android importer test imports it against
-  canned feeds and checks the `expected` goldens: an episode matched by its
-  audio URL after its GUID changed, an episode no longer in its feed, a feed
-  that fails, an undated history entry and a replay queue entry.
+  transfer document. The iOS exporter test seeds a store from it, exports, and
+  compares the result with it, leaving out the `expected` key. Both importers
+  import it against canned feeds and check the `expected` goldens: an episode
+  matched by its audio URL after its GUID changed, an episode no longer in its
+  feed, a feed that fails, an undated history entry and a replay queue entry.
+- [`transfer/relay.v1.json`](transfer/relay.v1.json) is the server API for the
+  code handoff: paths, status codes, error details, limits and lifetimes.
+- [`transfer/words.v1.txt`](transfer/words.v1.txt) is the word list. The server
+  and both apps ship a copy, and each has a test that it matches.
