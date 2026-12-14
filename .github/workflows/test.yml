@@ -22,12 +22,16 @@ on:
     # Nightly slow-suite run (03:00 UTC). The fast job runs on every push.
     - cron: "0 3 * * *"
 
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  PODWASH_SIM: iPhone 18 Pro
+
 jobs:
   # Fast push gate: build plus units. UI tests run on the nightly/manual gate
   # and the explicit local release gate so normal iteration stays responsive.
   test:
     if: github.event_name != 'schedule'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -35,13 +39,10 @@ jobs:
           # Need history so check-test-isolation can walk every commit in the push.
           fetch-depth: 0
 
-      # The project's deployment target is iOS 26.1; the runner image must
-      # provide a matching Xcode. Pin explicitly so image updates don't
-      # silently change toolchains.
-      - name: Select Xcode
+      - name: Check Xcode and iOS SDK
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
           xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       # Anti-cheat: no single commit may change both app sources and tests.
       - name: Check test isolation
@@ -83,15 +84,15 @@ jobs:
   # applies to the fast gate above.
   slow-tests:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode
+      - name: Check Xcode and iOS SDK
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
           xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Setup ASR models
         run: scripts/setup-asr-models.sh

@@ -50,6 +50,9 @@ stored on the device.
 
 ## Getting started
 
+Use Xcode 27.2 for iOS development to match GitHub Actions. PodWash's minimum
+iOS version is 26.1.
+
 1. Open `PodWash/PodWash.xcodeproj`.
 2. Select the shared `PodWash` scheme and an iOS Simulator target.
 3. Build and run (⌘R).
