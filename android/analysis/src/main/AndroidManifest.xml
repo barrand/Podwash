@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application>
+        <service
+            android:name=".vosk.VoskRecognitionService"
+            android:exported="false"
+            android:process=":vosk" />
         <!-- Required when targeting API 34+: WorkManager's foreground service must declare
              every type a worker passes to setForeground. -->
         <service

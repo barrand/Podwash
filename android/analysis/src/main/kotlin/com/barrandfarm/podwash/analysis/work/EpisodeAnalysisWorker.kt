@@ -29,7 +29,8 @@ import com.barrandfarm.podwash.analysis.SourceUnavailableException
 import com.barrandfarm.podwash.analysis.StorageProbe
 import com.barrandfarm.podwash.analysis.decode.DecodedAudioCache
 import com.barrandfarm.podwash.analysis.model.SpeechModelDelivery
-import com.barrandfarm.podwash.analysis.vosk.VoskRecognizerEngine
+import com.barrandfarm.podwash.analysis.vosk.RecognizerProcessException
+import com.barrandfarm.podwash.analysis.vosk.RemoteVoskRecognizerEngine
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -115,9 +116,7 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                 acquire(WAKE_LOCK_TIMEOUT_MS)
             }
         try {
-            VoskRecognizerEngine(
-                File(applicationContext.filesDir, VoskRecognizerEngine.MODEL_DIRECTORY)
-            ).use { engine ->
+            RemoteVoskRecognizerEngine(applicationContext).use { engine ->
                 val job = AnalysisJob(
                     store = store,
                     engine = engine,
@@ -125,10 +124,13 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
                     progress = progressReporter()
                 )
                 val outcome = try {
+                    engine.connect()
                     job.run(
                         AnalysisRequest(episodeId, source, words),
                         discardPartialsOnCancel = { stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP }
                     )
+                } catch (error: RecognizerProcessException) {
+                    AnalysisOutcome.RetryableFailure(error)
                 } catch (stop: kotlin.coroutines.cancellation.CancellationException) {
                     withContext(kotlinx.coroutines.NonCancellable) { diagnostics.write("stopped:$stopReason", started) }
                     throw stop
@@ -212,7 +214,8 @@ class EpisodeAnalysisWorker(context: Context, params: WorkerParameters) : Corout
         fun write(outcome: AnalysisOutcome, started: Long) = write(
             when (outcome) {
                 is AnalysisOutcome.Completed -> "completed"
-                is AnalysisOutcome.RetryableFailure -> "retryable_failure"
+                is AnalysisOutcome.RetryableFailure ->
+                    if (outcome.cause is RecognizerProcessException) "recognizer_process_lost" else "retryable_failure"
                 is AnalysisOutcome.PermanentFailure -> "permanent_failure:${outcome.reason}"
                 is AnalysisOutcome.InsufficientStorage -> "low_storage:${outcome.stage}"
             },

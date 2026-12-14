@@ -137,6 +137,20 @@ class AppShellTest {
     }
 
     @Test
+    fun miniPlayerMarksCurrentEpisodePlayedAndCanUndo() {
+        val fake = launch(FakePodWash(nowPlaying = PreviewData.nowPlaying()))
+        compose.onNodeWithTag("miniPlayerMarkPlayed").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Marked as played").assertIsDisplayed()
+        compose.onNodeWithTag("miniPlayerMarkPlayed").assertDoesNotExist()
+        compose.onNodeWithText("Undo").performClick()
+        compose.onNodeWithTag("miniPlayerMarkPlayed").assertIsDisplayed()
+        assertEquals(
+            listOf("setPlayed:a1:true", "setPlayed:a1:false"),
+            fake.calls.filter { it.startsWith("setPlayed") }
+        )
+    }
+
+    @Test
     fun activityStripOpensRecoveryForFailures() {
         val failure =
             PreparationFailure(

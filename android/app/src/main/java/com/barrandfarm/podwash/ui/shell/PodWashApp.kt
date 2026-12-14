@@ -191,12 +191,17 @@ fun PodWashApp(sources: UiSources, navController: NavHostController = rememberNa
                                 })
                             }
                             nowPlaying?.let { np ->
+                                val episodes by remember(np.key.feedUrl, sources.library) {
+                                    sources.library.episodes(np.key.feedUrl)
+                                }.collectAsStateWithLifecycle(initialValue = emptyList())
                                 MiniPlayer(
                                     np,
                                     onOpen = { navController.navigate(Routes.PLAYER) { launchSingleTop = true } },
                                     onTogglePlayPause = player::togglePlayPause,
                                     onNext = player::next,
-                                    onSeek = player::seekTo
+                                    onSeek = player::seekTo,
+                                    onMarkPlayed = { shell.markPlayed(np.key) },
+                                    showMarkPlayed = episodes.any { it.key == np.key && !it.isPlayed }
                                 )
                             }
                         }

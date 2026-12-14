@@ -5,6 +5,7 @@ plugins {
 android {
     namespace = "com.barrandfarm.podwash.analysis"
     compileSdk = 37
+    buildFeatures.aidl = true
 
     defaultConfig {
         minSdk = 31

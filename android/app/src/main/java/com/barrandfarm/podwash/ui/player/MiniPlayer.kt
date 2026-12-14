@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -40,6 +41,8 @@ fun MiniPlayer(
     onTogglePlayPause: () -> Unit,
     onNext: () -> Unit,
     onSeek: (Double) -> Unit,
+    onMarkPlayed: () -> Unit,
+    showMarkPlayed: Boolean,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -106,6 +109,14 @@ fun MiniPlayer(
                     }
                 ) {
                     Icon(Icons.Filled.SkipNext, contentDescription = null)
+                }
+                if (showMarkPlayed) {
+                    IconButton(
+                        onClick = onMarkPlayed,
+                        modifier = Modifier.size(48.dp).testTag("miniPlayerMarkPlayed")
+                    ) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = "Mark as played")
+                    }
                 }
             }
             val analysis = nowPlaying.analysis

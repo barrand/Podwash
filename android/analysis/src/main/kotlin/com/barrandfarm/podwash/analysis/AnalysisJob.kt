@@ -1,5 +1,6 @@
 package com.barrandfarm.podwash.analysis
 
+import com.barrandfarm.podwash.analysis.vosk.RecognizerProcessException
 import com.barrandfarm.podwash.core.TimedWord
 import com.barrandfarm.podwash.core.cleaning.CleaningCacheKeys
 import com.barrandfarm.podwash.core.cleaning.IntervalBuilder
@@ -109,6 +110,8 @@ class AnalysisJob(
             AnalysisOutcome.PermanentFailure("Speech model unavailable: ${error.message}", error)
         } catch (error: SourceUnavailableException) {
             AnalysisOutcome.PermanentFailure("Audio unavailable: ${error.message}", error)
+        } catch (error: RecognizerProcessException) {
+            AnalysisOutcome.RetryableFailure(error)
         } catch (error: IOException) {
             // A failed write with the disk (nearly) full is a storage problem, not a flaky one.
             val free = storage.availableBytes(directory)
